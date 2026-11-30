@@ -30,6 +30,7 @@ import {
   Checkbox,
   TextField,
   TextLink,
+  TrueFalseRow,
   WordChip,
   XpChip,
   XpChipLight,
@@ -38,8 +39,10 @@ import {
   type ChoiceState,
   type MatchState,
   type StatusBannerTone,
+  type TrueFalseKey,
   type WordChipState,
 } from '../src/ui';
+import { MediaImage } from '../src/media/registry';
 import { privacyText } from '../src/player/speechPrivacy';
 import { color, size, spacing, typography } from '../src/ui/tokens';
 
@@ -86,6 +89,7 @@ function KitCatalog() {
   const [placed, setPlaced] = useState(false);
   const [selected, setSelected] = useState<CardTone | null>(null);
   const [pick, setPick] = useState<number | null>(null);
+  const [truth, setTruth] = useState<TrueFalseKey | null>(null);
   const [name, setName] = useState('');
   const [dictionary, setDictionary] = useState(false);
   const [listening, setListening] = useState(false);
@@ -213,6 +217,40 @@ function KitCatalog() {
               testID={`choice-state-${state}`}
             />
           ))}
+          <ChoiceCard
+            index={0}
+            label="A young man with short brown hair and a teal T-shirt."
+            image={<MediaImage mediaKey="test-person" alt="A young man with short brown hair and a teal T-shirt." />}
+            onPress={() => {}}
+            testID="kit-choice-image"
+          />
+          <ChoiceCard
+            index={1}
+            label="Imagem fora do registro: só o alt, Someone else"
+            image={<MediaImage mediaKey="kit-unknown" alt="Imagem fora do registro: só o alt" />}
+            text={<Text>Someone else</Text>}
+            onPress={() => {}}
+            testID="kit-choice-image-missing"
+          />
+        </Section>
+
+        <Section title="VERDADEIRO OU FALSO">
+          <TrueFalseRow
+            statement="Alex is a freshman."
+            states={{
+              true: truth === 'true' ? 'selected' : 'neutral',
+              false: truth === 'false' ? 'selected' : 'neutral',
+            }}
+            onChoose={setTruth}
+            testID="kit-true-false"
+          />
+          <TrueFalseRow
+            statement="Alex wants to be a doctor."
+            states={{ true: 'wrong', false: 'right' }}
+            locked
+            onChoose={() => {}}
+            testID="kit-true-false-graded"
+          />
         </Section>
 
         <Section title="CARTÕES DO ASSOCIAR">

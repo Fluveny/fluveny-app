@@ -657,6 +657,8 @@ export interface components {
              * @enum {string}
              */
             type: "choice";
+            /** @enum {string} */
+            variant?: "vocab" | "qa" | "truefalse" | "guesswho";
             /** Format: int32 */
             xp: number;
         };
@@ -670,6 +672,8 @@ export interface components {
              * @enum {string}
              */
             type: "choice";
+            /** @enum {string} */
+            variant?: "vocab" | "qa" | "truefalse" | "guesswho";
             /** Format: int32 */
             xp: number;
         };
@@ -698,6 +702,7 @@ export interface components {
             question: components["schemas"]["ContentText"];
         };
         ChoiceOption: {
+            alt?: components["schemas"]["ContentText"];
             mediaKey?: string;
             optionKey: string;
             text?: components["schemas"]["ContentText"];

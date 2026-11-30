@@ -192,11 +192,14 @@ type UsefulExpression = components['schemas']['UsefulExpressionStudentView'];
 type AttemptResult = components['schemas']['AttemptResult'];
 type CompletionResult = components['schemas']['CompletionResult'];
 
+/** Uma alternativa com imagem (Guess Who, 3.1): a chave do registro local e o texto alternativo. */
+type MockImage = { mediaKey: string; alt: string };
+
 /** Um item do mock: as alternativas, a certa (a primeira com ✓) e a justificativa. */
 type MockItem = {
   question: ContentText;
-  /** `[optionKey, texto]`; a certa é `correct`. */
-  options: [string, string][];
+  /** `[optionKey, texto]` ou, com imagem, `[optionKey, texto ou null, imagem]`; a certa é `correct`. */
+  options: ([string, string] | [string, string | null, MockImage])[];
   correct: string;
   justification: ContentText;
 };
@@ -207,7 +210,13 @@ const answerKey = new Map<
   { xp: number; items: Map<string, { correct: string; justification: ContentText }> }
 >();
 
-function choice(activityKey: string, title: string, items: MockItem[], prompt?: string): ChoiceView {
+function choice(
+  activityKey: string,
+  title: string,
+  items: MockItem[],
+  prompt?: string,
+  variant?: ChoiceView['variant'],
+): ChoiceView {
   const xp = 10;
   answerKey.set(activityKey, {
     xp,
@@ -218,13 +227,18 @@ function choice(activityKey: string, title: string, items: MockItem[], prompt?: 
   return {
     activityKey,
     type: 'choice',
+    ...(variant === undefined ? {} : { variant }),
     title,
     ...(prompt === undefined ? {} : { prompt }),
     xp,
     items: items.map((item, i) => ({
       itemKey: `${activityKey}-${i + 1}`,
       question: item.question,
-      options: item.options.map(([optionKey, text]) => ({ optionKey, text })),
+      options: item.options.map(([optionKey, text, image]) => ({
+        optionKey,
+        ...(text === null ? {} : { text }),
+        ...(image === undefined ? {} : { mediaKey: image.mediaKey, alt: image.alt }),
+      })),
     })),
   };
 }
@@ -661,6 +675,92 @@ const stage1Activities: ActivityView[] = [
   aboutYou,
   verbToBe,
   yourTurn,
+];
+
+/**
+ * As variantes da Escolha (3.1) num Estágio só do mock, para ver Q&A, V/F e
+ * Guess Who no web: fica em `GET /units/unit-1`, mas não no painel, e abre como
+ * Aluno em `/player?unidade=unit-1&estagio=choice-variants`. O Guess Who usa a
+ * arte de teste (`test-person`) e uma chave fora do registro, que mostra o `alt`.
+ */
+export const CHOICE_VARIANTS_STAGE_KEY = 'choice-variants';
+const CHOICE_VARIANTS_TITLE = 'Choice variants';
+const choiceVariantActivities: ActivityView[] = [
+  choice(
+    'qa-choice',
+    'Questions and answers',
+    [
+      {
+        question: 'Where is Alex from?',
+        options: [
+          ['usa', "He's from the USA."],
+          ['brazil', "He's from Brazil."],
+          ['japan', "He's from Japan."],
+          ['canada', "He's from Canada."],
+        ],
+        correct: 'usa',
+        justification: 'Alex is **from the USA**.',
+      },
+    ],
+    'Read the question and choose the answer, {name}.',
+    'qa',
+  ),
+  choice(
+    'true-false-choice',
+    'True or false?',
+    [
+      {
+        question: 'Alex is a freshman.',
+        options: [
+          ['true', 'True'],
+          ['false', 'False'],
+        ],
+        correct: 'true',
+        justification: 'Alex **is** a freshman at college.',
+      },
+      {
+        question: 'Alex wants to be a doctor.',
+        options: [
+          ['true', 'True'],
+          ['false', 'False'],
+        ],
+        correct: 'false',
+        justification: 'Alex wants to be **an engineer**.',
+      },
+      {
+        question: 'Alex has a sister.',
+        options: [
+          ['true', 'True'],
+          ['false', 'False'],
+        ],
+        correct: 'true',
+        justification: 'Alex **has** a sister.',
+      },
+    ],
+    'Read each sentence and choose TRUE or FALSE.',
+    'truefalse',
+  ),
+  choice(
+    'guess-who-choice',
+    'Guess who',
+    [
+      {
+        question: 'He has short brown hair. Who is he?',
+        options: [
+          [
+            'test-person',
+            null,
+            { mediaKey: 'test-person', alt: 'A young man with short brown hair and a teal T-shirt.' },
+          ],
+          ['unknown-person', 'Someone else', { mediaKey: 'mock-unknown', alt: 'A woman with long black hair.' }],
+        ],
+        correct: 'test-person',
+        justification: 'He has **short brown hair**.',
+      },
+    ],
+    undefined,
+    'guesswho',
+  ),
 ];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -1107,7 +1207,7 @@ async function complete(request: Request, as: 'visitor' | 'student' = 'visitor')
   }
   if (body.outcome !== 'VIEWED' && body.outcome !== 'SKIPPED') throw new MockProblem(400, 'VALIDATION_FAILED');
   const activityKey = body.activityKey;
-  const activity = stage1Activities.find((entry) => entry.activityKey === activityKey);
+  const activity = findMockActivity(activityKey);
   if (!activity) throw new MockProblem(404, 'NOT_FOUND');
   if (ALLOWED_COMPLETION[activity.type] !== body.outcome) throw new MockProblem(409, 'COMPLETION_NOT_ALLOWED');
   const { receipt } = settle(who, activityKey, body.attemptId, body.outcome, undefined, 0);
@@ -1148,10 +1248,15 @@ async function recordEvent(request: Request): Promise<undefined> {
   if (typeof body.versionId !== 'string' || typeof body.activityKey !== 'string') {
     throw new MockProblem(400, 'VALIDATION_FAILED');
   }
-  const known = stage1Activities.some((activity) => activity.activityKey === body.activityKey);
-  if (body.versionId !== VERSION_ID || !known) throw new MockProblem(404, 'NOT_FOUND');
+  if (body.versionId !== VERSION_ID || !knownActivity(body.activityKey)) throw new MockProblem(404, 'NOT_FOUND');
   return undefined;
 }
+
+/** Atividade de algum Estágio do mock: o 1 ou o das variantes da Escolha (3.1). */
+function findMockActivity(activityKey: unknown): ActivityView | undefined {
+  return [...stage1Activities, ...choiceVariantActivities].find((activity) => activity.activityKey === activityKey);
+}
+const knownActivity = (activityKey: unknown) => findMockActivity(activityKey) !== undefined;
 
 const STUDENT_EVENT_FIELDS = new Set(['type', 'versionId', 'activityKey']);
 
@@ -1169,8 +1274,7 @@ async function recordStudentEvent(request: Request): Promise<undefined> {
   if (body.type !== 'ACTIVITY_STARTED' || typeof body.versionId !== 'string' || typeof body.activityKey !== 'string') {
     throw new MockProblem(400, 'VALIDATION_FAILED');
   }
-  const known = stage1Activities.some((activity) => activity.activityKey === body.activityKey);
-  if (body.versionId !== VERSION_ID || !known) throw new MockProblem(404, 'NOT_FOUND');
+  if (body.versionId !== VERSION_ID || !knownActivity(body.activityKey)) throw new MockProblem(404, 'NOT_FOUND');
   return undefined;
 }
 
@@ -1202,8 +1306,10 @@ function studentStageSummary(request: Request) {
   const match = /\/units\/([^/]+)\/stages\/([^/]+)\/summary/.exec(new URL(request.url).pathname);
   const unitKey = match ? decodeURIComponent(match[1]!) : '';
   const stageKey = match ? decodeURIComponent(match[2]!) : '';
-  if (unitKey !== unit1.unitKey || stageKey !== 'stage-1') throw new MockProblem(404, 'NOT_FOUND');
-  const keys = new Set(stage1Activities.map((activity) => activity.activityKey));
+  const activities =
+    stageKey === 'stage-1' ? stage1Activities : stageKey === CHOICE_VARIANTS_STAGE_KEY ? choiceVariantActivities : null;
+  if (unitKey !== unit1.unitKey || !activities) throw new MockProblem(404, 'NOT_FOUND');
+  const keys = new Set(activities.map((activity) => activity.activityKey));
   const records = [...studentRecords.entries()]
     .filter(([key]) => key.startsWith(`${email}|`))
     .map(([, record]) => record)
@@ -1900,21 +2006,39 @@ export const mockRoutes: MockRoutes = {
     get: () => ({
       data: {
         ...unit1,
-        stages: [{ stageKey: 'stage-1', title: STAGE_1_TITLE, activityCount: stage1Activities.length }],
+        stages: [
+          { stageKey: 'stage-1', title: STAGE_1_TITLE, activityCount: stage1Activities.length },
+          {
+            stageKey: CHOICE_VARIANTS_STAGE_KEY,
+            title: CHOICE_VARIANTS_TITLE,
+            activityCount: choiceVariantActivities.length,
+          },
+        ],
         usefulExpressions,
       },
     }),
   },
   '/api/v1/units/{unitKey}/stages/{stageKey}': {
-    get: () => ({
-      data: {
-        versionId: VERSION_ID,
-        stageKey: 'stage-1',
-        title: STAGE_1_TITLE,
-        completion: STAGE_COMPLETION,
-        activities: stage1Activities,
-      },
-    }),
+    get: (request) =>
+      new URL(request.url, 'http://mock').pathname.endsWith(`/stages/${CHOICE_VARIANTS_STAGE_KEY}`)
+        ? {
+            data: {
+              versionId: VERSION_ID,
+              stageKey: CHOICE_VARIANTS_STAGE_KEY,
+              title: CHOICE_VARIANTS_TITLE,
+              completion: STAGE_COMPLETION,
+              activities: choiceVariantActivities,
+            },
+          }
+        : {
+            data: {
+              versionId: VERSION_ID,
+              stageKey: 'stage-1',
+              title: STAGE_1_TITLE,
+              completion: STAGE_COMPLETION,
+              activities: stage1Activities,
+            },
+          },
   },
   '/api/v1/visitor/attempts': {
     post: (request) => gradeAttempt(request, false),

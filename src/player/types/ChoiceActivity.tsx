@@ -10,13 +10,41 @@ import {
   type ContentText,
   type RenderContext,
 } from '../../renderer';
-import { ChoiceCard, CHOICE_LETTERS, ModeTag, type ChoiceState } from '../../ui';
+import { MediaImage } from '../../media/registry';
+import {
+  ChoiceCard,
+  CHOICE_LETTERS,
+  ModeTag,
+  TRUE_FALSE,
+  TrueFalseRow,
+  type ChoiceState,
+  type ModeTagLabel,
+  type TrueFalseKey,
+} from '../../ui';
 import { color, spacing, typography } from '../../ui/tokens';
 import type { ActivityProps, ActivityView } from '../registry';
 import { useEvaluation, type Answer, type AttemptResult } from '../useEvaluation';
 
 type ChoiceView = Extract<ActivityView, { type: 'choice' }>;
 type ChoiceItem = ChoiceView['items'][number];
+type ChoiceVariant = NonNullable<ChoiceView['variant']>;
+
+/**
+ * A tag de modo de cada variante (história 3.1). O V/F mostra GAME TIME, porque
+ * a lista do DESIGN.md não tem TRUE OR FALSE. Sem `variant` (ou com um que este
+ * App não conhece), é o Vocab Mode da 1.11.
+ */
+export const CHOICE_MODE_TAGS: Record<ChoiceVariant, ModeTagLabel> = {
+  vocab: 'VOCAB MODE',
+  qa: 'Q&A',
+  truefalse: 'GAME TIME',
+  guesswho: 'GUESS WHO',
+};
+
+function variantOf(view: ChoiceView): ChoiceVariant {
+  const variant = view.variant;
+  return variant !== undefined && Object.prototype.hasOwnProperty.call(CHOICE_MODE_TAGS, variant) ? variant : 'vocab';
+}
 
 /** Rótulo da alternativa para o leitor de tela, sem `**`; conteúdo malformado vai ao Sentry. */
 function plain(text: ContentText | undefined, { vars, pronoun }: RenderContext): string {
@@ -43,13 +71,16 @@ function prefixed(prefix: string, text: ContentText): ContentText {
 }
 
 /**
- * Escolha (Vocab Mode, UX-DR80): cada item tem a pergunta e as alternativas
- * A–D, com escolha única por item. VERIFICAR fica desabilitado até todo item
- * ter resposta; a correção vem do servidor pelo `useEvaluation`.
+ * Escolha (UX-DR80 a 82): cada item tem a pergunta e as alternativas A–D, com
+ * escolha única por item. No V/F, cada afirmação tem a linha TRUE/FALSE; no
+ * Guess Who, cada alternativa tem a imagem do registro local, anunciada pelo
+ * `alt`. VERIFICAR fica desabilitado até todo item ter resposta; a correção vem
+ * do servidor pelo `useEvaluation`, um Item por pergunta ou afirmação.
  */
 export function ChoiceActivity({ activity, versionId, setFooter, setSheet, advance }: ActivityProps) {
   const context = useRenderVars();
   const view = activity as ChoiceView;
+  const variant = variantOf(view);
   const items = useMemo<ChoiceItem[]>(() => (Array.isArray(view.items) ? view.items : []), [view.items]);
   /** `itemKey` → `optionKey` escolhida. */
   const [chosen, setChosen] = useState<Record<string, string>>({});
@@ -75,12 +106,18 @@ export function ChoiceActivity({ activity, versionId, setFooter, setSheet, advan
       items.flatMap((item, i) => {
         const optionKey = expectedItems(expected).find((entry) => entry.itemKey === item.itemKey)?.optionKey;
         const option = item.options.find((entry) => entry.optionKey === optionKey);
-        if (!option?.text) return [];
-        const letter = CHOICE_LETTERS[item.options.indexOf(option)] ?? '';
         const lead = items.length > 1 ? `${i + 1}. ` : '';
-        return [prefixed(`${lead}${letter ? `${letter}, ` : ''}`, option.text)];
+        if (variant === 'truefalse') {
+          const label = TRUE_FALSE.find((entry) => entry.optionKey === optionKey)?.label;
+          return label ? [`${lead}${label}`] : [];
+        }
+        // Sem texto (Guess Who), a linha diz o `alt` da imagem.
+        const text = option?.text ?? option?.alt;
+        if (!option || !text) return [];
+        const letter = CHOICE_LETTERS[item.options.indexOf(option)] ?? '';
+        return [prefixed(`${lead}${letter ? `${letter}, ` : ''}`, text)];
       }),
-    [items],
+    [items, variant],
   );
 
   const { phase, locked, result } = useEvaluation({
@@ -112,7 +149,7 @@ export function ChoiceActivity({ activity, versionId, setFooter, setSheet, advan
 
   return (
     <View style={styles.body} testID="choice-activity">
-      <ModeTag label="VOCAB MODE" />
+      <ModeTag label={CHOICE_MODE_TAGS[variant]} />
       <RenderedText
         style={styles.title}
         accessibilityRole="header"
@@ -123,30 +160,64 @@ export function ChoiceActivity({ activity, versionId, setFooter, setSheet, advan
       {view.prompt ? (
         <RenderedText style={styles.prompt} text={view.prompt} vars={context.vars} pronoun={context.pronoun} />
       ) : null}
-      {items.map((item) => (
-        <View key={item.itemKey} style={styles.item} testID={`choice-item-${item.itemKey}`}>
-          <RenderedText style={styles.question} text={item.question} vars={context.vars} pronoun={context.pronoun} />
-          <View style={styles.options}>
-            {(Array.isArray(item.options) ? item.options : []).map((option, index) => (
-              <ChoiceCard
-                key={option.optionKey}
-                index={index}
-                label={plain(option.text, context)}
-                text={
-                  // O toque no trecho de Expressão Útil escolhe a alternativa, não abre a folha.
-                  <ExpressionsInert>
-                    <RenderedText text={option.text} vars={context.vars} pronoun={context.pronoun} />
-                  </ExpressionsInert>
+      {items.map((item) => {
+        const options = Array.isArray(item.options) ? item.options : [];
+        const choose = (optionKey: string) => setChosen((previous) => ({ ...previous, [item.itemKey]: optionKey }));
+        const itemLocked = locked || kept.has(item.itemKey);
+        return (
+          <View key={item.itemKey} style={styles.item} testID={`choice-item-${item.itemKey}`}>
+            <RenderedText style={styles.question} text={item.question} vars={context.vars} pronoun={context.pronoun} />
+            {variant === 'truefalse' ? (
+              <TrueFalseRow
+                statement={plain(item.question, context)}
+                states={
+                  Object.fromEntries(
+                    TRUE_FALSE.map(({ optionKey }) => [optionKey, stateOf(item, optionKey)]),
+                  ) as Record<TrueFalseKey, ChoiceState>
                 }
-                state={stateOf(item, option.optionKey)}
-                locked={locked || kept.has(item.itemKey)}
-                onPress={() => setChosen((previous) => ({ ...previous, [item.itemKey]: option.optionKey }))}
-                testID={`choice-${item.itemKey}-${CHOICE_LETTERS[index] ?? index}`}
+                locked={itemLocked}
+                onChoose={choose}
+                testID={`choice-${item.itemKey}`}
               />
-            ))}
+            ) : (
+              <View style={styles.options}>
+                {options.map((option, index) => {
+                  const text = plain(option.text, context);
+                  const alt = option.mediaKey ? plain(option.alt, context) : '';
+                  return (
+                    <ChoiceCard
+                      key={option.optionKey}
+                      index={index}
+                      label={[alt, text].filter(Boolean).join(', ')}
+                      image={
+                        option.mediaKey ? (
+                          <MediaImage
+                            mediaKey={option.mediaKey}
+                            alt={alt}
+                            testID={`choice-${item.itemKey}-${CHOICE_LETTERS[index] ?? index}-image`}
+                          />
+                        ) : undefined
+                      }
+                      text={
+                        option.text ? (
+                          // O toque no trecho de Expressão Útil escolhe a alternativa, não abre a folha.
+                          <ExpressionsInert>
+                            <RenderedText text={option.text} vars={context.vars} pronoun={context.pronoun} />
+                          </ExpressionsInert>
+                        ) : undefined
+                      }
+                      state={stateOf(item, option.optionKey)}
+                      locked={itemLocked}
+                      onPress={() => choose(option.optionKey)}
+                      testID={`choice-${item.itemKey}-${CHOICE_LETTERS[index] ?? index}`}
+                    />
+                  );
+                })}
+              </View>
+            )}
           </View>
-        </View>
-      ))}
+        );
+      })}
     </View>
   );
 }
