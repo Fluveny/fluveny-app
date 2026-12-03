@@ -39,7 +39,7 @@ App do Fluveny: um único projeto Expo (SDK 58, Expo Router, TypeScript ~6.0) pa
 
 ## Kit de UI
 
-- Telas usam as peças de `src/ui` (importe de `src/ui/index.ts`): `Button`, `Card`, `WordChip`, `XpChip`, `ProgressBar`, `ModeTag`, `SpeechBubble`, `SceneFrame`, `AlexAvatar`, `TextField`, `Checkbox`, `ChoiceCard`, `MatchCard`, `GapSlot`, `StatusBanner`, `ExpressionCard`, `ExpressionSheet`, `MicButton`, `TextLink`, `NoticeSheet`, `Confetti`. Nada de estilo de botão, cartão ou chip solto numa tela nem `Pressable` com `solid()`/`sunk()` à mão; peça nova do kit usa `Pressable3D`. Regras, variantes e copy em `src/ui/README.md`; catálogo em `/kit` (só com `__DEV__`).
+- Telas usam as peças de `src/ui` (importe de `src/ui/index.ts`): `Button`, `Card`, `WordChip`, `XpChip`, `ProgressBar`, `ModeTag`, `SpeechBubble`, `SceneFrame`, `AlexAvatar`, `TextField`, `Checkbox`, `ChoiceCard`, `TrueFalseRow`, `MatchCard`, `GapSlot`, `StatusBanner`, `ExpressionCard`, `ExpressionSheet`, `MicButton`, `TextLink`, `NoticeSheet`, `Confetti`. Nada de estilo de botão, cartão ou chip solto numa tela nem `Pressable` com `solid()`/`sunk()` à mão; peça nova do kit usa `Pressable3D`. Regras, variantes e copy em `src/ui/README.md`; catálogo em `/kit` (só com `__DEV__`).
 
 ## Build do EAS só sob pedido
 
@@ -169,3 +169,10 @@ App do Fluveny: um único projeto Expo (SDK 58, Expo Router, TypeScript ~6.0) pa
 - `/confirmar-novo-email?token=…` (`app/(public)/confirmar-novo-email.tsx`, `src/auth/emailChange.ts`): o molde da 2.2 (token só em memória, tirado da URL, POST ao abrir). 204 "E-mail trocado." e o perfil invalidado; 410, 400 `VALIDATION_FAILED`, sem token ou >128: link inválido (o texto do `EMAIL_CHANGE_LINK_INVALID`); o token é esquecido quando a tela sai (`holdChangeToken`); 409: e-mail tomado; outro erro: TENTAR DE NOVO com o mesmo token.
 - Diálogo: no modo Aluno do player, CONTINUAR do `ask` faz `PUT /students/me/dialogue-answers` (`putNoContent` do `client.ts`) e, no 204, põe o valor no perfil em cache; o pré-preenchimento vem da conta. Falha: `messageFor(code)` e a pergunta fica. O Visitante segue gravando nome e país na loja do aparelho (`setVariable`), sem rede. O Aluno pré-preenche só da conta, nunca das Variáveis do aparelho. O `withStudent` usa também o `country` da conta.
 - Mock: `PATCH /students/me` com nome, país e pronomes; senha e troca de e-mail conferem a senha atual; `mockEmailChangeToken()`, `seedMockAccount(email, senha)` e `forceMockAccount('TOO_MANY_REQUESTS')`. Testes: `src/__tests__/account.test.tsx`, `email-change.test.tsx` (harness em `src/testing/accountHarness.tsx`) e o `DialogueActivity.test.tsx`.
+
+## Escolha por variante (3.1)
+
+- `ChoiceActivity` lê o `variant` da Escolha (ausente ou desconhecido vale `vocab`): a tag de modo sai de `CHOICE_MODE_TAGS` (VOCAB MODE, Q&A, GAME TIME no V/F, GUESS WHO). O corretor, a Answer e o fluxo de feedback são os da 1.11: um Item por pergunta ou afirmação.
+- V/F: cada afirmação ganha a `TrueFalseRow` (opções `true` e `false` do conteúdo); a linha esperada da folha diz "n. TRUE/FALSE".
+- Guess Who: a imagem vem de `src/media/registry.tsx` (`mediaKey → arte SVG` própria, no molde de `src/ui/art`, nunca emoji nem rede) pelo `MediaImage`, com o `alt` do conteúdo como rótulo. Chave fora do registro mostra só o `alt` em texto. A 3.1 traz só a arte `test-person`; as personagens chegam na 3.8.
+- Mock: o Estágio `choice-variants` (`CHOICE_VARIANTS_STAGE_KEY`) fica em `GET /units/unit-1`, fora do painel, com Q&A, V/F (3 afirmações) e Guess Who; abre como Aluno em `/player?unidade=unit-1&estagio=choice-variants`.

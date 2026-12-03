@@ -138,6 +138,12 @@ Alternativa A–D: o `Card` tocável com a letra num selo à esquerda e o texto 
 
 Depois de Verificar, **todas** as alternativas do grupo recebem `locked` (não só a certa e a errada), senão o aluno troca a resposta avaliada.
 
+No Guess Who (3.1), `image` leva a imagem da opção (`MediaImage` de `src/media/registry.tsx`), acima do `text`, se houver. O `label` junta o `alt` da imagem e o texto ("A, A young man with short hair, Tom"): é o que o leitor ouve. A imagem é sempre arte própria do registro local `mediaKey → SVG` (no molde de `src/ui/art/`), nunca emoji; uma `mediaKey` fora do registro mostra só o `alt` em texto.
+
+### `TrueFalseRow`
+
+A linha do V/F (3.1, UX-DR81): dois botões lado a lado, TRUE e FALSE, com face de 48 dp e os tons do cartão (`neutral`, `selected`, `wrong`, `right`, com ✓/✕ além da cor). `states` dá o estado de cada um (`true`, `false`), na mesma regra do `ChoiceCard`. O leitor ouve a afirmação, a escolha e o estado: "Alex is a freshman., TRUE, wrong". Depois de Verificar, os dois recebem `locked`.
+
 ### `MatchCard`
 
 Cartão ligável do Associar (Match the Speech Bubbles, UX-DR76): o `Card` tocável com um selo à esquerda e o texto em `item`. O selo leva o número do par (`pair`: 1, 2, 3…, na ordem das falas), em `blue-dk` sobre `blue-lt` com borda `blue-md`; a fala e a resposta do mesmo par mostram o mesmo número, então o par não depende só de cor. Sem par, o selo fica vazio (branco com borda `line`). O leitor ouve o texto, o outro lado do par e o estado: "Where are you from?, ligada a I am from Brazil., certo". A seleção é anunciada pelo `accessibilityState`.

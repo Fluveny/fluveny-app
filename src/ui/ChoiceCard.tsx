@@ -36,6 +36,11 @@ export type ChoiceCardProps = {
    * com negrito e Variável do Aluno. Sem ele, desenha o `label`.
    */
   text?: ReactNode;
+  /**
+   * A imagem da opção (Guess Who, história 3.1), acima do texto. O rótulo do
+   * leitor de tela continua sendo o `label`, que leva o `alt` da imagem.
+   */
+  image?: ReactNode;
   state?: ChoiceState;
   /** Resposta travada (depois de Verificar): não dispara. */
   locked?: boolean;
@@ -44,13 +49,15 @@ export type ChoiceCardProps = {
 };
 
 /**
- * Cartão de alternativa A–D: o `Card` tocável com a letra num selo. O leitor de
- * tela ouve a letra, o texto e o estado ("B, I'm from Brazil., errado").
+ * Cartão de alternativa A–D: o `Card` tocável com a letra num selo e, no Guess
+ * Who, a imagem. O leitor de tela ouve a letra, o texto e o estado ("B, I'm
+ * from Brazil., wrong"); com imagem, o `alt` dela vem no texto.
  */
 export function ChoiceCard({
   index,
   label,
   text,
+  image,
   state = 'neutral',
   locked = false,
   onPress,
@@ -72,7 +79,14 @@ export function ChoiceCard({
             <Text style={[styles.letter, { color: badge.label }]}>{letter}</Text>
           </View>
         ) : null}
-        <Text style={[styles.text, state === 'wrong' ? styles.textWrong : null]}>{text ?? label}</Text>
+        {image ? (
+          <View style={styles.media}>
+            {image}
+            {text ? <Text style={[styles.text, state === 'wrong' ? styles.textWrong : null]}>{text}</Text> : null}
+          </View>
+        ) : (
+          <Text style={[styles.text, state === 'wrong' ? styles.textWrong : null]}>{text ?? label}</Text>
+        )}
       </View>
     </Card>
   );
@@ -91,5 +105,6 @@ const styles = StyleSheet.create({
   },
   letter: { ...typography.meta, fontFamily: fontFamily[900], fontWeight: '900' },
   text: { ...typography.item, color: color.ink, flex: 1 },
+  media: { flex: 1, gap: spacing[2], alignItems: 'flex-start' },
   textWrong: { color: color.redDk },
 });

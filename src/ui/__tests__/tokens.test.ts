@@ -103,6 +103,7 @@ describe('tokens vs. DESIGN.md (design.yaml)', () => {
       bubbleTail: 14, // [ASSUMPTION] rabicho
       alexInScene: 205, // EXPERIENCE.md, Narrativa e cenas
       choiceLetter: 30, // [ASSUMPTION] protótipo
+      choiceImage: 96, // [ASSUMPTION] imagem do Guess Who (3.1)
       welcomeSheetRadius: 32, // DESIGN.md, Shapes: "o topo da tela de boas-vindas ... 30–32 px"
       sheetIconTile: px(c['feedback-sheet'].iconTile),
       sheetPaddingTop: sheetTop,

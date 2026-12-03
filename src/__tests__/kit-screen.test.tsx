@@ -52,6 +52,11 @@ describe('rota /kit (catálogo do kit, Decisão 1)', () => {
     // Peças da 2.1.
     expect(screen.getByRole('checkbox', { name: 'Aceito os termos' })).toBeTruthy();
     expect(screen.getByTestId('text-field-error-error')).toBeTruthy();
+    // Peças da 3.1.
+    expect(screen.getByRole('image', { name: 'A young man with short brown hair and a teal T-shirt.' })).toBeTruthy();
+    expect(screen.getByTestId('media-kit-unknown-missing')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Alex is a freshman., TRUE' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Alex wants to be a doctor., FALSE, right' })).toBeTruthy();
     // Peças da 1.20.
     expect(await screen.findByTestId('kit-confetti', { includeHiddenElements: true })).toBeTruthy();
   });

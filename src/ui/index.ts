@@ -60,6 +60,7 @@ export { SceneFrame, sceneHeight, type SceneFrameProps } from './SceneFrame';
 export { SpeechBubble, type SpeechBubbleProps, type SpeechBubbleTail } from './SpeechBubble';
 export { STATUS_BANNER_TONES, StatusBanner, type StatusBannerProps, type StatusBannerTone } from './StatusBanner';
 export { TextLink, type TextLinkProps } from './TextLink';
+export { TRUE_FALSE, TrueFalseRow, type TrueFalseKey, type TrueFalseRowProps } from './TrueFalseRow';
 export { FOCUS_RING, TextField, type TextFieldProps } from './TextField';
 export { WORD_CHIP_STATES, WordChip, type WordChipProps, type WordChipState } from './WordChip';
 export { XpChip, XpChipLight, xpGainLabel, xpLabel } from './XpChip';

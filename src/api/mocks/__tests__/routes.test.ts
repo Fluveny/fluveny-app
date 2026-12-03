@@ -2,6 +2,7 @@ import openapi from '../../openapi.json';
 import { randomUUID } from 'node:crypto';
 
 import {
+  CHOICE_VARIANTS_STAGE_KEY,
   deactivateMockAccount,
   forceMockLogin,
   forceMockRecovery,
@@ -283,6 +284,34 @@ describe('resumo do Estágio do Aluno no mock (2.7)', () => {
       averageResultPct: 80,
       skippedCount: 1,
       studyTimeMs: total * 60_000,
+    });
+  });
+
+  it('Estágio das variantes da Escolha (3.1, só do mock): 409 incompleto e 200 depois de todas', async () => {
+    resetMockStudents();
+    resetMockStudentRecords();
+    await signupMock(ADULT);
+    const url = `http://mock/api/v1/students/me/units/unit-1/stages/${CHOICE_VARIANTS_STAGE_KEY}/summary`;
+    expect(await problemOf(Promise.resolve().then(() => summary(url)))).toBe('409 STAGE_NOT_COMPLETED');
+    const { activities } = mockRoutes['/api/v1/units/{unitKey}/stages/{stageKey}'].get(
+      new Request(`http://mock/api/v1/units/unit-1/stages/${CHOICE_VARIANTS_STAGE_KEY}`),
+    ).data;
+    for (const activity of activities) {
+      seedMockStudentRecord(ADULT.email, {
+        activityKey: activity.activityKey,
+        outcome: 'GRADED',
+        resultPct: 100,
+        xpAwarded: 10,
+        studyTimeMs: 60_000,
+      });
+    }
+    expect(summary(url).data).toEqual({
+      unitKey: 'unit-1',
+      stageKey: CHOICE_VARIANTS_STAGE_KEY,
+      xpAwarded: activities.length * 10,
+      averageResultPct: 100,
+      skippedCount: 0,
+      studyTimeMs: activities.length * 60_000,
     });
   });
 
