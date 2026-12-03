@@ -47,14 +47,24 @@ const EXPRESSIONS: UsefulExpression[] = [
     meaning: 'A polite way to ask for something, like food or a drink.',
     examples: ['Can I have a coffee, please?'],
   },
+  {
+    expressionKey: 'please',
+    term: 'please',
+    meaning: 'A polite word you add when you ask for something.',
+    examples: ['Tea, please.'],
+  },
 ];
 
 /** Com um cliente, o perfil do Aluno fica no cache (as Variáveis vêm da conta). */
 let studentClient: QueryClient | null = null;
 
+const bodies: Record<string, unknown>[] = [];
+
 function api() {
+  bodies.length = 0;
   global.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
+    bodies.push(JSON.parse(String(init?.body)));
     const route = url.endsWith('/reveal') ? '/api/v1/visitor/attempts/reveal' : '/api/v1/visitor/attempts';
     return mockResponse(mockRoutes[route].post, new Request(url, init));
   }) as jest.Mock;
@@ -127,11 +137,10 @@ describe('Fala com escolhas: ouvinte', () => {
     await open(MOCK_SPEECH_RECEPTIONIST);
     expect(screen.queryByTestId('alex-listen')).toBeNull();
     expect(within(screen.getByTestId('speech-scene')).queryByTestId(/^alex-/)).toBeNull();
-    // O balão de texto é lido de uma vez: o falante e a fala.
-    expect(screen.getByTestId('speech-listener-line')).toHaveProp(
-      'accessibilityLabel',
-      `receptionist: ${listeningLine('receptionist')}`,
-    );
+    // Narração, não fala: sem falante nem rabicho, e o leitor ouve só a linha.
+    expect(screen.getByTestId('speech-listener-line')).toHaveProp('accessibilityLabel', listeningLine('receptionist'));
+    expect(within(screen.getByTestId('speech-listener')).queryByText('receptionist')).toBeNull();
+    expect(screen.queryByTestId(/^speech-listener-tail-/, { includeHiddenElements: true })).toBeNull();
     expect(listeningLine('receptionist')).toBe('The receptionist is listening');
   });
 });
@@ -139,7 +148,7 @@ describe('Fala com escolhas: ouvinte', () => {
 describe('Fala com escolhas: frase personalizada', () => {
   it('com a Variável: a frase do avatar com o cabelo em ouro e a linha de origem', async () => {
     await open(MOCK_SPEECH_RECEPTIONIST, { 'avatar.hair': 'curly' });
-    expect(target()).toHaveTextContent("Hello! I'm a new student. My hair is curly.", { exact: false });
+    expect(target()).toHaveTextContent('My hair is curly.', { exact: false });
     expect(screen.getAllByTestId('student-var').map((node) => node.props.children)).toEqual(['curly']);
     expect(screen.getByTestId('speech-origin')).toHaveTextContent(
       "Built from your choices. You'll read this to the receptionist.",
@@ -169,12 +178,37 @@ describe('Fala com escolhas: frase personalizada', () => {
   });
 });
 
+describe('Fala com escolhas: tokenização', () => {
+  it('a frase escolhida, com as escolhas renderizadas: os olhos "hazel" ficam, mesmo com o nome Hazel', async () => {
+    const eyes: ActivityView = {
+      ...MOCK_SPEECH_RECEPTIONIST,
+      personalized: [{ target: 'My eyes are {avatar.eyes}.' }],
+    };
+    await open(eyes, { name: 'Hazel', 'avatar.eyes': 'hazel' });
+    expect(target()).toHaveTextContent('My eyes are hazel.', { exact: false });
+    await fireEvent.press(screen.getByTestId('mic'));
+    await act(async () => global.__speech.finish('my eyes are hazel'));
+    const sent = bodies.filter((body) => body.answer !== undefined).map((body) => body.answer);
+    expect(sent).toEqual([{ type: 'speech', transcript: 'my eyes are hazel' }]);
+  });
+
+  it('o nome que não está na frase escolhida ainda vira token', async () => {
+    await open(MOCK_SPEECH_RECEPTIONIST, { name: 'Hazel', 'avatar.hair': 'curly' });
+    await fireEvent.press(screen.getByTestId('mic'));
+    await act(async () => global.__speech.finish("my hair is curly i'm hazel"));
+    const sent = bodies.filter((body) => body.answer !== undefined).map((body) => body.answer);
+    expect(sent).toEqual([{ type: 'speech', transcript: "my hair is curly i'm {name}" }]);
+  });
+});
+
 describe('Fala com escolhas: painel de expressões', () => {
   it('o cartão "Expressions you can use"; tocar o termo abre a folha de dicionário', async () => {
     await open(MOCK_SPEECH_COFFEE);
     const panel = screen.getByTestId('speech-expressions');
     expect(within(panel).getByText(EXPRESSIONS_TITLE)).toBeTruthy();
     expect(screen.getByTestId('speech-expression-1')).toHaveTextContent('Can I have a tea?');
+    expect(screen.getByTestId('speech-expression-2')).toHaveTextContent('A coffee, please.');
+    expect(screen.getByTestId('expression-please')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('expression-can-i-have'));
     expect(screen.getByTestId('expression-sheet')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: EXPRESSION_CLOSE_LABEL }));

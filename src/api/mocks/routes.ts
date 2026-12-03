@@ -376,6 +376,12 @@ const usefulExpressions: UsefulExpression[] = [
     meaning: 'A polite way to ask for something, like food or a drink.',
     examples: ['Can I have a coffee, please?', 'Can I have the menu?'],
   },
+  {
+    expressionKey: 'please',
+    term: 'please',
+    meaning: 'A polite word you add when you ask for something.',
+    examples: ['Tea, please.', 'Can I have the menu, please?'],
+  },
 ];
 
 /** A conclusão que cada Tipo aceita, como o `LearningActivityTypes.allowsCompletion` da API. */
@@ -939,11 +945,11 @@ export const MOCK_SPEECH_RECEPTIONIST = speech(
   'front-desk-speech',
   "It's your turn!",
   'Say hello to the receptionist.',
-  "Hello! I'm a new student here.",
+  'Nice to meet you.',
   [],
   {
     listener: 'receptionist',
-    personalized: [{ target: "Hello! I'm a new student. My hair is {avatar.hair}." }],
+    personalized: [{ target: 'My hair is {avatar.hair}.' }],
   },
 );
 
@@ -960,7 +966,7 @@ export const MOCK_SPEECH_COFFEE = speech(
       { whenLikes: 'tea', target: 'Tea, please.' },
       { whenLikes: 'coffee', target: 'Coffee, please.' },
     ],
-    expressions: ['[[Can I have|can-i-have]] a tea?', 'A coffee, please.'],
+    expressions: ['[[Can I have|can-i-have]] a tea?', 'A coffee, [[please|please]].'],
   },
 );
 

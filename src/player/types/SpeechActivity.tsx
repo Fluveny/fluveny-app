@@ -5,7 +5,16 @@ import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { messageFor } from '../../api/errors';
 import { PRIVACY_LINK, PRIVACY_PATH, TERMS_LINK, TERMS_PATH } from '../../legal/paths';
 import { captureError } from '../../observability/sentry';
-import { chooseVariant, RenderedText, tokenizeVariables, useRenderVars, type ContentText } from '../../renderer';
+import {
+  chooseVariant,
+  RenderedText,
+  renderPlain,
+  tokenizeVariables,
+  useRenderVars,
+  type ContentText,
+  type RenderVars,
+} from '../../renderer';
+import { AVATAR_PREFIX, LIKES_PREFIX } from '../../renderer/useRenderVars';
 import { Card, MicButton, NoticeSheet, SceneFrame, SpeechBubble, TextLink } from '../../ui';
 import { color, fontFamily, spacing, typography } from '../../ui/tokens';
 import { useVisitor } from '../../visitor/useVisitor';
@@ -38,6 +47,15 @@ export function listeningLine(listener: string): string {
 /** A origem da frase personalizada (UX-DR125): "to the <listener>", ou "to Alex". */
 export function originLine(listener?: string | null): string {
   return `Built from your choices. You'll read this to ${listener ? `the ${listener}` : 'Alex'}.`;
+}
+
+/** Só as Variáveis das escolhas (`avatar.*` e `likes.*`), sem o nome e o país. */
+function choiceVars(vars: RenderVars): Record<string, string> {
+  const chosen: Record<string, string> = {};
+  for (const [key, value] of Object.entries(vars)) {
+    if (key.startsWith(AVATAR_PREFIX) || key.startsWith(LIKES_PREFIX)) chosen[key] = value;
+  }
+  return chosen;
 }
 
 /**
@@ -88,8 +106,9 @@ export function SpeechActivity({ activity, versionId, setFooter, setSheet, advan
   const { vars, pronoun } = context;
   const sentence = useMemo(() => chooseSpeechTarget(view, vars, pronoun), [view, vars, pronoun]);
 
-  // A EXPECTED ANSWER mostra a frase escolhida aqui, a que o aluno viu: para o Visitante, o
-  // servidor não tem as escolhas do aparelho; para o Aluno, é a mesma do servidor.
+  // A EXPECTED ANSWER mostra a frase escolhida aqui, a que o aluno viu. Para o Aluno, é a mesma
+  // do servidor quando o perfil em cache está em dia; para o Visitante, o servidor não tem as
+  // escolhas do aparelho e devolveria a reserva.
   const expectedLines = useCallback(
     (expected: Answer): ContentText[] =>
       'transcript' in expected && typeof expected.transcript === 'string' ? [sentence.text] : [],
@@ -123,14 +142,16 @@ export function SpeechActivity({ activity, versionId, setFooter, setSheet, advan
 
   // Antes de enviar, o nome e o país viram tokens ({name}): faz o possível para o valor não ir à API.
   // A palavra que a frase-alvo também tem como literal (o aluno se chama Alex) fica como veio.
+  // As escolhas (avatar e gostos) entram renderizadas e contam como literal: com o nome Hazel e
+  // os olhos `hazel`, "my eyes are hazel" fica como veio. O nome e o país seguem crus.
   const target = useMemo(() => {
     try {
-      return chooseVariant(sentence.text, pronoun);
+      return renderPlain(chooseVariant(sentence.text, pronoun), choiceVars(vars));
     } catch (failure) {
       captureError(failure);
       return undefined;
     }
-  }, [sentence.text, pronoun]);
+  }, [sentence.text, pronoun, vars]);
   useEffect(() => {
     send.current = (transcript: string) => {
       setHeard(transcript);
@@ -222,7 +243,7 @@ export function SpeechActivity({ activity, versionId, setFooter, setSheet, advan
       </View>
       <SceneFrame pose={view.listener ? null : 'listen'} testID="speech-scene">
         {view.listener ? (
-          <SpeechBubble speaker={view.listener} testID="speech-listener">
+          <SpeechBubble narration testID="speech-listener">
             {listeningLine(view.listener)}
           </SpeechBubble>
         ) : null}

@@ -1663,13 +1663,11 @@ describe('mock das Falas com escolhas (3.6)', () => {
       eyes: 'green',
     });
     const key = MOCK_SPEECH_RECEPTIONIST.activityKey;
-    const right = (await studentSpeak(key, "hello i'm a new student my hair is curly")).data;
+    const right = (await studentSpeak(key, 'my hair is curly')).data;
     expect(right.resultPct).toBe(100);
-    expect(right.expected).toEqual({
-      type: 'speech',
-      transcript: "Hello! I'm a new student. My hair is {avatar.hair}.",
-    });
-    expect((await studentSpeak(key, 'my hair is black black black')).data.resultPct).toBe(0);
+    expect(right.expected).toEqual({ type: 'speech', transcript: 'My hair is {avatar.hair}.' });
+    // "curly" conta como palavra: o cabelo errado erra.
+    expect((await studentSpeak(key, 'my hair is black')).data.resultPct).toBe(0);
   });
 
   it('cafeteria: tea dislike e coffee like; "Coffee, please." e "tea please" acertam (todas as formas)', async () => {
@@ -1686,7 +1684,7 @@ describe('mock das Falas com escolhas (3.6)', () => {
   });
 
   it('Visitante: sem Variáveis, o expected é a reserva', async () => {
-    const result = await visitorSpeak(MOCK_SPEECH_RECEPTIONIST.activityKey, "hello i'm a new student here");
+    const result = await visitorSpeak(MOCK_SPEECH_RECEPTIONIST.activityKey, 'nice to meet you');
     expect(result).toMatchObject({ resultPct: 100, expected: { transcript: MOCK_SPEECH_RECEPTIONIST.target } });
   });
 });
