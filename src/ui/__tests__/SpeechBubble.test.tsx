@@ -69,6 +69,14 @@ describe('SpeechBubble (speech-bubble)', () => {
     expect(screen.getByText("I'm new here")).toBeTruthy();
   });
 
+  it('narração: sem falante nem rabicho, o leitor ouve só o texto', async () => {
+    await render(<SpeechBubble narration>The receptionist is listening</SpeechBubble>);
+    expect(screen.queryByText('Alex')).toBeNull();
+    expect(screen.queryByTestId(/^speech-bubble-tail-/, { includeHiddenElements: true })).toBeNull();
+    expect(screen.getByTestId('speech-bubble-line').props.accessibilityLabel).toBe('The receptionist is listening');
+    expect(screen.getByText('The receptionist is listening')).toBeTruthy();
+  });
+
   it('falante configurável', async () => {
     await render(<SpeechBubble speaker="Ms. Rivera">Welcome!</SpeechBubble>);
     expect(screen.getByText('Ms. Rivera')).toBeTruthy();

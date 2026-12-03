@@ -102,6 +102,8 @@ Balão de fala (`speech-bubble`): o `Card` neutro com o nome do falante em eyebr
 | Sobre a cena, no topo (Diálogo)                     | `tail="top"` (padrão)                | Sai da borda de baixo, apontando para Alex embaixo.                                       |
 | Fora da cena (Expressão Útil, Resposta Livre, Fala) | `avatar="wave"` ou `avatar="listen"` | Avatar de 60 dp à esquerda; o rabicho sai da borda esquerda, na altura do meio do avatar. |
 
+Com `narration`, o balão é narração e não fala (ninguém em cena, como "The receptionist is listening" da Fala, 3.6): sem falante, sem rabicho, e o leitor ouve só o texto.
+
 **Sem botão nem ícone de áudio** no Lançamento 1 (o DESIGN.md mostra um; o EXPERIENCE.md o tira).
 
 ### `SceneFrame`

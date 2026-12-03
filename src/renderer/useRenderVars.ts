@@ -20,7 +20,7 @@ export function toRenderContext(variables: Readonly<Record<string, string>>): Re
 }
 
 /** O prefixo das Variáveis do avatar (`{avatar.<campo>}`, 3.2). */
-const AVATAR_PREFIX = 'avatar.';
+export const AVATAR_PREFIX = 'avatar.';
 
 /** Os campos do avatar, no formato estável do contrato (3.2). */
 export const AVATAR_FIELDS = ['skinTone', 'height', 'hair', 'eyes'] as const;

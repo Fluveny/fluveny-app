@@ -24,6 +24,11 @@ export type SpeechBubbleProps = {
   tail?: SpeechBubbleTail;
   /** Fora da cena: avatar circular de Alex (60 dp) à esquerda, nesta pose. */
   avatar?: AlexPose;
+  /**
+   * Narração, não fala: sem falante e sem rabicho (ninguém em cena), e o leitor
+   * ouve só o texto ("The receptionist is listening", Fala da 3.6).
+   */
+  narration?: boolean;
   testID?: string;
 };
 
@@ -48,14 +53,22 @@ export function SpeechBubble({
   speaker = 'Alex',
   tail = 'top',
   avatar,
+  narration = false,
   testID = 'speech-bubble',
 }: SpeechBubbleProps) {
   const side: SpeechBubbleTail = avatar ? 'left' : tail;
   const line = textOf(children);
   const bubble = (
-    <View style={[styles.bubble, side === 'top' ? styles.roomBelow : styles.roomLeft]} testID={testID}>
+    <View
+      style={[styles.bubble, narration ? null : side === 'top' ? styles.roomBelow : styles.roomLeft]}
+      testID={testID}
+    >
       <Card>
-        {line !== null ? (
+        {narration ? (
+          <View accessible accessibilityLabel={line ?? undefined} testID={`${testID}-line`}>
+            {line !== null ? <Text style={styles.text}>{line}</Text> : children}
+          </View>
+        ) : line !== null ? (
           // Fala de texto: o leitor ouve falante e fala de uma vez ("Alex: Hi!").
           <View accessible accessibilityLabel={`${speaker}: ${line}`} testID={`${testID}-line`}>
             <Text style={styles.speaker}>{speaker}</Text>
@@ -68,13 +81,15 @@ export function SpeechBubble({
           </>
         )}
       </Card>
-      <View
-        testID={`${testID}-tail-${side}`}
-        accessible={false}
-        importantForAccessibility="no-hide-descendants"
-        aria-hidden
-        style={[styles.tail, side === 'top' ? styles.tailDown : styles.tailLeft]}
-      />
+      {narration ? null : (
+        <View
+          testID={`${testID}-tail-${side}`}
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          aria-hidden
+          style={[styles.tail, side === 'top' ? styles.tailDown : styles.tailLeft]}
+        />
+      )}
     </View>
   );
   if (!avatar) return bubble;

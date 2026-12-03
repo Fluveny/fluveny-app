@@ -1,17 +1,27 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Platform, StyleSheet, View } from 'react-native';
+import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { messageFor } from '../../api/errors';
 import { PRIVACY_LINK, PRIVACY_PATH, TERMS_LINK, TERMS_PATH } from '../../legal/paths';
 import { captureError } from '../../observability/sentry';
-import { chooseVariant, RenderedText, tokenizeVariables, useRenderVars, type ContentText } from '../../renderer';
-import { Card, MicButton, NoticeSheet, SceneFrame, TextLink } from '../../ui';
-import { color, spacing, typography } from '../../ui/tokens';
+import {
+  chooseVariant,
+  RenderedText,
+  renderPlain,
+  tokenizeVariables,
+  useRenderVars,
+  type ContentText,
+  type RenderVars,
+} from '../../renderer';
+import { AVATAR_PREFIX, LIKES_PREFIX } from '../../renderer/useRenderVars';
+import { Card, MicButton, NoticeSheet, SceneFrame, SpeechBubble, TextLink } from '../../ui';
+import { color, fontFamily, spacing, typography } from '../../ui/tokens';
 import { useVisitor } from '../../visitor/useVisitor';
 import type { ActivityProps, ActivityView } from '../registry';
 import { useEvaluation, type Answer } from '../useEvaluation';
 import { privacyText } from '../speechPrivacy';
+import { chooseSpeechTarget } from '../speechTarget';
 import { useSpeechRecognition } from '../useSpeechRecognition';
 
 export { PRIVACY_TEXT, privacyText } from '../speechPrivacy';
@@ -26,6 +36,27 @@ export const PRIVACY_OK_LABEL = 'GOT IT';
 export const ALLOW_MIC_LABEL = 'Allow microphone';
 /** O flag do aviso de privacidade na loja do Visitante (não é Variável do Aluno). */
 export const PRIVACY_SEEN_KEY = 'speech-privacy';
+/** O título do painel de expressões de apoio (3.6) `[ASSUMPTION]`. */
+export const EXPRESSIONS_TITLE = 'Expressions you can use';
+
+/** O balão de quem ouve a Fala, quando não é Alex (3.6, EXPERIENCE.md). */
+export function listeningLine(listener: string): string {
+  return `The ${listener} is listening`;
+}
+
+/** A origem da frase personalizada (UX-DR125): "to the <listener>", ou "to Alex". */
+export function originLine(listener?: string | null): string {
+  return `Built from your choices. You'll read this to ${listener ? `the ${listener}` : 'Alex'}.`;
+}
+
+/** Só as Variáveis das escolhas (`avatar.*` e `likes.*`), sem o nome e o país. */
+function choiceVars(vars: RenderVars): Record<string, string> {
+  const chosen: Record<string, string> = {};
+  for (const [key, value] of Object.entries(vars)) {
+    if (key.startsWith(AVATAR_PREFIX) || key.startsWith(LIKES_PREFIX)) chosen[key] = value;
+  }
+  return chosen;
+}
 
 /**
  * `loading`: lendo o flag. `pending`: falta o aviso (abre quando o microfone
@@ -42,6 +73,11 @@ type Notice = 'loading' | 'pending' | 'closed' | 'accepted';
  * Aluno trocadas pelos tokens e vai pelo `useEvaluation` (o microfone dispara a
  * Tentativa, sem VERIFICAR). "NÃO POSSO FALAR AGORA" pula (`skipped`, xp 0)
  * até haver Resultado; com o microfone indisponível, vira o botão primário.
+ *
+ * Com escolhas (3.6): a frase é a escolhida por `chooseSpeechTarget` (a mesma
+ * regra da API), com a linha de origem quando veio de `personalized`. Com
+ * `listener`, a cena fica sem Alex e o balão diz quem ouve. Com `expressions`,
+ * o painel de expressões de apoio, com os termos tocáveis (folha da 1.14).
  */
 export function SpeechActivity({ activity, versionId, setFooter, setSheet, advance }: ActivityProps) {
   const context = useRenderVars();
@@ -66,10 +102,17 @@ export function SpeechActivity({ activity, versionId, setFooter, setSheet, advan
     };
   }, [store]);
 
+  // A frase exibida: a primeira personalizada que se aplica ou a reserva (3.6).
+  const { vars, pronoun } = context;
+  const sentence = useMemo(() => chooseSpeechTarget(view, vars, pronoun), [view, vars, pronoun]);
+
+  // A EXPECTED ANSWER mostra a frase escolhida aqui, a que o aluno viu. Para o Aluno, é a mesma
+  // do servidor quando o perfil em cache está em dia; para o Visitante, o servidor não tem as
+  // escolhas do aparelho e devolveria a reserva.
   const expectedLines = useCallback(
     (expected: Answer): ContentText[] =>
-      'transcript' in expected && typeof expected.transcript === 'string' ? [expected.transcript] : [],
-    [],
+      'transcript' in expected && typeof expected.transcript === 'string' ? [sentence.text] : [],
+    [sentence.text],
   );
 
   // Envia a Tentativa: o `check` vem do `useEvaluation`, logo abaixo.
@@ -99,15 +142,16 @@ export function SpeechActivity({ activity, versionId, setFooter, setSheet, advan
 
   // Antes de enviar, o nome e o país viram tokens ({name}): faz o possível para o valor não ir à API.
   // A palavra que a frase-alvo também tem como literal (o aluno se chama Alex) fica como veio.
-  const { vars, pronoun } = context;
+  // As escolhas (avatar e gostos) entram renderizadas e contam como literal: com o nome Hazel e
+  // os olhos `hazel`, "my eyes are hazel" fica como veio. O nome e o país seguem crus.
   const target = useMemo(() => {
     try {
-      return chooseVariant(view.target, pronoun);
+      return renderPlain(chooseVariant(sentence.text, pronoun), choiceVars(vars));
     } catch (failure) {
       captureError(failure);
       return undefined;
     }
-  }, [view.target, pronoun]);
+  }, [sentence.text, pronoun, vars]);
   useEffect(() => {
     send.current = (transcript: string) => {
       setHeard(transcript);
@@ -197,11 +241,40 @@ export function SpeechActivity({ activity, versionId, setFooter, setSheet, advan
           <RenderedText style={styles.prompt} text={view.prompt} vars={context.vars} pronoun={context.pronoun} />
         ) : null}
       </View>
-      <SceneFrame pose="listen" testID="speech-scene">
+      <SceneFrame pose={view.listener ? null : 'listen'} testID="speech-scene">
+        {view.listener ? (
+          <SpeechBubble narration testID="speech-listener">
+            {listeningLine(view.listener)}
+          </SpeechBubble>
+        ) : null}
         <Card testID="speech-target">
-          <RenderedText style={styles.target} text={view.target} vars={context.vars} pronoun={context.pronoun} />
+          <RenderedText style={styles.target} text={sentence.text} vars={context.vars} pronoun={context.pronoun} />
+          {sentence.personalized ? (
+            <Text style={styles.origin} testID="speech-origin">
+              {originLine(view.listener)}
+            </Text>
+          ) : null}
         </Card>
       </SceneFrame>
+      {view.expressions && view.expressions.length > 0 ? (
+        <View style={styles.expressions}>
+          <Card testID="speech-expressions">
+            <Text style={styles.expressionsTitle} accessibilityRole="header">
+              {EXPRESSIONS_TITLE}
+            </Text>
+            {view.expressions.map((line, index) => (
+              <RenderedText
+                key={index}
+                style={styles.expression}
+                text={line}
+                vars={context.vars}
+                pronoun={context.pronoun}
+                testID={`speech-expression-${index + 1}`}
+              />
+            ))}
+          </Card>
+        </View>
+      ) : null}
       <View style={styles.mic}>
         <MicButton
           listening={mic.status === 'listening'}
@@ -253,5 +326,16 @@ const styles = StyleSheet.create({
   title: { ...typography.title, color: color.ink },
   prompt: { ...typography.body, color: color.mutedStrong },
   target: { ...typography.target, color: color.ink },
+  origin: { ...typography.caption, color: color.mutedStrong, marginTop: spacing[2] },
+  expressions: { paddingHorizontal: spacing.screenX },
+  expressionsTitle: {
+    ...typography.eyebrow,
+    fontFamily: fontFamily[900],
+    fontWeight: '900',
+    color: color.blue,
+    textTransform: 'uppercase',
+    marginBottom: spacing[2],
+  },
+  expression: { ...typography.bodyStrong, color: color.ink, marginTop: spacing[1] },
   mic: { alignItems: 'center', gap: spacing[2], paddingHorizontal: spacing.screenX },
 });
