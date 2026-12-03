@@ -2,14 +2,20 @@
 // nativa (store.ts, expo-sqlite) e a do web (store.web.ts, localStorage) têm a
 // mesma API. Só o `deviceId` vai para a API, nas rotas do Visitante
 // (`/visitor/attempts`, `/attempts/reveal` e `/visitor/completions`). Variáveis
-// (nome, país, texto livre), Progresso e recibos ficam só no aparelho até o
-// cadastro (Épico 2).
+// (nome, país, texto livre, escolhas do Avatar), Progresso e recibos ficam só
+// no aparelho até o cadastro (Épico 2); o cadastro não migra o avatar (3.2).
 
 /** Variante de pronome do conteúdo (`ContentText`). */
 export type Pronoun = 'he' | 'she' | 'they';
 
-/** Chaves conhecidas das Variáveis do Aluno; o conteúdo pode criar outras. */
-export type VariableKey = 'name' | 'country' | 'pronoun' | (string & {});
+/**
+ * Chaves conhecidas das Variáveis do Aluno; o conteúdo pode criar outras. As
+ * escolhas do Avatar (3.2) ficam em `avatar.skinTone`, `avatar.height`,
+ * `avatar.hair` e `avatar.eyes`, com o `value` da opção escolhida; nunca vão à
+ * API nem migram no cadastro.
+ */
+export type VariableKey =
+  'name' | 'country' | 'pronoun' | 'avatar.skinTone' | 'avatar.height' | 'avatar.hair' | 'avatar.eyes' | (string & {});
 
 /** Avisos que aparecem uma vez por aparelho (`seen`/`markSeen`). */
 export type SeenKey = 'speech-privacy' | (string & {});
