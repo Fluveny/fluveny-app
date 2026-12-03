@@ -32,6 +32,8 @@ export type ButtonProps = {
   /** Largura toda (rodapé). */
   fullWidth?: boolean;
   accessibilityHint?: string;
+  /** O que o leitor de tela ouve no lugar do rótulo (o item no swipe: "I like coffee", 3.4). */
+  accessibilityLabel?: string;
   testID?: string;
 };
 
@@ -49,6 +51,7 @@ export function Button({
   icon,
   fullWidth = false,
   accessibilityHint,
+  accessibilityLabel,
   testID,
 }: ButtonProps) {
   const off = disabled || busy || variant === 'disabled';
@@ -57,7 +60,7 @@ export function Button({
   const borderWidth = BUTTON_VARIANTS[variant].border ? size.border : 0;
   return (
     <Pressable3D
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ busy }}
       disabled={off}

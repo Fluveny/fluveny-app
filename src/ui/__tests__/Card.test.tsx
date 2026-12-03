@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
 import { Card, CARD_TONES, type CardTone } from '../Card';
-import { color, edge, size } from '../tokens';
+import { color, edge, rounded, size } from '../tokens';
 import { edgeOf, styleOf, touchHeight } from '../../test-utils/kit';
 
 describe('Card (UX-DR26 a UX-DR30)', () => {
@@ -83,5 +83,26 @@ describe('Card (UX-DR26 a UX-DR30)', () => {
     expect(edgeOf(card())).toEqual(before);
     await fireEvent.press(card());
     expect(onPress).not.toHaveBeenCalled();
+  });
+});
+
+describe('Card shape="sheet" (3.4, UX-DR56)', () => {
+  it('cantos de 28 (rounded.sheet), inerte e tocável; o padrão segue rounded.lg', async () => {
+    await render(
+      <>
+        <Card shape="sheet" testID="sheet">
+          <Text>coffee</Text>
+        </Card>
+        <Card shape="sheet" testID="sheet-pressable" onPress={() => {}} accessibilityLabel="coffee">
+          <Text>coffee</Text>
+        </Card>
+        <Card testID="default">
+          <Text>tea</Text>
+        </Card>
+      </>,
+    );
+    expect(styleOf(screen.getByTestId('sheet')).borderRadius).toBe(rounded.sheet);
+    expect(styleOf(screen.getByTestId('sheet-pressable')).borderRadius).toBe(rounded.sheet);
+    expect(styleOf(screen.getByTestId('default')).borderRadius).toBe(rounded.lg);
   });
 });

@@ -10,6 +10,7 @@ import {
   markMockConfirmationOverdue,
   mockPasswordResetToken,
   MOCK_AVATAR,
+  MOCK_SWIPE,
   MOCK_CREATED,
   MOCK_READING_DIARY,
   MOCK_READING_DICTIONARY,
@@ -165,7 +166,7 @@ describe('mocks da API', () => {
         if (path.startsWith('/api/v1/visitor/attempts') || path.startsWith('/api/v1/students/me/attempts')) continue;
         // A redefinição de senha (2.8) responde sem corpo e pede um token emitido: os testes dela estão abaixo.
         if (path === '/api/v1/auth/password-reset') continue;
-        // As rotas da Conta (2.9, 2.10) e o avatar (3.2) respondem sem corpo e pedem senha, token ou escolhas: os testes delas são os do App.
+        // As rotas da Conta (2.9, 2.10), o avatar (3.2) e o swipe (3.4) respondem sem corpo e pedem senha, token ou escolhas: os testes delas são os do App.
         if (
           [
             '/api/v1/students/me/password',
@@ -174,6 +175,7 @@ describe('mocks da API', () => {
             '/api/v1/students/me/dialogue-answers',
             '/api/v1/students/me/deletion',
             '/api/v1/students/me/avatar-choices',
+            '/api/v1/students/me/swipe-choices',
           ].includes(path)
         )
           continue;
@@ -451,6 +453,52 @@ describe('mock das escolhas do avatar (3.2)', () => {
       expect(await problemOf(choose(body))).toBe('400 VALIDATION_FAILED');
     }
     expect((await me()).data.avatar ?? null).toBeNull();
+  });
+});
+
+describe('mock das escolhas do swipe (3.4)', () => {
+  beforeEach(() => resetMockStudents());
+  const ALL = { coffee: 'like', tea: 'dislike', cake: 'like', orangeJuice: 'dislike', sandwich: 'like' };
+  const choose = (body: unknown) =>
+    Promise.resolve().then(() =>
+      mockRoutes['/api/v1/students/me/swipe-choices'].put(
+        new Request('http://mock', { method: 'PUT', body: JSON.stringify(body) }),
+      ),
+    );
+  const me = () => Promise.resolve().then(() => mockRoutes['/api/v1/students/me'].get(new Request('http://mock')));
+  const valid = { versionId: MOCK_VERSION_ID, activityKey: MOCK_SWIPE.activityKey, choices: ALL };
+
+  it('204 (MOCK_NO_CONTENT) grava os cinco gostos no perfil; sem sessão, 401', async () => {
+    expect(MOCK_NO_CONTENT.has('PUT /api/v1/students/me/swipe-choices')).toBe(true);
+    expect(await problemOf(choose(valid))).toBe('401 UNAUTHENTICATED');
+    await signupMock(ADULT);
+    expect(await choose(valid)).toBeUndefined();
+    expect((await me()).data.likes).toEqual(ALL);
+  });
+
+  it('merge por item: o que o Swipe não tem fica; a escolha nova vale', async () => {
+    await signupMock(ADULT);
+    await choose(valid);
+    await choose({ ...valid, choices: { ...ALL, coffee: 'dislike' } });
+    expect((await me()).data.likes).toEqual({ ...ALL, coffee: 'dislike' });
+  });
+
+  it('como a API: valor inválido, item a mais ou faltando, outra Atividade, versão ou campo dão 400 sem gravar', async () => {
+    await signupMock(ADULT);
+    const { sandwich: _sandwich, ...four } = ALL;
+    for (const body of [
+      { ...valid, choices: { ...ALL, coffee: 'love' } },
+      { ...valid, choices: { ...ALL, juice: 'like' } },
+      { ...valid, choices: four },
+      { ...valid, choices: [] },
+      { ...valid, activityKey: MOCK_AVATAR.activityKey },
+      { ...valid, activityKey: 'unknown-activity' },
+      { ...valid, versionId: 'sha256:' + 'f'.repeat(64) },
+      { ...valid, deviceId: 'x' },
+    ]) {
+      expect(await problemOf(choose(body))).toBe('400 VALIDATION_FAILED');
+    }
+    expect((await me()).data.likes ?? null).toBeNull();
   });
 });
 
@@ -947,6 +995,26 @@ describe('recibos do mock (1.12)', () => {
       });
       expect(await complete(body)).toEqual({ outcome: 'VIEWED', xpAwarded: 0, receipt: expect.any(String) });
     }
+  });
+
+  it('Swipe (3.4): o Estágio choice-variants traz o MOCK_SWIPE; VIEWED com recibo, SKIPPED 409', async () => {
+    const variants = mockRoutes['/api/v1/units/{unitKey}/stages/{stageKey}'].get(
+      new Request(`http://mock/api/v1/units/unit-1/stages/${CHOICE_VARIANTS_STAGE_KEY}`),
+    ).data;
+    expect(variants.activities).toContain(MOCK_SWIPE);
+    const body = {
+      attemptId: randomUUID(),
+      deviceId: DEVICE,
+      versionId: variants.versionId,
+      activityKey: MOCK_SWIPE.activityKey,
+      outcome: 'VIEWED',
+      studyTimeMs: 0,
+    };
+    await expect(complete({ ...body, outcome: 'SKIPPED' })).rejects.toMatchObject({
+      status: 409,
+      code: 'COMPLETION_NOT_ALLOWED',
+    });
+    expect(await complete(body)).toEqual({ outcome: 'VIEWED', xpAwarded: 0, receipt: expect.any(String) });
   });
 
   it('Expressões Úteis (1.14): toda chave [[…|chave]] do Estágio está nas usefulExpressions da Unidade', () => {
