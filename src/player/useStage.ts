@@ -54,7 +54,8 @@ export async function fetchVisitorActivityKeys(
 /**
  * Carrega `GET /units/{unitKey}` e, dele, o Estágio `stageKey` (sem ele, o da
  * posição 0) e as Expressões Úteis da Unidade. O número do Estágio é a posição
- * dele na Unidade (2.5). `stageKey` fora da Unidade é "Estágio ausente".
+ * dele na Unidade (2.5), e `isLastStage` diz se ele é o último (3.9).
+ * `stageKey` fora da Unidade é "Estágio ausente".
  * Com `enabled` falso (o player ainda decide quem joga), nada é buscado.
  * O `error` é o primeiro que aparecer; `retry` refaz o que falhou.
  */
@@ -77,6 +78,8 @@ export function useStage(unitKey = UNIT_KEY, wantedStageKey?: string, enabled = 
     /** As Expressões Úteis da Unidade (1.14), para o `ExpressionsProvider`. */
     usefulExpressions: Array.isArray(expressions) ? expressions : EMPTY,
     stageNumber: Math.max(0, stageIndex) + 1,
+    /** O Estágio é o último da Unidade (3.9): terminá-lo pode concluir a Unidade. */
+    isLastStage: stageKey !== undefined && stageIndex === stages.length - 1,
     error: unit.error ?? stage.error ?? null,
     missingStage,
     loading: !missingStage && (unit.isPending || stage.isPending) && !unit.error && !stage.error,

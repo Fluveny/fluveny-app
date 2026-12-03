@@ -164,6 +164,9 @@ describe('mocks da API', () => {
     // A varredura troca a sessão (cadastro e login de outras contas): o Estágio fica concluído para as duas.
     seedStage('antes@exemplo.test');
     seedStage(ADULT.email);
+    // O resumo da Unidade e os Badges (3.9) pedem a Unidade concluída: o outro Estágio também.
+    seedVariants('antes@exemplo.test');
+    seedVariants(ADULT.email);
     for (const [path, operations] of Object.entries(routes)) {
       for (const [method, resolve] of Object.entries(operations)) {
         // As Tentativas trazem a exceção da API (`expected` e justificativas): o corretor tem os testes dele.
@@ -243,7 +246,12 @@ describe('mocks da API', () => {
                               : path === '/api/v1/auth/password-recovery'
                                 ? { method: 'POST', body: JSON.stringify({ email: 'antes@exemplo.test' }) }
                                 : undefined;
-        const url = path.endsWith('/summary') ? SUMMARY_URL : `http://mock${path}`;
+        const url =
+          path === UNIT_SUMMARY_ROUTE
+            ? UNIT_SUMMARY_URL
+            : path.endsWith('/summary')
+              ? SUMMARY_URL
+              : `http://mock${path}`;
         for (const key of keysOf(await resolve?.(new Request(url, init)))) {
           if (secrets.has(key)) leaked.push(`${method.toUpperCase()} ${path}: ${key}`);
         }
@@ -254,6 +262,88 @@ describe('mocks da API', () => {
 });
 
 const SUMMARY_ROUTE = '/api/v1/students/me/units/{unitKey}/stages/{stageKey}/summary';
+const UNIT_SUMMARY_ROUTE = '/api/v1/students/me/units/{unitKey}/summary';
+const UNIT_SUMMARY_URL = 'http://mock/api/v1/students/me/units/unit-1/summary';
+
+/** Registra todas as Atividades do Estágio `choice-variants` (o último da Unidade do mock) como vistas. */
+function seedVariants(email: string) {
+  const { activities } = mockRoutes['/api/v1/units/{unitKey}/stages/{stageKey}'].get(
+    new Request(`http://mock/api/v1/units/unit-1/stages/${CHOICE_VARIANTS_STAGE_KEY}`),
+  ).data;
+  for (const activity of activities) {
+    seedMockStudentRecord(email, {
+      activityKey: activity.activityKey,
+      outcome: 'VIEWED',
+      xpAwarded: 0,
+      studyTimeMs: 0,
+    });
+  }
+}
+
+describe('conclusão da Unidade no mock (3.9)', () => {
+  const unitSummary = (url = UNIT_SUMMARY_URL) => mockRoutes[UNIT_SUMMARY_ROUTE].get(new Request(url));
+  const dashboard = () =>
+    mockRoutes['/api/v1/students/me/dashboard'].get(new Request('http://mock/api/v1/students/me/dashboard')).data;
+  const badges = () =>
+    mockRoutes['/api/v1/students/me/badges'].get(new Request('http://mock/api/v1/students/me/badges')).data.badges;
+
+  beforeEach(async () => {
+    resetMockStudents();
+    resetMockStudentRecords();
+    await signupMock(ADULT);
+  });
+
+  it('antes: 409 UNIT_NOT_COMPLETED, Unit 2 travada, sem Badge; depois: concluída, Badge e Unit 2 destravada', async () => {
+    seedStage(ADULT.email);
+    expect(await problemOf(Promise.resolve().then(() => unitSummary()))).toBe('409 UNIT_NOT_COMPLETED');
+    let data = dashboard();
+    expect(data.badgeCount).toBe(0);
+    expect(data.units[0]).toMatchObject({ completed: false, locked: false, stagesTotal: 2, stagesCompleted: 1 });
+    expect(data.units[0]!.stages.map((stage) => stage.state)).toEqual(['COMPLETED', 'CURRENT']);
+    expect(data.units[1]).toMatchObject({ comingSoon: true, completed: false, locked: true });
+    expect(badges()).toEqual([]);
+    seedVariants(ADULT.email);
+    data = dashboard();
+    expect(data.badgeCount).toBe(1);
+    expect(data.units[0]).toMatchObject({ completed: true, stagesCompleted: 2 });
+    expect(data.units[0]!.next).toBeUndefined();
+    expect(data.units[1]).toMatchObject({ comingSoon: true, locked: false });
+    const summary = unitSummary().data;
+    const schema = (
+      openapi.components.schemas as unknown as Record<string, { properties: object; required?: string[] }>
+    ).StudentUnitSummary!;
+    for (const key of Object.keys(summary)) expect(Object.keys(schema.properties)).toContain(key);
+    for (const key of schema.required ?? []) expect(summary).toHaveProperty(key);
+    expect(summary).toMatchObject({ unitKey: 'unit-1', xpAwarded: 8, averageResultPct: 80, skippedCount: 1 });
+    expect(summary.badge).toMatchObject({ badgeKey: 'campus-explorer', mediaKey: 'badge-campus-explorer' });
+    expect(badges()).toEqual([summary.badge]);
+  });
+
+  it('repetição: reler e registrar de novo não duplica a conclusão nem o Badge', async () => {
+    seedStage(ADULT.email);
+    seedVariants(ADULT.email);
+    const first = unitSummary().data;
+    dashboard();
+    dashboard();
+    expect(unitSummary().data).toEqual(first);
+    expect(badges()).toHaveLength(1);
+    expect(dashboard().badgeCount).toBe(1);
+  });
+
+  it('Unit 2 "em breve" nunca conclui (409); Unidade desconhecida: 404', async () => {
+    seedStage(ADULT.email);
+    seedVariants(ADULT.email);
+    const url = (unitKey: string) => `http://mock/api/v1/students/me/units/${unitKey}/summary`;
+    expect(await problemOf(Promise.resolve().then(() => unitSummary(url('unit-2'))))).toBe('409 UNIT_NOT_COMPLETED');
+    expect(await problemOf(Promise.resolve().then(() => unitSummary(url('unit-9'))))).toBe('404 NOT_FOUND');
+  });
+
+  it('sem sessão: 401 nas duas rotas', async () => {
+    expireMockSession();
+    expect(await problemOf(Promise.resolve().then(() => unitSummary()))).toBe('401 UNAUTHENTICATED');
+    expect(await problemOf(Promise.resolve().then(() => badges()))).toBe('401 UNAUTHENTICATED');
+  });
+});
 const SUMMARY_URL = 'http://mock/api/v1/students/me/units/unit-1/stages/stage-1/summary';
 
 /** Conclui o Estágio 1 do mock para `email`: uma pulada, uma avaliada (80%) e o resto visto, 1 min cada. */

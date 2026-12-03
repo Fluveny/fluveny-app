@@ -1,6 +1,7 @@
 // Política de privacidade provisória (1.21). Descreve só o que o código faz hoje:
-// o modo Visitante (Épico 1), o cadastro do Aluno adulto (2.1) e o Progresso do
-// Aluno salvo na conta (2.4). Mudou o que o
+// o modo Visitante (Épico 1), o cadastro do Aluno adulto (2.1), o Progresso do
+// Aluno salvo na conta (2.4), a Conta (2.9, 2.10) e a conclusão da Unidade com
+// o Badge (3.9). Mudou o que o
 // App, a API ou o Worker tratam: mude este texto, a versão (`versions.ts`) e a
 // data no mesmo PR.
 import type { LegalDocument } from './types';
@@ -51,7 +52,8 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Com conta, o seu Progresso fica na conta, no nosso servidor: a primeira resposta de cada Atividade, com o resultado, o XP e o tempo de estudo (sem a resposta), e o XP total. Ele fica guardado enquanto a conta existir. Com conta, o App não manda o deviceId nem guarda recibos.',
         'Nas Atividades avaliadas, a sua resposta vai ao servidor para ser corrigida, com o nome e o país trocados por marcadores, como no modo Visitante, e não é guardada. O texto que você escreve na Resposta Livre continua sem sair do aparelho.',
         'Para a equipe medir o uso do Fluveny, o App avisa o servidor quando você abre cada Atividade, e o servidor registra cada Atividade concluída (qual foi, o resultado, o XP e o tempo de estudo). Esses avisos são gravados com a hora do servidor e um identificador aleatório da conta, sem e-mail, nome, respostas ou qualquer outro dado pessoal.',
-        'Ainda não dá para mudar os dados nem apagar a conta pelo App. O canal para pedir isso entra na versão final desta política, junto com o controlador.',
+        'Quando você conclui todos os Estágios de uma Unidade, o servidor registra a conclusão da Unidade na sua conta (quando foi, qual versão do conteúdo e quantas Atividades foram puladas) e o Badge que você ganhou (o nome, a imagem, o critério e quando foi ganho). Eles ficam guardados enquanto a conta existir, e o Badge aparece na tela Conta. Para a equipe medir o uso, o servidor também registra que uma Unidade foi concluída, com a hora do servidor e um identificador aleatório da conta, sem e-mail, nome ou qualquer outro dado pessoal.',
+        'Na tela Conta, você pode mudar o nome, o país, os pronomes, o e-mail e a senha, e apagar a conta. Ao apagar, o servidor apaga os seus dados pessoais, o seu Progresso, a conclusão das Unidades e os seus Badges. O canal para pedir o resto entra na versão final desta política, junto com o controlador.',
       ],
     },
     {
