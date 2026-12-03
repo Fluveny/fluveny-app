@@ -1270,8 +1270,14 @@ export interface components {
             activityKey: string;
             /** @description Outras formas aceitas da frase-alvo. */
             alternatives?: components["schemas"]["ContentText"][];
+            /** @description O painel de expressões de apoio. */
+            expressions?: components["schemas"]["ContentText"][];
+            /** @description Quem ouve a Fala (ex. receptionist); ausente, Alex ouve. */
+            listener?: string;
+            /** @description As frases montadas com as escolhas do aluno; vale a primeira que se aplica. */
+            personalized?: components["schemas"]["SpeechPersonalized"][];
             prompt: components["schemas"]["ContentText"];
-            /** @description A frase-alvo, exibida ao aluno. */
+            /** @description A frase-alvo genérica, exibida quando nenhuma personalizada se aplica ao aluno. */
             target: components["schemas"]["ContentText"];
             title: components["schemas"]["ContentText"];
             /**
@@ -1284,8 +1290,14 @@ export interface components {
         };
         SpeechActivityStudentView: {
             activityKey: string;
+            /** @description O painel de expressões de apoio. */
+            expressions?: components["schemas"]["ContentText"][];
+            /** @description Quem ouve a Fala (ex. receptionist); ausente, Alex ouve. */
+            listener?: string;
+            /** @description As frases montadas com as escolhas do aluno; vale a primeira que se aplica. */
+            personalized?: components["schemas"]["SpeechPersonalized"][];
             prompt: components["schemas"]["ContentText"];
-            /** @description A frase-alvo, exibida ao aluno. */
+            /** @description A frase-alvo genérica, exibida quando nenhuma personalizada se aplica ao aluno. */
             target: components["schemas"]["ContentText"];
             title: components["schemas"]["ContentText"];
             /**
@@ -1304,6 +1316,12 @@ export interface components {
              * @enum {string}
              */
             type: "speech";
+        };
+        SpeechPersonalized: {
+            /** @description A frase montada com as escolhas. */
+            target: components["schemas"]["ContentText"];
+            /** @description Só se aplica quando o aluno marcou I LIKE neste item do Swipe. */
+            whenLikes?: string;
         };
         StageContent: {
             activities: components["schemas"]["Activity"][];
