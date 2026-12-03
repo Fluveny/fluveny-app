@@ -1003,6 +1003,8 @@ export interface components {
             lines: components["schemas"]["ContentText"][];
             /** @enum {string} */
             mode: "bank" | "typed";
+            /** @description A ficha do perfil acadêmico final (história 3.7): só muda a apresentação no App. Ausente vale false. */
+            profile?: boolean;
             prompt?: components["schemas"]["ContentText"];
             title: components["schemas"]["ContentText"];
             /**
@@ -1023,6 +1025,8 @@ export interface components {
             lines: components["schemas"]["ContentText"][];
             /** @enum {string} */
             mode: "bank" | "typed";
+            /** @description A ficha do perfil acadêmico final (história 3.7): só muda a apresentação no App. Ausente vale false. */
+            profile?: boolean;
             prompt?: components["schemas"]["ContentText"];
             title: components["schemas"]["ContentText"];
             /**
@@ -1050,9 +1054,17 @@ export interface components {
             accepted: components["schemas"]["ContentText"][];
             itemKey: string;
             justification?: components["schemas"]["ContentText"];
+            /** @description As respostas montadas com as escolhas do aluno; com alguma aplicável, o accepted não vale. */
+            personalized?: components["schemas"]["GapsPersonalized"][];
         };
         GapsItemStudentView: {
             itemKey: string;
+        };
+        GapsPersonalized: {
+            /** @description A resposta aceita, montada com as escolhas. */
+            accepted: components["schemas"]["ContentText"];
+            /** @description Só se aplica quando o aluno marcou I LIKE neste item do Swipe. */
+            whenLikes?: string;
         };
         GapsWord: {
             text: components["schemas"]["ContentText"];
