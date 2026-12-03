@@ -112,6 +112,12 @@
 // e a assinatura), seguido de uma Escolha, e traz os cartazes
 // (`MOCK_READING_POSTERS`, a arte `test-person` e uma chave fora do registro) e
 // o dicionário (`MOCK_READING_DICTIONARY`). A `reading` aceita `VIEWED`.
+//
+// Swipe (3.4): o `MOCK_SWIPE` (coffee, tea, cake, orangeJuice, sandwich) fica
+// no fim do Estágio `choice-variants`. `PUT /students/me/swipe-choices` (204)
+// grava os gostos no `likes` do perfil, como a API: exatamente os `itemKey` do
+// Swipe, cada um com `like` ou `dislike`, merge por item. O `swipe` aceita
+// `VIEWED`.
 import mockCountries from '../../player/countries.json';
 import type { components, paths } from '../schema';
 
@@ -196,6 +202,7 @@ type FreeView = components['schemas']['FreeActivityStudentView'];
 type GrammarView = components['schemas']['GrammarActivityStudentView'];
 type AvatarView = components['schemas']['AvatarActivityStudentView'];
 type ReadingView = components['schemas']['ReadingActivityStudentView'];
+type SwipeView = components['schemas']['SwipeActivityStudentView'];
 type ActivityView =
   | ChoiceView
   | DialogueView
@@ -207,7 +214,8 @@ type ActivityView =
   | FreeView
   | GrammarView
   | AvatarView
-  | ReadingView;
+  | ReadingView
+  | SwipeView;
 type UsefulExpression = components['schemas']['UsefulExpressionStudentView'];
 type AttemptResult = components['schemas']['AttemptResult'];
 type CompletionResult = components['schemas']['CompletionResult'];
@@ -353,6 +361,7 @@ const ALLOWED_COMPLETION: Partial<Record<ActivityView['type'], string>> = {
   grammar: 'VIEWED',
   avatar: 'VIEWED',
   reading: 'VIEWED',
+  swipe: 'VIEWED',
 };
 
 /** Gabarito da Fala no mock: as formas aceitas (alvo e alternativas) e o XP. */
@@ -812,9 +821,34 @@ export const MOCK_READING_DICTIONARY: ReadingView = {
   ],
 };
 
+/** Um cartão do Swipe (3.4) com as frases no molde "I like …" / "I don't like …". */
+const swipeItem = (itemKey: string, label: string) => ({
+  itemKey,
+  label,
+  likeSentence: `I like ${label}.`,
+  dislikeSentence: `I don't like ${label}.`,
+});
+
+/** O Swipe (3.4): cinco comidas e bebidas do Coffee Break. */
+export const MOCK_SWIPE: SwipeView = {
+  activityKey: 'coffee-break-swipe',
+  type: 'swipe',
+  title: 'What do you like?',
+  instruction: 'Do you like it?',
+  menuTitle: 'Your menu',
+  items: [
+    swipeItem('coffee', 'coffee'),
+    swipeItem('tea', 'tea'),
+    swipeItem('cake', 'cake'),
+    swipeItem('orangeJuice', 'orange juice'),
+    swipeItem('sandwich', 'sandwiches'),
+  ],
+};
+
 /**
  * O Estágio só do mock com os Tipos do Épico 3: as variantes da Escolha (3.1),
- * o Avatar (3.2) e a Leitura (3.3, o diário seguido de uma Escolha), para
+ * o Avatar (3.2), a Leitura (3.3, o diário seguido de uma Escolha) e o Swipe
+ * (3.4), para
  * vê-los no web. Fica em `GET /units/unit-1`, mas não no painel, e abre como
  * Aluno em `/player?unidade=unit-1&estagio=choice-variants`. O Guess Who usa a
  * arte de teste (`test-person`) e uma chave fora do registro, que mostra o `alt`.
@@ -901,6 +935,7 @@ const choiceVariantActivities: ActivityView[] = [
   MOCK_READING_POSTERS,
   MOCK_READING_DICTIONARY,
   MOCK_AVATAR,
+  MOCK_SWIPE,
 ];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -1550,6 +1585,7 @@ export const MOCK_NO_CONTENT: ReadonlySet<string> = new Set([
   'POST /api/v1/account/email-change/confirm',
   'PUT /api/v1/students/me/dialogue-answers',
   'PUT /api/v1/students/me/avatar-choices',
+  'PUT /api/v1/students/me/swipe-choices',
   'POST /api/v1/students/me/deletion',
 ]);
 
@@ -2173,6 +2209,40 @@ async function mockSaveAvatarChoices(request: Request): Promise<undefined> {
   return undefined;
 }
 
+/** O `itemKey` do Swipe (3.4), como o `SwipeChoices` da API. */
+const ITEM_KEY = /^[a-z][a-zA-Z0-9]{0,39}$/;
+
+/**
+ * `PUT /students/me/swipe-choices` (3.4): 204; como a API, corpo fechado, só o
+ * Swipe da versão, com `choices` trazendo exatamente os `itemKey` dos cartões,
+ * cada um com `like` ou `dislike`. Grava no `likes` do perfil, item a item.
+ */
+async function mockSaveSwipeChoices(request: Request): Promise<undefined> {
+  const student = mockStudentOf(request);
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const activity = findMockActivity(body?.activityKey);
+  const choices = body?.choices as Record<string, unknown> | null | undefined;
+  if (
+    !body ||
+    typeof body !== 'object' ||
+    Object.keys(body).some((key) => !['versionId', 'activityKey', 'choices'].includes(key)) ||
+    body.versionId !== VERSION_ID ||
+    activity?.type !== 'swipe' ||
+    !choices ||
+    typeof choices !== 'object' ||
+    Array.isArray(choices) ||
+    Object.keys(choices).some((key) => !ITEM_KEY.test(key)) ||
+    Object.keys(choices).length !== activity.items.length ||
+    activity.items.some((item) => choices[item.itemKey] !== 'like' && choices[item.itemKey] !== 'dislike')
+  ) {
+    throw new MockProblem(400, 'VALIDATION_FAILED');
+  }
+  const likes = { ...student.likes };
+  for (const item of activity.items) likes[item.itemKey] = choices[item.itemKey] as 'like' | 'dislike';
+  saveMockStudent({ ...student, likes });
+  return undefined;
+}
+
 export const mockRoutes: MockRoutes = {
   '/api/v1/meta': {
     get: () => ({ data: { minAppVersion: '0.0.0', activityTypes: [] } }),
@@ -2278,6 +2348,9 @@ export const mockRoutes: MockRoutes = {
   },
   '/api/v1/students/me/avatar-choices': {
     put: (request) => mockSaveAvatarChoices(request),
+  },
+  '/api/v1/students/me/swipe-choices': {
+    put: (request) => mockSaveSwipeChoices(request),
   },
   '/api/v1/account/email-confirmation': {
     post: (request) => mockConfirmEmail(request),

@@ -147,3 +147,17 @@ describe('Button (UX-DR18 a UX-DR24)', () => {
     expect(screen.queryByTestId('icon-check')).toBeNull();
   });
 });
+
+describe('Button accessibilityLabel (3.4)', () => {
+  it('sobrescreve o rótulo no leitor de tela; sem ele, vale o label', async () => {
+    await render(
+      <>
+        <Button label="I LIKE" accessibilityLabel="I like coffee" variant="success" onPress={() => {}} />
+        <Button label="I DON'T LIKE" variant="danger" onPress={() => {}} />
+      </>,
+    );
+    expect(screen.getByRole('button', { name: 'I like coffee' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'I LIKE' })).toBeNull();
+    expect(screen.getByRole('button', { name: "I DON'T LIKE" })).toBeTruthy();
+  });
+});
