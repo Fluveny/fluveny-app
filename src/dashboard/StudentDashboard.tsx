@@ -52,6 +52,9 @@ export const UNLOCKED_SOON = 'Unlocked · coming soon';
 /** A linha do cartão "em breve": `locked` vem da API (o App não calcula desbloqueio). */
 export const comingSoonLine = (unit: Pick<DashboardUnit, 'order' | 'locked'>) =>
   unit.locked === false ? UNLOCKED_SOON : lockedUnitLine(unit.order);
+/** O rótulo do leitor de tela do cartão "em breve": o mesmo texto, com vírgula no lugar do "·". */
+export const comingSoonLabel = (title: string, unit: Pick<DashboardUnit, 'order' | 'locked'>) =>
+  `${title}, ${comingSoonLine(unit).replace(' · ', ', ')}`;
 /** O que o leitor de tela diz de cada número e da barra da Unidade. [ASSUMPTION: copy] */
 export const spokenXp = (xp: number) => `Total XP: ${xp}`;
 export const spokenBadges = (count: number) => `Badges: ${count}`;
@@ -244,7 +247,7 @@ function DashboardBody({
           <View
             key={entry.unitKey}
             accessible
-            accessibilityLabel={`${title}, ${line}`}
+            accessibilityLabel={comingSoonLabel(title, entry)}
             style={locked ? styles.locked : null}
             testID={`coming-soon-${entry.unitKey}`}
           >

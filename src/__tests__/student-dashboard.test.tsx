@@ -2,7 +2,7 @@
 // O painel lê `GET /students/me/dashboard` (o mock calcula dos registros do Aluno, ou o
 // teste responde à mão) e o player abre no Estágio e na Atividade da URL.
 import type { QueryClient } from '@tanstack/react-query';
-import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { useEffect } from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
 
@@ -582,6 +582,8 @@ describe('Unidade concluída e Unit 2 (3.9)', () => {
     await openApp('/', student);
     const soon = await screen.findByTestId('coming-soon-unit-2');
     expect(soon.props.accessibilityLabel).toBe('Unit 2, Finish Unit 1 to unlock');
+    expect(soon).toHaveStyle({ opacity: 0.6 });
+    expect(within(soon).getByTestId('icon-lock', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByText('Finish Unit 1 to unlock')).toBeTruthy();
     expect(screen.queryByText(UNLOCKED_SOON)).toBeNull();
     expect(screen.queryByRole('button', { name: /Unit 2/ })).toBeNull();
@@ -604,7 +606,12 @@ describe('Unidade concluída e Unit 2 (3.9)', () => {
     answering(body);
     await openApp('/', student);
     expect(await screen.findByText(UNLOCKED_SOON)).toBeTruthy();
-    expect(screen.getByLabelText(`Unit 2, ${UNLOCKED_SOON}`)).toBeTruthy();
+    const soon = screen.getByTestId('coming-soon-unit-2');
+    // O "·" fica só no texto visível: o leitor de tela ouve a vírgula.
+    expect(soon.props.accessibilityLabel).toBe('Unit 2, Unlocked, coming soon');
+    expect(soon).not.toHaveStyle({ opacity: 0.6 });
+    expect(within(soon).queryByTestId('icon-lock', { includeHiddenElements: true })).toBeNull();
+    expect(within(soon).getByTestId('icon-star', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.queryByText('Finish Unit 1 to unlock')).toBeNull();
     expect(screen.getByLabelText('Badges: 1')).toBeTruthy();
     expect(screen.getByText(ALL_DONE)).toBeTruthy();

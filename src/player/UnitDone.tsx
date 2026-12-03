@@ -31,6 +31,14 @@ export const UNIT_NO_RESULT = '–';
 
 /** O Badge na conclusão: 200 dp sobre o azul (DESIGN.md, Badge). */
 export const UNIT_BADGE_SIZE = 200;
+/** O que o leitor de tela ouve ao abrir: "Unit 1 complete. Campus Explorer badge." */
+export const unitDoneAnnouncement = (unitOrder: number | undefined, badgeName: string | undefined) =>
+  [
+    typeof unitOrder === 'number' ? `Unit ${unitOrder} complete.` : 'Unit complete.',
+    badgeName ? `${badgeName} badge.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 /** Uma volta do Badge [ASSUMPTION: 4 s; o DESIGN.md não fixa]. */
 export const UNIT_BADGE_TURN_MS = 4000;
 
@@ -38,6 +46,8 @@ type Props = {
   summary: StudentUnitSummary;
   /** O nome do Aluno (o do painel em cache); sem ele, a frase sai sem o prefixo. */
   name?: string | null;
+  /** O número da Unidade (o `order` do painel), para o anúncio ao leitor de tela. */
+  unitOrder?: number;
   /**
    * CONTINUAR, que volta ao painel. A pesquisa de satisfação (3.10) entra aqui:
    * o CONTINUAR passa a abri-la antes do painel.
@@ -127,17 +137,19 @@ function Stat({ label, value, spoken }: { label: string; value: string; spoken: 
  * com o nome do Aluno, XP, Resultado médio, puladas e tempo de estudo (todos do
  * `GET /students/me/units/{unitKey}/summary`), "Coming soon: new adventures
  * with Alex." e CONTINUAR. O App não calcula nada: sem Badge na resposta, a
- * tela sai sem ele. Ao abrir, o título é anunciado ao leitor de tela.
+ * tela sai sem ele. Ao abrir, o leitor de tela ouve a Unidade concluída e o
+ * Badge ("Unit 1 complete. Campus Explorer badge.").
  */
-export function UnitDone({ summary, name, onContinue }: Props) {
+export function UnitDone({ summary, name, unitOrder, onContinue }: Props) {
   const badge = summary.badge;
   const title = badge?.name || UNIT_DONE_FALLBACK_TITLE;
+  const announcement = unitDoneAnnouncement(unitOrder, badge?.name);
   const announced = useRef(false);
   useEffect(() => {
     if (announced.current) return;
     announced.current = true;
-    AccessibilityInfo.announceForAccessibility(title);
-  }, [title]);
+    AccessibilityInfo.announceForAccessibility(announcement);
+  }, [announcement]);
   const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
   const xp = finite(summary.xpAwarded) ? summary.xpAwarded : 0;
   const average = finite(summary.averageResultPct) ? summary.averageResultPct : null;

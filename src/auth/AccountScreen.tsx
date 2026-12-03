@@ -61,7 +61,7 @@ export const SAME_EMAIL = 'This is already your email.';
 export const PENDING_SAME_EMAIL = 'We already asked to change to this email. Use "Send again".';
 export const emailRequested = (email: string) => `We sent a link to ${email}.`;
 // Perfil (3.9, UX-DR109): avatar padrão e Badges. [ASSUMPTION: copy do título da seção]
-export const PROFILE_SECTION = 'Your badges';
+export const PROFILE_SECTION = 'Your profile';
 export const DEFAULT_AVATAR_LABEL = 'Default avatar';
 export const NO_BADGE_YET = 'Finish Unit 1 to earn your first badge.';
 /** O avatar padrão e o Badge na Conta (DESIGN.md: 72 px na lista de Badges). */

@@ -252,7 +252,7 @@ describe('conclusão da Unidade no player (3.9)', () => {
     expect(screen.getByLabelText('1 activity skipped')).toBeTruthy();
     expect(screen.getByLabelText(/^Study time: \d+ minutes?$/)).toBeTruthy();
     expect(screen.getByText(UNIT_DONE_SOON)).toBeTruthy();
-    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith('Campus Explorer');
+    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith('Unit 1 complete. Campus Explorer badge.');
     expect(captureError).not.toHaveBeenCalled();
     await fireEvent.press(button(UNIT_DONE_CONTINUE));
     await waitFor(() => expect(screen).toHavePathname('/'));
@@ -285,6 +285,7 @@ describe('conclusão da Unidade no player (3.9)', () => {
     await finishChoice();
     expect(await screen.findByTestId('stage-summary')).toBeTruthy();
     expect(ofRoute('GET', UNIT_SUMMARY)).toHaveLength(1);
+    expect(ofRoute('GET', STAGE_SUMMARY)).toHaveLength(1);
     expect(screen.queryByTestId('unit-done')).toBeNull();
     expect(captureError).not.toHaveBeenCalled();
   });
@@ -304,6 +305,35 @@ describe('conclusão da Unidade no player (3.9)', () => {
     const student = await signedUp();
     seedRest();
     await open(PLAYER_URL, student, cachedDashboard('Ana', true));
+    await finishChoice();
+    expect(await screen.findByTestId('stage-summary')).toBeTruthy();
+    expect(ofRoute('GET', UNIT_SUMMARY)).toHaveLength(0);
+  });
+
+  it('Unidade já concluída e sem painel em cache (recarregar, volta de Entrar): busca o painel e fica o Resumo do Estágio', async () => {
+    const student = await signedUp();
+    seedRest();
+    seedMockStudentRecord(ADULT.email, {
+      activityKey: CHOICE.activityKey,
+      outcome: 'GRADED',
+      resultPct: 100,
+      xpAwarded: 10,
+      studyTimeMs: 0,
+    });
+    await open(PLAYER_URL, student);
+    await finishChoice();
+    expect(await screen.findByTestId('stage-summary')).toBeTruthy();
+    expect(ofRoute('GET', '/api/v1/students/me/dashboard').length).toBeGreaterThan(0);
+    expect(ofRoute('GET', STAGE_SUMMARY)).toHaveLength(1);
+    expect(ofRoute('GET', UNIT_SUMMARY)).toHaveLength(0);
+    expect(screen.queryByTestId('unit-done')).toBeNull();
+  });
+
+  it('sem painel em cache e a busca dele falha: conta como concluída, e fica o Resumo do Estágio', async () => {
+    const student = await signedUp();
+    seedRest();
+    override['GET /api/v1/students/me/dashboard'] = () => json({ code: 'INTERNAL_ERROR' }, 500);
+    await open(PLAYER_URL, student);
     await finishChoice();
     expect(await screen.findByTestId('stage-summary')).toBeTruthy();
     expect(ofRoute('GET', UNIT_SUMMARY)).toHaveLength(0);

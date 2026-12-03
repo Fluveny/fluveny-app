@@ -8,7 +8,12 @@ import { ApiError } from '../../src/api/client';
 import { mayHaveSession, useStudent, type StudentProfile } from '../../src/auth/student';
 import { messageFor, STAGE_LOCKED } from '../../src/api/errors';
 import { invalidateBadges } from '../../src/badges/badges';
-import { DASHBOARD_QUERY_KEY, invalidateDashboard, type Dashboard } from '../../src/dashboard/dashboard';
+import {
+  DASHBOARD_QUERY_KEY,
+  dashboardQuery,
+  invalidateDashboard,
+  type Dashboard,
+} from '../../src/dashboard/dashboard';
 import { useOnline } from '../../src/network/useOnline';
 import { captureError } from '../../src/observability/sentry';
 import { ActivityTransition } from '../../src/player/ActivityTransition';
@@ -66,10 +71,13 @@ function withEntry(progress: ProgressEntry[], recorded: ProgressEntry | undefine
   return [...progress, recorded];
 }
 
-/** A Unidade já estava concluída no painel em cache (3.9): terminar o último Estágio de novo não a conclui. */
-function unitCompletedInCache(client: ReturnType<typeof useQueryClient>, unitKey: string): boolean {
-  const dashboard = client.getQueryData<Dashboard>(DASHBOARD_QUERY_KEY);
-  const units = Array.isArray(dashboard?.units) ? dashboard.units : [];
+/**
+ * Se o painel diz que a Unidade está concluída (3.9): terminar o último Estágio
+ * de novo não a conclui. Sem painel, `null` (não se sabe).
+ */
+function unitCompletedIn(dashboard: Dashboard | undefined, unitKey: string): boolean | null {
+  if (!dashboard) return null;
+  const units = Array.isArray(dashboard.units) ? dashboard.units : [];
   return units.some((unit) => unit?.unitKey === unitKey && unit.completed === true);
 }
 
@@ -149,8 +157,28 @@ export default function Player() {
   const [target] = useState(() => playerTarget(params));
   const asStudent = mode === 'student';
   const unitKey = (asStudent && target.unidade) || UNIT_KEY;
-  // A Unidade do Aluno já concluída antes de abrir (o painel em cache): sem a tela de conclusão no fim.
-  const [unitDoneAtOpen] = useState(() => unitCompletedInCache(client, target.unidade ?? UNIT_KEY));
+  // A Unidade do Aluno já concluída antes de abrir: sem a tela de conclusão no fim. Vem do painel em
+  // cache; sem ele (recarregar o web, o `volta` depois de Entrar), do painel buscado uma vez na abertura,
+  // e a busca que falha conta como concluída (fica o Resumo do Estágio). `null` enquanto não se sabe.
+  // A chave é a do `unitKey` do Aluno (o único modo que conclui Unidade).
+  const [unitDoneAtOpen, setUnitDoneAtOpen] = useState<boolean | null>(() =>
+    unitCompletedIn(client.getQueryData<Dashboard>(DASHBOARD_QUERY_KEY), target.unidade || UNIT_KEY),
+  );
+  useEffect(() => {
+    if (!asStudent || unitDoneAtOpen !== null) return;
+    let alive = true;
+    client
+      .fetchQuery(dashboardQuery())
+      .then((dashboard) => {
+        if (alive) setUnitDoneAtOpen(unitCompletedIn(dashboard, unitKey) ?? true);
+      })
+      .catch(() => {
+        if (alive) setUnitDoneAtOpen(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [asStudent, unitDoneAtOpen, client, unitKey]);
   const { stage, usefulExpressions, stageNumber, isLastStage, error, missingStage, loading, fetching, retry } =
     useStage(
       unitKey,
@@ -315,10 +343,14 @@ export default function Player() {
       const keys = activities.map((entry) => entry.activityKey);
       if (mode === 'student') {
         // A primeira conclusão da Unidade (3.9): o resumo dela, no lugar do Resumo do Estágio.
-        if (isLastStage && !unitDoneAtOpen) {
+        // O último Estágio pode ter concluído a Unidade: os Badges e o painel são relidos, qualquer que seja a tela.
+        if (isLastStage) {
+          invalidateBadges(client);
+          invalidateDashboard(client);
+        }
+        if (isLastStage && unitDoneAtOpen === false) {
           try {
             const done = await fetchUnitSummary(unitKey);
-            invalidateBadges(client);
             setUnitSummary(done);
             return;
           } catch (failure) {
@@ -470,10 +502,12 @@ export default function Player() {
 
   if (unitSummary) {
     const cached = client.getQueryData<Dashboard>(DASHBOARD_QUERY_KEY);
+    const order = cached?.units?.find((unit) => unit?.unitKey === unitSummary.unitKey)?.order;
     return (
       <UnitDone
         summary={unitSummary}
         name={cached?.name ?? studentQuery.data?.name ?? null}
+        unitOrder={order}
         onContinue={() => router.dismissTo('/')}
       />
     );
