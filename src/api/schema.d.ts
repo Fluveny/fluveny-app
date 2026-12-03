@@ -249,7 +249,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Conclui uma Atividade sem correção, sem XP, e grava a primeira na Atividade: os expositivos dialogue, cards, expression, grammar, avatar, reading, swipe e free com VIEWED, e a speech pulada, com SKIPPED. Fora disso, 409 COMPLETION_NOT_ALLOWED. A conclusão VIEWED de um free devolve a modelAnswer. replay: true (opcional) marca o refazer, como em /attempts. Versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers, avatar-choices e swipe-choices: 429 TOO_MANY_REQUESTS com Retry-After. */
+        /** @description Conclui uma Atividade sem correção, sem XP, e grava a primeira na Atividade: os expositivos dialogue, cards, expression, grammar, avatar, reading, swipe e free com VIEWED, e a speech pulada, com SKIPPED. Fora disso (inclusive nos avaliados choice, match, gaps e build, que só terminam corrigidos), 409 COMPLETION_NOT_ALLOWED. A conclusão VIEWED de um free devolve a modelAnswer. replay: true (opcional) marca o refazer, como em /attempts. Versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers, avatar-choices e swipe-choices: 429 TOO_MANY_REQUESTS com Retry-After. */
         post: operations["submitStudentCompletion"];
         delete?: never;
         options?: never;
@@ -519,7 +519,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Conclui uma Atividade sem correção, sem XP: a vista de um Tipo expositivo ou a pulada de um Tipo avaliado que aceita pular (a speech, com SKIPPED). receipt só volta na primeira conclusão ou Tentativa do aparelho na Atividade. Cada Tipo aceita a sua conclusão: os expositivos dialogue, cards, expression, grammar, avatar, reading e swipe, com VIEWED, e a speech pulada, com SKIPPED. Fora dela, 409 COMPLETION_NOT_ALLOWED. */
+        /** @description Conclui uma Atividade sem correção, sem XP: a vista de um Tipo expositivo ou a pulada de um Tipo avaliado que aceita pular (a speech, com SKIPPED). receipt só volta na primeira conclusão ou Tentativa do aparelho na Atividade. Cada Tipo aceita a sua conclusão: os expositivos dialogue, cards, expression, grammar, avatar, reading e swipe, com VIEWED, e a speech pulada, com SKIPPED. Fora dela (inclusive nos avaliados choice, match, gaps e build), 409 COMPLETION_NOT_ALLOWED. */
         post: operations["completeVisitorActivity"];
         delete?: never;
         options?: never;
@@ -550,17 +550,17 @@ export interface components {
     schemas: {
         Activity: {
             type: string;
-        } & (components["schemas"]["ChoiceActivity"] | components["schemas"]["DialogueActivity"] | components["schemas"]["CardsActivity"] | components["schemas"]["ExpressionActivity"] | components["schemas"]["SpeechActivity"] | components["schemas"]["MatchActivity"] | components["schemas"]["GapsActivity"] | components["schemas"]["FreeActivity"] | components["schemas"]["GrammarActivity"] | components["schemas"]["AvatarActivity"] | components["schemas"]["ReadingActivity"] | components["schemas"]["SwipeActivity"]);
+        } & (components["schemas"]["ChoiceActivity"] | components["schemas"]["DialogueActivity"] | components["schemas"]["CardsActivity"] | components["schemas"]["ExpressionActivity"] | components["schemas"]["SpeechActivity"] | components["schemas"]["MatchActivity"] | components["schemas"]["GapsActivity"] | components["schemas"]["FreeActivity"] | components["schemas"]["GrammarActivity"] | components["schemas"]["AvatarActivity"] | components["schemas"]["ReadingActivity"] | components["schemas"]["SwipeActivity"] | components["schemas"]["BuildActivity"]);
         ActivityStudentView: {
             type: string;
-        } & (components["schemas"]["ChoiceActivityStudentView"] | components["schemas"]["DialogueActivityStudentView"] | components["schemas"]["CardsActivityStudentView"] | components["schemas"]["ExpressionActivityStudentView"] | components["schemas"]["SpeechActivityStudentView"] | components["schemas"]["MatchActivityStudentView"] | components["schemas"]["GapsActivityStudentView"] | components["schemas"]["FreeActivityStudentView"] | components["schemas"]["GrammarActivityStudentView"] | components["schemas"]["AvatarActivityStudentView"] | components["schemas"]["ReadingActivityStudentView"] | components["schemas"]["SwipeActivityStudentView"]);
+        } & (components["schemas"]["ChoiceActivityStudentView"] | components["schemas"]["DialogueActivityStudentView"] | components["schemas"]["CardsActivityStudentView"] | components["schemas"]["ExpressionActivityStudentView"] | components["schemas"]["SpeechActivityStudentView"] | components["schemas"]["MatchActivityStudentView"] | components["schemas"]["GapsActivityStudentView"] | components["schemas"]["FreeActivityStudentView"] | components["schemas"]["GrammarActivityStudentView"] | components["schemas"]["AvatarActivityStudentView"] | components["schemas"]["ReadingActivityStudentView"] | components["schemas"]["SwipeActivityStudentView"] | components["schemas"]["BuildActivityStudentView"]);
         ActivityTypeSupport: {
             sinceAppVersion?: string;
             type: string;
         };
         Answer: {
             type: string;
-        } & (components["schemas"]["ChoiceAnswer"] | components["schemas"]["SpeechAnswer"] | components["schemas"]["MatchAnswer"] | components["schemas"]["GapsAnswer"] | components["schemas"]["FreeAnswer"]);
+        } & (components["schemas"]["ChoiceAnswer"] | components["schemas"]["SpeechAnswer"] | components["schemas"]["MatchAnswer"] | components["schemas"]["GapsAnswer"] | components["schemas"]["FreeAnswer"] | components["schemas"]["BuildAnswer"]);
         ApiResponseAttemptResult: {
             data: components["schemas"]["AttemptResult"];
             message?: string;
@@ -688,6 +688,60 @@ export interface components {
         AvatarParagraph: {
             text: components["schemas"]["ContentText"];
             title: components["schemas"]["ContentText"];
+        };
+        BuildActivity: {
+            /** @description As formas aceitas da frase; a primeira vai no expected. */
+            accepted: components["schemas"]["ContentText"][];
+            activityKey: string;
+            /** @description Os blocos do banco, na ordem do conteúdo, com os que sobram: o App embaralha. */
+            blocks: components["schemas"]["BuildBlock"][];
+            justification?: components["schemas"]["ContentText"];
+            /**
+             * Format: int32
+             * @description Quantos blocos sobram na resposta certa.
+             */
+            leftOver: number;
+            prompt?: components["schemas"]["ContentText"];
+            title: components["schemas"]["ContentText"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "build";
+            /** Format: int32 */
+            xp: number;
+        };
+        BuildActivityStudentView: {
+            activityKey: string;
+            /** @description Os blocos do banco, na ordem do conteúdo, com os que sobram: o App embaralha. */
+            blocks: components["schemas"]["BuildBlock"][];
+            /**
+             * Format: int32
+             * @description Quantos blocos sobram na resposta certa (o App avisa "Heads up: two words are left over.").
+             */
+            leftOver: number;
+            prompt?: components["schemas"]["ContentText"];
+            title: components["schemas"]["ContentText"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "build";
+            /** Format: int32 */
+            xp: number;
+        };
+        BuildAnswer: {
+            /** @description Os blockKey da frase, na ordem. Bloco desconhecido ou repetido e lista vazia são 400 INVALID_ANSWER. */
+            blocks: string[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "build";
+        };
+        BuildBlock: {
+            blockKey: string;
+            text: components["schemas"]["ContentText"];
         };
         CardBlock: {
             blockKey: string;
