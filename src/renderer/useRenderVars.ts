@@ -19,16 +19,33 @@ export function toRenderContext(variables: Readonly<Record<string, string>>): Re
   return { vars: variables, pronoun: toPronoun(variables.pronoun) };
 }
 
+/** O prefixo das Variáveis do avatar (`{avatar.<campo>}`, 3.2). */
+const AVATAR_PREFIX = 'avatar.';
+
+/** Os campos do avatar, no formato estável do contrato (3.2). */
+export const AVATAR_FIELDS = ['skinTone', 'height', 'hair', 'eyes'] as const;
+
 /**
  * Com o Aluno da sessão (2.1), o nome, o país (2.9) e o pronome da conta vencem
  * os do aparelho: o pronome sempre (sem escolha, `they`), o nome e o país
- * quando a conta tem um.
+ * quando a conta tem um. As `avatar.*` (3.2) vêm só da conta: as do aparelho
+ * são descartadas (podem ser de outro Visitante), como no pré-preenchimento do
+ * Diálogo.
  */
 export function withStudent(context: RenderContext, student: StudentProfile | null | undefined): RenderContext {
   if (!student) return context;
   const name = student.name?.trim();
   const country = student.country?.trim();
-  const vars = { ...context.vars, ...(name ? { name } : {}), ...(country ? { country } : {}) };
+  const vars: Record<string, string> = {};
+  for (const [key, value] of Object.entries(context.vars ?? {})) {
+    if (!key.startsWith(AVATAR_PREFIX)) vars[key] = value;
+  }
+  if (name) vars.name = name;
+  if (country) vars.country = country;
+  for (const field of AVATAR_FIELDS) {
+    const value = student.avatar?.[field]?.trim();
+    if (value) vars[`${AVATAR_PREFIX}${field}`] = value;
+  }
   return { vars, pronoun: pronounOf(student) };
 }
 

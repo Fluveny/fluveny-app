@@ -1,5 +1,5 @@
 // Registro dos Tipos de Atividade do player (história 1.10). Cada Tipo (1.11 a
-// 1.19) troca o seu `PENDING` por um componente. Um `type` sem componente, ou
+// 1.19, 3.2) troca o seu `PENDING` por um componente. Um `type` sem componente, ou
 // que o App não conhece, cai no cartão "Atividade em preparação".
 import type { ComponentType } from 'react';
 
@@ -8,6 +8,7 @@ import type { ContentText } from '../renderer';
 import type { ButtonVariant, FeedbackTone } from '../ui';
 import type { Outcome } from '../visitor/types';
 import type { CompletionResult, UngradedOutcome } from './completion';
+import { AvatarActivity } from './types/AvatarActivity';
 import { CardsActivity } from './types/CardsActivity';
 import { ChoiceActivity } from './types/ChoiceActivity';
 import { DialogueActivity } from './types/DialogueActivity';
@@ -127,6 +128,7 @@ export type ActivityRegistry = Record<string, ActivityComponent | typeof PENDING
 
 /** Todos os Tipos do contrato; o teste do registro confere contra o `openapi.json`. */
 export const registry: { [T in ActivityType]: ActivityComponent | typeof PENDING } & ActivityRegistry = {
+  avatar: AvatarActivity,
   cards: CardsActivity,
   choice: ChoiceActivity,
   dialogue: DialogueActivity,

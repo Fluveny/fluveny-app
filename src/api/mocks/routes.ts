@@ -98,7 +98,9 @@
 // `CURRENT_PASSWORD_INVALID`); e-mail de outra conta (`seedMockAccount`) dá 409.
 // `POST /account/email-change/confirm` (204) troca o e-mail; token desconhecido
 // ou usado, 410; e-mail tomado antes, 409. `PUT /students/me/dialogue-answers`
-// (204) grava o campo que o Diálogo pergunta. `forceMockAccount` força o 429.
+// (204) grava o campo que o Diálogo pergunta; `PUT /students/me/avatar-choices`
+// (204, 3.2) grava as escolhas do Avatar, como a API. `forceMockAccount` força
+// o 429.
 //
 // Exclusão da conta (2.10): `POST /students/me/deletion` (204) confere a senha
 // atual (400 `CURRENT_PASSWORD_INVALID`), apaga a conta e encerra a sessão.
@@ -186,8 +188,18 @@ type MatchView = components['schemas']['MatchActivityStudentView'];
 type GapsView = components['schemas']['GapsActivityStudentView'];
 type FreeView = components['schemas']['FreeActivityStudentView'];
 type GrammarView = components['schemas']['GrammarActivityStudentView'];
+type AvatarView = components['schemas']['AvatarActivityStudentView'];
 type ActivityView =
-  ChoiceView | DialogueView | CardsView | ExpressionView | SpeechView | MatchView | GapsView | FreeView | GrammarView;
+  | ChoiceView
+  | DialogueView
+  | CardsView
+  | ExpressionView
+  | SpeechView
+  | MatchView
+  | GapsView
+  | FreeView
+  | GrammarView
+  | AvatarView;
 type UsefulExpression = components['schemas']['UsefulExpressionStudentView'];
 type AttemptResult = components['schemas']['AttemptResult'];
 type CompletionResult = components['schemas']['CompletionResult'];
@@ -331,6 +343,7 @@ const ALLOWED_COMPLETION: Partial<Record<ActivityView['type'], string>> = {
   speech: 'SKIPPED',
   free: 'VIEWED',
   grammar: 'VIEWED',
+  avatar: 'VIEWED',
 };
 
 /** Gabarito da Fala no mock: as formas aceitas (alvo e alternativas) e o XP. */
@@ -678,10 +691,51 @@ const stage1Activities: ActivityView[] = [
 ];
 
 /**
- * As variantes da Escolha (3.1) num Estágio só do mock, para ver Q&A, V/F e
- * Guess Who no web: fica em `GET /units/unit-1`, mas não no painel, e abre como
- * Aluno em `/player?unidade=unit-1&estagio=choice-variants`. O Guess Who usa a
- * arte de teste (`test-person`) e uma chave fora do registro, que mostra o `alt`.
+ * O Avatar (3.2), parecido com o fixture da API (`avatar-student-view-full.json`), mas não
+ * igual: a `activityKey` e a frase dos olhos são outras.
+ */
+export const MOCK_AVATAR: AvatarView = {
+  activityKey: 'build-your-avatar',
+  type: 'avatar',
+  title: 'Build your avatar',
+  features: [
+    {
+      field: 'skinTone',
+      label: 'Skin tone · My skin is…',
+      sentence: 'My skin is {avatar.skinTone}.',
+      options: [{ value: 'light' }, { value: 'light brown' }, { value: 'brown' }, { value: 'dark' }],
+    },
+    {
+      field: 'height',
+      label: 'Height · I am…',
+      sentence: 'I am {avatar.height}.',
+      options: [{ value: 'short' }, { value: 'medium height' }, { value: 'tall' }],
+    },
+    {
+      field: 'hair',
+      label: 'Hair · My hair is…',
+      sentence: 'My hair is {avatar.hair}.',
+      options: [{ value: 'short and black' }, { value: 'curly' }, { value: 'long and blond' }],
+    },
+    {
+      field: 'eyes',
+      label: 'Eyes · My eyes are…',
+      sentence: 'My eyes are {avatar.eyes}.',
+      options: [{ value: 'brown' }, { value: 'blue' }, { value: 'green' }],
+    },
+  ],
+  paragraph: {
+    title: 'Describe yourself',
+    text: 'My name is {name}. I am {avatar.height}. My skin is {avatar.skinTone}, my hair is {avatar.hair} and my eyes are {avatar.eyes}.',
+  },
+};
+
+/**
+ * O Estágio só do mock com os Tipos do Épico 3: as variantes da Escolha (3.1)
+ * e o Avatar (3.2), para vê-los no web. Fica em `GET /units/unit-1`, mas não no
+ * painel, e abre como Aluno em `/player?unidade=unit-1&estagio=choice-variants`.
+ * O Guess Who usa a arte de teste (`test-person`) e uma chave fora do registro,
+ * que mostra o `alt`.
  */
 export const CHOICE_VARIANTS_STAGE_KEY = 'choice-variants';
 const CHOICE_VARIANTS_TITLE = 'Choice variants';
@@ -761,6 +815,7 @@ const choiceVariantActivities: ActivityView[] = [
     undefined,
     'guesswho',
   ),
+  MOCK_AVATAR,
 ];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -1409,6 +1464,7 @@ export const MOCK_NO_CONTENT: ReadonlySet<string> = new Set([
   'POST /api/v1/students/me/password',
   'POST /api/v1/account/email-change/confirm',
   'PUT /api/v1/students/me/dialogue-answers',
+  'PUT /api/v1/students/me/avatar-choices',
   'POST /api/v1/students/me/deletion',
 ]);
 
@@ -1995,6 +2051,43 @@ async function mockSaveDialogueAnswers(request: Request): Promise<undefined> {
   return undefined;
 }
 
+/** Os campos do avatar (3.2), no formato do contrato. */
+const AVATAR_FIELDS = ['skinTone', 'height', 'hair', 'eyes'] as const;
+
+/**
+ * `PUT /students/me/avatar-choices` (3.2): 204; como a API, só o Avatar da
+ * versão, com todos os campos das features dele e nenhum outro, cada um com o
+ * `value` de uma opção da feature. Grava no perfil, campo a campo.
+ */
+async function mockSaveAvatarChoices(request: Request): Promise<undefined> {
+  const student = mockStudentOf(request);
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const activity = [...stage1Activities, ...choiceVariantActivities].find(
+    (item) => item.activityKey === body?.activityKey,
+  );
+  if (
+    !body ||
+    typeof body !== 'object' ||
+    Object.keys(body).some((key) => !['versionId', 'activityKey', ...AVATAR_FIELDS].includes(key)) ||
+    body.versionId !== VERSION_ID ||
+    activity?.type !== 'avatar' ||
+    AVATAR_FIELDS.some((field) => {
+      const feature = activity.features.find((item) => item.field === field);
+      const value = body[field];
+      if (!feature) return value !== undefined;
+      return typeof value !== 'string' || !feature.options.some((option) => option.value === value);
+    })
+  ) {
+    throw new MockProblem(400, 'VALIDATION_FAILED');
+  }
+  const avatar = { ...student.avatar };
+  for (const field of AVATAR_FIELDS) {
+    if (typeof body[field] === 'string') avatar[field] = body[field];
+  }
+  saveMockStudent({ ...student, avatar });
+  return undefined;
+}
+
 export const mockRoutes: MockRoutes = {
   '/api/v1/meta': {
     get: () => ({ data: { minAppVersion: '0.0.0', activityTypes: [] } }),
@@ -2097,6 +2190,9 @@ export const mockRoutes: MockRoutes = {
   },
   '/api/v1/students/me/dialogue-answers': {
     put: (request) => mockSaveDialogueAnswers(request),
+  },
+  '/api/v1/students/me/avatar-choices': {
+    put: (request) => mockSaveAvatarChoices(request),
   },
   '/api/v1/account/email-confirmation': {
     post: (request) => mockConfirmEmail(request),
