@@ -241,7 +241,7 @@ export function SpeechActivity({ activity, versionId, setFooter, setSheet, advan
           <RenderedText style={styles.prompt} text={view.prompt} vars={context.vars} pronoun={context.pronoun} />
         ) : null}
       </View>
-      <SceneFrame pose={view.listener ? null : 'listen'} testID="speech-scene">
+      <SceneFrame scene={view.scene} pose={view.listener ? null : 'listen'} testID="speech-scene">
         {view.listener ? (
           <SpeechBubble narration testID="speech-listener">
             {listeningLine(view.listener)}

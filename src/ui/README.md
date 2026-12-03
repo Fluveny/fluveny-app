@@ -116,7 +116,7 @@ Moldura da cena do Diálogo: cantos `xl` (26), recuo de 14 dp, o quarto (`Room`)
 
 Alex e as cenas são **decorativos** e ficam ocultos do leitor de tela. Passe `accessibilityLabel` só quando Alex disser algo que o texto em volta não diz. Alex nunca aparece triste: no erro, ele não aparece.
 
-Os desenhos ficam em `art/alexSvg.ts` e `art/roomSvg.ts` (o único lugar, além dos tokens, com hex): chapados, sem contorno (traço só em linha, com `fill="none"`), sem imagem nem gradiente, com as cores da marca vindas dos tokens. Office, cafe, board e campus chegam nos épicos seguintes.
+Os desenhos ficam em `art/` (`alexSvg.ts`, `roomSvg.ts`, `sceneSvg.ts` com office, cafe e board, e `personSvg.ts` com os retratos e cartazes do registro `MEDIA`; o único lugar, além dos tokens, com hex): chapados, sem contorno (traço só em linha, com `fill="none"`), sem imagem nem gradiente, com as cores da marca vindas dos tokens. O `SceneFrame` escolhe o cenário pela prop `scene` (ausente ou desconhecida: o quarto). O campus chega depois.
 
 ### `TextField`
 

@@ -24,6 +24,7 @@ import Player, { BACK_HOME_LABEL } from '../../app/(student)/player';
 import { messageFor, NETWORK_ERROR, STAGE_LOCKED } from '../api/errors';
 import { mockResponse } from '../api/mocks/handlers';
 import {
+  addMockOptionalActivity,
   expireMockSession,
   forceMockStageLocked,
   markMockConfirmationOverdue,
@@ -33,6 +34,7 @@ import {
   resetMockStudentRecords,
   resetMockStudents,
   resetMockVisitorRecords,
+  seedMockStudentRecord,
   seedMockVisitorRecord,
 } from '../api/mocks/routes';
 import { AppProviders, createQueryClient } from '../AppProviders';
@@ -52,6 +54,9 @@ import {
   LOCKED_HINT,
   NO_RESULT_LABEL,
   NO_UNIT,
+  OPTIONAL_LINE,
+  OPTIONAL_TRY,
+  optionalLabel,
 } from '../dashboard/StudentDashboard';
 import { PRIVACY_VERSION, TERMS_VERSION } from '../legal/versions';
 import { OFFLINE_LABEL, OFFLINE_TEXT } from '../network/text';
@@ -465,6 +470,100 @@ describe('painel do Aluno (2.5)', () => {
     expect(() => mockRoutes['/api/v1/students/me/dashboard'].get(new Request('http://mock'))).toThrow(
       expect.objectContaining({ status: 401, code: 'UNAUTHENTICATED' }),
     );
+  });
+});
+
+describe('Atividade opcional depois da conclusão (3.8)', () => {
+  const optionalNext = { stageKey: 'stage-1', activityKey: CHOICES[1]!.activityKey, position: 2, total: 3 };
+
+  it('concluído com optionalNext: a linha e o TRY IT, que abre o player nessa Atividade; o cartão abre do início', async () => {
+    const student = await signedUp();
+    answering(
+      dashboard({
+        started: true,
+        stagesCompleted: 1,
+        stagesTotal: 2,
+        stages: [
+          { stageKey: 'stage-1', title: 'Meet & Greet', state: 'COMPLETED', optionalNext },
+          { stageKey: 'stage-2', title: 'Campus', state: 'CURRENT' },
+        ],
+        next: { stageKey: 'stage-2', activityKey: 'a-1', position: 1, total: 5 },
+      }),
+    );
+    await openApp('/', student);
+    expect(await screen.findByText(OPTIONAL_LINE)).toBeTruthy();
+    // O cartão concluído não muda: mesmo rótulo e sem a linha "ACTIVITY n OF m".
+    expect(screen.getByLabelText('Stage 1, Meet & Greet, completed')).toBeTruthy();
+    expect(screen.queryByText('ACTIVITY 2 OF 3')).toBeNull();
+    const tryIt = screen.getByRole('button', { name: optionalLabel(1, 'Meet & Greet') });
+    expect(screen.getByText(OPTIONAL_TRY)).toBeTruthy();
+    await fireEvent.press(tryIt);
+    await waitFor(() =>
+      expect(screen).toHaveSearchParams({ unidade: 'unit-1', estagio: 'stage-1', atividade: CHOICES[1]!.activityKey }),
+    );
+    expect(await screen.findByText('2 OF 3')).toBeTruthy();
+  });
+
+  it('só no concluído: sem optionalNext ou fora de COMPLETED, nada de linha nem TRY IT', async () => {
+    const student = await signedUp();
+    answering(
+      dashboard({
+        started: true,
+        stagesCompleted: 1,
+        stagesTotal: 3,
+        stages: [
+          { stageKey: 'stage-1', title: 'Meet & Greet', state: 'COMPLETED' },
+          { stageKey: 'stage-2', title: 'Campus', state: 'CURRENT', optionalNext },
+          { stageKey: 'stage-3', title: 'Classes', state: 'LOCKED', optionalNext },
+        ],
+        next: { stageKey: 'stage-2', activityKey: 'a-1', position: 1, total: 5 },
+      }),
+    );
+    await openApp('/', student);
+    expect(await screen.findByLabelText('Stage 1, Meet & Greet, completed')).toBeTruthy();
+    expect(screen.queryByText(OPTIONAL_LINE)).toBeNull();
+    expect(screen.queryByText(OPTIONAL_TRY)).toBeNull();
+  });
+
+  it('sem rede: o TRY IT fica desabilitado', async () => {
+    const student = await signedUp();
+    answering(
+      dashboard({
+        started: true,
+        stagesCompleted: 1,
+        stages: [{ stageKey: 'stage-1', title: 'Meet & Greet', state: 'COMPLETED', optionalNext }],
+        next: undefined,
+      }),
+    );
+    await openApp('/', student);
+    const tryIt = await screen.findByRole('button', { name: optionalLabel(1, 'Meet & Greet') });
+    await act(async () => global.__setNetwork({ isConnected: false, isInternetReachable: false }));
+    await waitFor(() => expect(tryIt).toBeDisabled());
+  });
+
+  it('mock: a Atividade nova não reabre o Estágio concluído e vira optionalNext até ter registro', async () => {
+    const student = await signedUp();
+    const keys = MOCK_STAGE.activities.map((activity) => activity.activityKey);
+    const fresh = keys[keys.length - 1]!;
+    addMockOptionalActivity(fresh);
+    for (const activityKey of keys.slice(0, -1)) {
+      seedMockStudentRecord(student.email, { activityKey, outcome: 'VIEWED', xpAwarded: 0, studyTimeMs: 0 });
+    }
+    const read = () =>
+      mockRoutes[DASHBOARD].get(
+        new Request(`http://mock${DASHBOARD}`, {
+          headers: { Authorization: `Bearer ${global.__secureStore.get('fluveny.session')}` },
+        }),
+      ).data.units[0]!;
+    let unit = read();
+    expect(unit.stages[0]).toMatchObject({
+      state: 'COMPLETED',
+      optionalNext: { stageKey: 'stage-1', activityKey: fresh, position: keys.length, total: keys.length },
+    });
+    expect(unit.next).toBeUndefined();
+    seedMockStudentRecord(student.email, { activityKey: fresh, outcome: 'SKIPPED', xpAwarded: 0, studyTimeMs: 0 });
+    unit = read();
+    expect(unit.stages[0]).toEqual({ stageKey: 'stage-1', title: 'Meet & Greet', state: 'COMPLETED' });
   });
 });
 

@@ -46,6 +46,23 @@ describe('SceneFrame', () => {
     expect(screen.queryByRole('image')).toBeNull();
   });
 
+  it.each(['office', 'cafe', 'board'] as const)('cena %s: desenha o cenário pedido, não o quarto', async (scene) => {
+    await render(<SceneFrame scene={scene} />);
+    expect(screen.getByTestId(scene)).toBeTruthy();
+    expect(screen.queryByTestId('room')).toBeNull();
+    expect(screen.getByTestId('alex-wave')).toBeTruthy();
+    expect(screen.queryByRole('image')).toBeNull();
+  });
+
+  it.each([undefined, null, '', 'library', 'constructor'])(
+    'cena %p (ausente ou desconhecida): o quarto',
+    async (scene) => {
+      await render(<SceneFrame scene={scene} />);
+      expect(screen.getByTestId('room')).toBeTruthy();
+      for (const other of ['office', 'cafe', 'board']) expect(screen.queryByTestId(other)).toBeNull();
+    },
+  );
+
   it('com Alex: o conteúdo reserva embaixo até as sobrancelhas dele (y≈70 de 222)', async () => {
     const alexHeight = (size.alexInScene * ALEX_VIEWBOX.height) / ALEX_VIEWBOX.width;
     expect(ALEX_RESERVE).toBe(Math.round(alexHeight * (1 - 70 / ALEX_VIEWBOX.height) - spacing.half));

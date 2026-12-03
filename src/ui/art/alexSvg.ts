@@ -22,8 +22,22 @@ const symbolBody = (id: string): string => {
   return match[1]!;
 };
 
-/** Corpo e cabeça compartilhados, já sem a tag `<symbol>`. */
-export const ALEX_PARTS = { body: symbolBody('alex-body'), head: symbolBody('alex-head') } as const;
+/** O que vem depois do `<use>` da cabeça numa pose: sobrancelhas, olhos e boca. */
+const afterHead = (pose: string): string => {
+  const [, face] = pose.split('<use href="#alex-head"/>');
+  if (face === undefined) throw new Error('pose sem a cabeça de Alex');
+  return face;
+};
+
+/**
+ * Corpo e cabeça compartilhados, já sem a tag `<symbol>`, e o rosto da pose
+ * `wave` (sobrancelhas, olhos e boca), que o retrato `person-alex` reaproveita.
+ */
+export const ALEX_PARTS = {
+  body: symbolBody('alex-body'),
+  head: symbolBody('alex-head'),
+  face: afterHead(symbolBody('alex-wave')),
+} as const;
 
 /**
  * SVG plano da pose: o corpo e a cabeça entram no lugar dos `<use>`. O

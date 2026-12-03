@@ -181,7 +181,7 @@ export function DialogueActivity({ activity, versionId, setFooter, advance }: Ac
   const visible = lines.slice(start, count);
   return (
     <View style={styles.body} testID="dialogue-activity">
-      <SceneFrame pose="wave" testID="dialogue-scene">
+      <SceneFrame scene={view.scene} pose="wave" testID="dialogue-scene">
         <View
           style={styles.lines}
           accessibilityLiveRegion={Platform.OS === 'web' ? 'polite' : undefined}

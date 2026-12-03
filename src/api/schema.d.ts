@@ -826,6 +826,8 @@ export interface components {
             itemKey: string;
             justification: components["schemas"]["ContentText"];
             options: components["schemas"]["ChoiceOption"][];
+            /** @description A opção certa pelo gosto do aluno; vale a primeira entrada aplicável, senão o correctOptionKey. */
+            personalized?: components["schemas"]["ChoicePersonalized"][];
             question: components["schemas"]["ContentText"];
         };
         ChoiceItemStudentView: {
@@ -838,6 +840,12 @@ export interface components {
             mediaKey?: string;
             optionKey: string;
             text?: components["schemas"]["ContentText"];
+        };
+        ChoicePersonalized: {
+            /** @description A opção certa para quem gosta do item. */
+            correctOptionKey: string;
+            /** @description O itemKey do Swipe; vale quando o aluno marcou I LIKE nele. */
+            whenLikes: string;
         };
         Completion: {
             activityKey: string;
@@ -871,6 +879,8 @@ export interface components {
         DialogueActivity: {
             activityKey: string;
             lines: components["schemas"]["DialogueLine"][];
+            /** @description O cenário desenhado atrás da Atividade (história 3.8): room, office, cafe ou board. Ausente vale room; o App desenha room para valor que não conhece. */
+            scene?: string;
             title: components["schemas"]["ContentText"];
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -881,6 +891,8 @@ export interface components {
         DialogueActivityStudentView: {
             activityKey: string;
             lines: components["schemas"]["DialogueLine"][];
+            /** @description O cenário desenhado atrás da Atividade (história 3.8): room, office, cafe ou board. Ausente vale room; o App desenha room para valor que não conhece. */
+            scene?: string;
             title: components["schemas"]["ContentText"];
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -1289,6 +1301,8 @@ export interface components {
             /** @description As frases montadas com as escolhas do aluno; vale a primeira que se aplica. */
             personalized?: components["schemas"]["SpeechPersonalized"][];
             prompt: components["schemas"]["ContentText"];
+            /** @description O cenário desenhado atrás da Atividade (história 3.8): room, office, cafe ou board. Ausente vale room; o App desenha room para valor que não conhece. */
+            scene?: string;
             /** @description A frase-alvo genérica, exibida quando nenhuma personalizada se aplica ao aluno. */
             target: components["schemas"]["ContentText"];
             title: components["schemas"]["ContentText"];
@@ -1309,6 +1323,8 @@ export interface components {
             /** @description As frases montadas com as escolhas do aluno; vale a primeira que se aplica. */
             personalized?: components["schemas"]["SpeechPersonalized"][];
             prompt: components["schemas"]["ContentText"];
+            /** @description O cenário desenhado atrás da Atividade (história 3.8): room, office, cafe ou board. Ausente vale room; o App desenha room para valor que não conhece. */
+            scene?: string;
             /** @description A frase-alvo genérica, exibida quando nenhuma personalizada se aplica ao aluno. */
             target: components["schemas"]["ContentText"];
             title: components["schemas"]["ContentText"];
@@ -1420,6 +1436,8 @@ export interface components {
             total: number;
         };
         StudentDashboardStage: {
+            /** @description Num Estágio COMPLETED, a primeira Atividade da versão publicada sem registro do Aluno (nova depois da conclusão), opcional: a conclusão não muda. Ausente nos outros estados e sem Atividade nova. */
+            optionalNext?: components["schemas"]["StudentDashboardNext"];
             stageKey: string;
             state: components["schemas"]["StudentStageState"];
             title: components["schemas"]["ContentText"];

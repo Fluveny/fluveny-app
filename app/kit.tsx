@@ -25,6 +25,7 @@ import {
   NoticeSheet,
   ProgressBar,
   SceneFrame,
+  SCENES,
   SpeechBubble,
   StatusBanner,
   Checkbox,
@@ -42,7 +43,7 @@ import {
   type TrueFalseKey,
   type WordChipState,
 } from '../src/ui';
-import { MediaImage } from '../src/media/registry';
+import { MEDIA, MediaImage } from '../src/media/registry';
 import { privacyText } from '../src/player/speechPrivacy';
 import { color, size, spacing, typography } from '../src/ui/tokens';
 
@@ -161,6 +162,13 @@ function KitCatalog() {
               <SpeechBubble>Hi, I&apos;m Alex. I&apos;m new here! What&apos;s your name?</SpeechBubble>
             </SceneFrame>
           </View>
+          {SCENES.filter((scene) => scene !== 'room').map((scene) => (
+            <View key={scene} style={styles.bleed}>
+              <SceneFrame scene={scene} testID={`kit-scene-${scene}`}>
+                <SpeechBubble>Cena {scene}.</SpeechBubble>
+              </SceneFrame>
+            </View>
+          ))}
           <SpeechBubble avatar="listen">Go ahead, I&apos;m listening!</SpeechBubble>
           <SpeechBubble avatar="wave">Nice to meet you! Where are you from?</SpeechBubble>
         </Section>
@@ -174,6 +182,14 @@ function KitCatalog() {
           <View style={styles.row}>
             {ALEX_POSES.map((pose) => (
               <AlexAvatar key={pose} pose={pose} testID={`alex-avatar-${pose}`} />
+            ))}
+          </View>
+        </Section>
+
+        <Section title="RETRATOS E CARTAZES">
+          <View style={styles.row}>
+            {Object.keys(MEDIA).map((key) => (
+              <MediaImage key={key} mediaKey={key} alt={key} testID={`kit-media-${key}`} />
             ))}
           </View>
         </Section>

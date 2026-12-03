@@ -143,6 +143,14 @@ describe('Fala com escolhas: ouvinte', () => {
     expect(screen.queryByTestId(/^speech-listener-tail-/, { includeHiddenElements: true })).toBeNull();
     expect(listeningLine('receptionist')).toBe('The receptionist is listening');
   });
+
+  it('scene do conteúdo (3.8): cafe atrás do ouvinte, no lugar do quarto', async () => {
+    await open({ ...MOCK_SPEECH_RECEPTIONIST, scene: 'cafe' });
+    expect(
+      within(screen.getByTestId('speech-scene')).getByTestId('cafe', { includeHiddenElements: true }),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('room', { includeHiddenElements: true })).toBeNull();
+  });
 });
 
 describe('Fala com escolhas: frase personalizada', () => {

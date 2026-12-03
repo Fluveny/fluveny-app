@@ -2,7 +2,7 @@
 // (direção A), extraído de prototipo-fluveny/src/art/symbols.ts. Chapado e sem
 // contorno: traço só em linhas (piso, varal, tapete), com fill="none". As cores
 // da marca vêm dos tokens; as demais (madeira, céu, plantas) são da ilustração.
-// Office, cafe, board e campus chegam nos épicos seguintes.
+// Office, cafe e board ficam em sceneSvg.ts (3.8); o campus chega depois.
 import { color } from '../tokens';
 
 export const ROOM_VIEWBOX = { width: 360, height: 320 } as const;
