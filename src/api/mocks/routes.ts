@@ -897,7 +897,7 @@ export const MOCK_BUILD = build(
     ['tea', 'tea'],
   ],
   2,
-  ["I don't like cake.", 'I do not like cake.'],
+  ["I don't like cake."],
   "We use **don't** before the verb: **I don't like** cake.",
 );
 
