@@ -20,6 +20,8 @@ export const CARD_TONES: Record<CardTone, { background: string; border: string; 
 type Common = {
   children: ReactNode;
   tone?: CardTone;
+  /** `sheet`: cantos de 28 (`rounded.sheet`), só o cartão do swipe (UX-DR56). Padrão: 20. */
+  shape?: 'sheet';
   testID?: string;
 };
 
@@ -63,7 +65,8 @@ function StateIcon({ tone, labelled }: { tone: CardTone; labelled: boolean }) {
  * ✓/✕ além da cor; `selected` é anunciado como selecionado.
  */
 export function Card(props: CardProps) {
-  const { children, tone = 'neutral', testID } = props;
+  const { children, tone = 'neutral', shape, testID } = props;
+  const corner = shape === 'sheet' ? styles.sheet : null;
   const look = CARD_TONES[tone];
   const state = tone === 'right' || tone === 'wrong' ? tone : undefined;
   const body = (
@@ -79,6 +82,7 @@ export function Card(props: CardProps) {
         testID={testID}
         style={[
           styles.card,
+          corner,
           { backgroundColor: look.background, borderWidth: size.border, borderColor: look.border },
           solid(look.edge, edge.card + size.border),
         ]}
@@ -98,7 +102,7 @@ export function Card(props: CardProps) {
       edge={{ color: look.edge, height: edge.card }}
       border={{ color: look.border, width: size.border }}
       minHeight={size.touchMin}
-      style={[styles.card, { backgroundColor: look.background }]}
+      style={[styles.card, corner, { backgroundColor: look.background }]}
       testID={testID}
     >
       {body}
@@ -108,6 +112,7 @@ export function Card(props: CardProps) {
 
 const styles = StyleSheet.create({
   card: { borderRadius: rounded.lg, padding: size.cardPadding, alignSelf: 'stretch' },
+  sheet: { borderRadius: rounded.sheet },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.half },
   content: { flex: 1 },
   icon: { flexShrink: 0 },

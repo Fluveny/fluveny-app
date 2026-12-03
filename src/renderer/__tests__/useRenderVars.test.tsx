@@ -101,7 +101,6 @@ describe('withStudent() e o avatar (3.2)', () => {
     const { vars } = withStudent(device, { ...STUDENT, avatar: { hair: 'short and black', skinTone: 'light brown' } });
     expect(vars).toEqual({
       name: 'Ana',
-      'likes.food': 'pizza',
       'avatar.hair': 'short and black',
       'avatar.skinTone': 'light brown',
     });
@@ -132,6 +131,50 @@ describe('withStudent() e o avatar (3.2)', () => {
     );
     await act(async () => {});
     expect(screen.getByTestId('student-var')).toHaveTextContent('curly');
+    await act(async () => client.clear());
+  });
+});
+
+describe('withStudent() e os gostos do Swipe (3.4)', () => {
+  const STUDENT = {
+    email: 'ana@exemplo.test',
+    name: 'Ana',
+    pronounSet: null,
+    emailConfirmed: true,
+    emailConfirmationOverdue: false,
+  } as const;
+
+  it('com o Aluno, as likes.* vêm só da conta; as do aparelho são descartadas', () => {
+    const device = toRenderContext({ 'likes.coffee': 'dislike', 'likes.tea': 'like', country: 'Brazil' });
+    const { vars } = withStudent(device, { ...STUDENT, likes: { coffee: 'like', orangeJuice: 'dislike' } });
+    expect(vars).toEqual({ name: 'Ana', country: 'Brazil', 'likes.coffee': 'like', 'likes.orangeJuice': 'dislike' });
+  });
+
+  it('conta sem likes: nenhuma likes.*, nem as do aparelho', () => {
+    const device = toRenderContext({ 'likes.coffee': 'like' });
+    expect(withStudent(device, STUDENT).vars).not.toHaveProperty('likes.coffee');
+  });
+
+  it('sem Aluno, as likes.* do aparelho ficam (Visitante)', () => {
+    const device = toRenderContext({ 'likes.coffee': 'dislike' });
+    expect(withStudent(device, null).vars).toEqual({ 'likes.coffee': 'dislike' });
+  });
+
+  it('{likes.coffee} do Aluno que marcou coffee aparece como like', async () => {
+    const { store } = fakeStore({ 'likes.coffee': 'dislike' });
+    const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+    client.setQueryData(STUDENT_QUERY_KEY, { ...STUDENT, likes: { coffee: 'like' } });
+    function Coffee() {
+      const { vars, pronoun } = useRenderVars(store);
+      return <RenderedText text="You {likes.coffee} coffee." vars={vars} pronoun={pronoun} />;
+    }
+    await render(
+      <QueryClientProvider client={client}>
+        <Coffee />
+      </QueryClientProvider>,
+    );
+    await act(async () => {});
+    expect(screen.getByTestId('student-var')).toHaveTextContent(/^like$/);
     await act(async () => client.clear());
   });
 });

@@ -25,12 +25,15 @@ const AVATAR_PREFIX = 'avatar.';
 /** Os campos do avatar, no formato estável do contrato (3.2). */
 export const AVATAR_FIELDS = ['skinTone', 'height', 'hair', 'eyes'] as const;
 
+/** O prefixo das Variáveis do Swipe (`{likes.<itemKey>}`, 3.4). */
+export const LIKES_PREFIX = 'likes.';
+
 /**
  * Com o Aluno da sessão (2.1), o nome, o país (2.9) e o pronome da conta vencem
  * os do aparelho: o pronome sempre (sem escolha, `they`), o nome e o país
- * quando a conta tem um. As `avatar.*` (3.2) vêm só da conta: as do aparelho
- * são descartadas (podem ser de outro Visitante), como no pré-preenchimento do
- * Diálogo.
+ * quando a conta tem um. As `avatar.*` (3.2) e as `likes.*` (3.4) vêm só da
+ * conta: as do aparelho são descartadas (podem ser de outro Visitante), como no
+ * pré-preenchimento do Diálogo.
  */
 export function withStudent(context: RenderContext, student: StudentProfile | null | undefined): RenderContext {
   if (!student) return context;
@@ -38,13 +41,16 @@ export function withStudent(context: RenderContext, student: StudentProfile | nu
   const country = student.country?.trim();
   const vars: Record<string, string> = {};
   for (const [key, value] of Object.entries(context.vars ?? {})) {
-    if (!key.startsWith(AVATAR_PREFIX)) vars[key] = value;
+    if (!key.startsWith(AVATAR_PREFIX) && !key.startsWith(LIKES_PREFIX)) vars[key] = value;
   }
   if (name) vars.name = name;
   if (country) vars.country = country;
   for (const field of AVATAR_FIELDS) {
     const value = student.avatar?.[field]?.trim();
     if (value) vars[`${AVATAR_PREFIX}${field}`] = value;
+  }
+  for (const [item, preference] of Object.entries(student.likes ?? {})) {
+    if (preference === 'like' || preference === 'dislike') vars[`${LIKES_PREFIX}${item}`] = preference;
   }
   return { vars, pronoun: pronounOf(student) };
 }

@@ -2,8 +2,9 @@
 // nativa (store.ts, expo-sqlite) e a do web (store.web.ts, localStorage) têm a
 // mesma API. Só o `deviceId` vai para a API, nas rotas do Visitante
 // (`/visitor/attempts`, `/attempts/reveal` e `/visitor/completions`). Variáveis
-// (nome, país, texto livre, escolhas do Avatar), Progresso e recibos ficam só
-// no aparelho até o cadastro (Épico 2); o cadastro não migra o avatar (3.2).
+// (nome, país, texto livre, escolhas do Avatar e do Swipe), Progresso e recibos
+// ficam só no aparelho até o cadastro (Épico 2); o cadastro não migra o avatar
+// (3.2) nem os gostos do Swipe (3.4).
 
 /** Variante de pronome do conteúdo (`ContentText`). */
 export type Pronoun = 'he' | 'she' | 'they';
@@ -11,11 +12,21 @@ export type Pronoun = 'he' | 'she' | 'they';
 /**
  * Chaves conhecidas das Variáveis do Aluno; o conteúdo pode criar outras. As
  * escolhas do Avatar (3.2) ficam em `avatar.skinTone`, `avatar.height`,
- * `avatar.hair` e `avatar.eyes`, com o `value` da opção escolhida; nunca vão à
- * API nem migram no cadastro.
+ * `avatar.hair` e `avatar.eyes`, com o `value` da opção escolhida; as do Swipe
+ * (3.4), em `likes.<itemKey>`, com `like` ou `dislike`. As do Visitante, no
+ * aparelho, nunca vão à API nem migram no cadastro (o Aluno grava as suas na
+ * conta, pela API).
  */
 export type VariableKey =
-  'name' | 'country' | 'pronoun' | 'avatar.skinTone' | 'avatar.height' | 'avatar.hair' | 'avatar.eyes' | (string & {});
+  | 'name'
+  | 'country'
+  | 'pronoun'
+  | 'avatar.skinTone'
+  | 'avatar.height'
+  | 'avatar.hair'
+  | 'avatar.eyes'
+  | `likes.${string}`
+  | (string & {});
 
 /** Avisos que aparecem uma vez por aparelho (`seen`/`markSeen`). */
 export type SeenKey = 'speech-privacy' | (string & {});

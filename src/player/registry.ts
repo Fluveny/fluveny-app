@@ -1,5 +1,5 @@
 // Registro dos Tipos de Atividade do player (história 1.10). Cada Tipo (1.11 a
-// 1.19, 3.2, 3.3) troca o seu `PENDING` por um componente. Um `type` sem componente, ou
+// 1.19, 3.2 a 3.4) troca o seu `PENDING` por um componente. Um `type` sem componente, ou
 // que o App não conhece, cai no cartão "Atividade em preparação".
 import type { ComponentType } from 'react';
 
@@ -19,6 +19,7 @@ import { GrammarActivity } from './types/GrammarActivity';
 import { MatchActivity } from './types/MatchActivity';
 import { ReadingActivity } from './types/ReadingActivity';
 import { SpeechActivity } from './types/SpeechActivity';
+import { SwipeActivity } from './types/SwipeActivity';
 import { PendingActivity } from './PendingActivity';
 
 /** Uma Atividade da visão do aluno, como vem do `GET` do Estágio. */
@@ -140,6 +141,7 @@ export const registry: { [T in ActivityType]: ActivityComponent | typeof PENDING
   grammar: GrammarActivity,
   reading: ReadingActivity,
   speech: SpeechActivity,
+  swipe: SwipeActivity,
 };
 
 /** O componente do Tipo, ou o cartão "Atividade em preparação". */

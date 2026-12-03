@@ -38,11 +38,11 @@ Botão "de borracha": face de 54 dp (46 no `small`), sombra de 5 (4 no `small`),
 
 `busy` desabilita e anuncia "ocupado" enquanto a ação roda (por exemplo, SALVANDO…).
 
-**Um único botão primário por tela, sempre no rodapé**, com a largura toda. Dois botões lado a lado só no swipe (I DON'T LIKE e I LIKE). Sem botões flutuantes nem links soltos como ação principal. Na folha de feedback, os botões ficam empilhados.
+**Um único botão primário por tela, sempre no rodapé**, com a largura toda. Dois botões lado a lado só no swipe (I DON'T LIKE e I LIKE). Lá, a prop `accessibilityLabel` do `Button` diz o item ao leitor de tela ("I like coffee"); no resto, o leitor ouve o rótulo. Sem botões flutuantes nem links soltos como ação principal. Na folha de feedback, os botões ficam empilhados.
 
 ### `Card`
 
-Borda de 2 dp, cantos de 20, sombra sólida de 4 na cor da borda. Tocável quando recebe `onPress` (e então exige `accessibilityLabel`) e afunda como o botão. A prop `disabled` do cartão tocável tira o toque e o afundar e o anuncia como desabilitado, sem mudar o visual: quem precisa de uma aparência própria a acrescenta (por exemplo, o cartão de Estágio bloqueado da história 2.5). Peça tocável sem `onPress` é sempre inerte.
+Borda de 2 dp, cantos de 20, sombra sólida de 4 na cor da borda. Tocável quando recebe `onPress` (e então exige `accessibilityLabel`) e afunda como o botão. A prop `disabled` do cartão tocável tira o toque e o afundar e o anuncia como desabilitado, sem mudar o visual: quem precisa de uma aparência própria a acrescenta (por exemplo, o cartão de Estágio bloqueado da história 2.5). Peça tocável sem `onPress` é sempre inerte. A prop `shape="sheet"` troca os cantos por 28 (`rounded.sheet`): só o cartão do swipe (3.4, UX-DR56).
 
 | Tom        | Quando usar                                                                    |
 | ---------- | ------------------------------------------------------------------------------ |
