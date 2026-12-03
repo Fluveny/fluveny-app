@@ -139,7 +139,8 @@
 // cabelo, olhos e um gosto) fecha o Estágio `choice-variants`. O corretor das
 // Lacunas segue o `Grader.gapItems` da API: as entradas de `personalized` que
 // se aplicam ao Aluno (a regra da Fala) valem no lugar do `accepted`, que fica
-// de reserva para quem não tem a escolha (e para o Visitante).
+// de reserva para quem não tem a escolha (e para o Visitante). A Resposta
+// Livre `MOCK_FREE_LIKES` traz o mesmo `personalized` no Extra Help.
 import mockCountries from '../../player/countries.json';
 import { personalizedApplies } from '../../player/personalized';
 import { chooseSpeechTarget } from '../../player/speechTarget';
@@ -1030,10 +1031,34 @@ export const MOCK_GAPS_PROFILE = gaps(
 );
 
 /**
+ * A Resposta Livre com um gosto do Swipe no Extra Help (3.7): o "I like ___."
+ * com `personalized` por `whenLikes`, e o `accepted` de reserva.
+ */
+export const MOCK_FREE_LIKES = free('likes-free', 'Your answer', 'What do you like?', 'I like coffee.', {
+  prompt: 'Tap the word to complete.',
+  lines: ['I like ___.'],
+  items: [
+    {
+      itemKey: 'likes-free-like',
+      accepted: ['coffee', 'tea'],
+      personalized: [
+        { whenLikes: 'coffee', accepted: 'coffee' },
+        { whenLikes: 'tea', accepted: 'tea' },
+      ],
+    },
+  ],
+  bank: [
+    ['coffee', 'coffee'],
+    ['tea', 'tea'],
+    ['cake', 'cake'],
+  ],
+});
+
+/**
  * O Estágio só do mock com os Tipos do Épico 3: as variantes da Escolha (3.1),
  * o Avatar (3.2), a Leitura (3.3, o diário seguido de uma Escolha), o Swipe
- * (3.4), o Build a Sentence (3.5), as Falas com escolhas (3.6) e o perfil
- * acadêmico final (3.7), para vê-los no web. Fica em `GET /units/unit-1`, mas não no painel, e abre como
+ * (3.4), o Build a Sentence (3.5), as Falas com escolhas (3.6), o Extra Help
+ * com escolhas e o perfil acadêmico final (3.7), para vê-los no web. Fica em `GET /units/unit-1`, mas não no painel, e abre como
  * Aluno em `/player?unidade=unit-1&estagio=choice-variants`. O Guess Who usa a
  * arte de teste (`test-person`) e uma chave fora do registro, que mostra o `alt`.
  */
@@ -1123,6 +1148,7 @@ const choiceVariantActivities: ActivityView[] = [
   MOCK_BUILD,
   MOCK_SPEECH_RECEPTIONIST,
   MOCK_SPEECH_COFFEE,
+  MOCK_FREE_LIKES,
   MOCK_GAPS_PROFILE,
 ];
 

@@ -23,7 +23,7 @@ export const PROFILE_ORIGIN = 'Built from your choices.';
  * VERIFICAR fica liberado sem lacuna vazia.
  *
  * Com `profile` (a ficha do perfil acadêmico final, 3.7, UX-DR91): tag FINAL
- * CHALLENGE, o título, as linhas e o banco num cartão, a linha "Built from
+ * CHALLENGE, o título, o enunciado, as linhas e o banco num cartão, a linha "Built from
  * your choices." (UX-DR125) sob ele, SAVE PROFILE no lugar de CHECK e
  * "Profile created!" no Acerto. O resto segue a 1.17.
  */
@@ -75,10 +75,10 @@ export function GapsActivity({ activity, versionId, setFooter, setSheet, advance
     return (
       <View style={styles.body} testID="gaps-activity">
         <ModeTag label="FINAL CHALLENGE" />
-        {prompt}
         <Card testID="gaps-profile">
           <View style={styles.sheet}>
             {title}
+            {prompt}
             {gaps}
           </View>
         </Card>

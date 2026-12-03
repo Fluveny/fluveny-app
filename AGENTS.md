@@ -211,7 +211,7 @@ App do Fluveny: um único projeto Expo (SDK 58, Expo Router, TypeScript ~6.0) pa
 
 ## Perfil acadêmico final (3.7)
 
-- Lacuna com `profile: true` (só `mode: bank`): `GapsActivity` mostra a tag FINAL CHALLENGE, o `title`, as linhas e o banco num `Card` (a ficha, `gaps-profile`), a linha "Built from your choices." (UX-DR125) sob ela, SAVE PROFILE no lugar de CHECK e "Profile created!" no Acerto. O resto (TRY AGAIN, SEE ANSWER, parcial, leitor de tela) é o da 1.17. Sem `profile`, nada muda.
+- Lacuna com `profile: true` (só `mode: bank`): `GapsActivity` mostra a tag FINAL CHALLENGE, o `title`, o `prompt`, as linhas e o banco num `Card` (a ficha, `gaps-profile`), a linha "Built from your choices." (UX-DR125) sob ela, SAVE PROFILE no lugar de CHECK e "Profile created!" no Acerto. O resto (TRY AGAIN, SEE ANSWER, parcial, leitor de tela) é o da 1.17. Sem `profile`, nada muda.
 - Rótulo e título vêm do `useEvaluation` (`checkLabel`, padrão `CHECK_LABEL`; `correctTitle`, que vai no `SheetSpec.title` e no `title` do `FeedbackSheet`), passados pelo `useGapAttempt`. Os outros Tipos ficam com o padrão.
 - O `expected` de um item com `personalized` vem cru (`{avatar.hair}`); a EXPECTED ANSWER o renderiza com as Variáveis da conta, em ouro. A variante `gaps:profile` da API tem `sinceAppVersion` nulo: nada a registrar no App.
 - Mock: `MOCK_GAPS_PROFILE` (nome com `{name}` e "Alex" no banco, cabelo, olhos e "I like" com `whenLikes`) fecha o Estágio `choice-variants`. O corretor das Lacunas (e do Extra Help) segue o `Grader.gapItems`: as `personalized` aplicáveis ao Aluno, renderizadas com o avatar e os gostos, valem no lugar do `accepted` (a reserva, que o Visitante e quem não tem a escolha usam); o `expected` é a primeira aplicável, crua.

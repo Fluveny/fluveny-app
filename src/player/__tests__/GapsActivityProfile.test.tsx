@@ -7,16 +7,32 @@ import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { mockResponse } from '../../api/mocks/handlers';
-import { MOCK_GAPS_PROFILE, mockRoutes, resetMockVisitorRecords } from '../../api/mocks/routes';
+import {
+  MOCK_AVATAR,
+  MOCK_GAPS_PROFILE,
+  MOCK_SWIPE,
+  mockRoutes,
+  resetMockStudentRecords,
+  resetMockStudents,
+  resetMockVisitorRecords,
+} from '../../api/mocks/routes';
 import { STUDENT_QUERY_KEY, type StudentProfile } from '../../auth/student';
 import { EXPECTED_LABEL, FEEDBACK_TITLES } from '../../ui';
 import { color } from '../../ui/tokens';
 import { visitorStore } from '../../visitor/store';
 import { clearVisitorCache } from '../../visitor/useVisitor';
 import { PlayerFrame } from '../PlayerFrame';
+import { PlayerSessionContext, VISITOR_SESSION } from '../playerSession';
 import type { ActivityResult, ActivityView, FooterAction, SheetSpec } from '../registry';
 import { GapsActivity, PROFILE_CREATED_TITLE, PROFILE_ORIGIN, SAVE_PROFILE_LABEL } from '../types/GapsActivity';
-import { CHECK_LABEL, CONTINUE_LABEL, RETRY_LABEL, REVEAL_LABEL } from '../useEvaluation';
+import {
+  CHECK_LABEL,
+  CONTINUE_LABEL,
+  RETRY_LABEL,
+  REVEAL_LABEL,
+  STUDENT_ATTEMPT_PATH,
+  STUDENT_REVEAL_PATH,
+} from '../useEvaluation';
 
 jest.mock('../../observability/sentry', () => {
   const actual = jest.requireActual('../../observability/sentry');
@@ -34,6 +50,8 @@ const KEYS = PROFILE.items.map((item) => item.itemKey);
 let studentClient: QueryClient | null = null;
 /** Troca o `expected` do reveal (o do Aluno com escolhas, que o Visitante do mock não tem). */
 let revealExpected: Record<string, string> | null = null;
+/** O player em modo Aluno: a Tentativa vai às rotas `/students/me/*` do mock. */
+let studentMode = false;
 
 const bodies: Record<string, unknown>[] = [];
 
@@ -43,6 +61,10 @@ function api() {
     const url = String(input);
     bodies.push(JSON.parse(String(init?.body)));
     const reveal = url.endsWith('/reveal');
+    const path = new URL(url).pathname;
+    if (path === STUDENT_ATTEMPT_PATH || path === STUDENT_REVEAL_PATH) {
+      return mockResponse(mockRoutes[path].post, new Request(url, init));
+    }
     const route = reveal ? '/api/v1/visitor/attempts/reveal' : '/api/v1/visitor/attempts';
     const response = await mockResponse(mockRoutes[route].post, new Request(url, init));
     if (!reveal || !revealExpected) return response;
@@ -83,7 +105,14 @@ function Harness({ activity, advance }: { activity: ActivityView; advance: jest.
       </PlayerFrame>
     </SafeAreaProvider>
   );
-  return studentClient ? <QueryClientProvider client={studentClient}>{frame}</QueryClientProvider> : frame;
+  const session = studentMode ? (
+    <PlayerSessionContext.Provider value={{ ...VISITOR_SESSION, mode: 'student' }}>
+      {frame}
+    </PlayerSessionContext.Provider>
+  ) : (
+    frame
+  );
+  return studentClient ? <QueryClientProvider client={studentClient}>{session}</QueryClientProvider> : session;
 }
 
 async function open(activity: ActivityView = PROFILE) {
@@ -95,6 +124,8 @@ async function open(activity: ActivityView = PROFILE) {
 }
 
 const word = (key: string) => screen.getByTestId(`gap-fill-word-${key}`);
+const gap = (i: number) => screen.getByTestId(`gap-fill-gap-${i}`);
+const gapLabel = (i: number) => String(gap(i).props.accessibilityLabel);
 const button = (name: string) => screen.getByRole('button', { name });
 
 async function fill(...keys: string[]) {
@@ -108,6 +139,9 @@ beforeEach(() => {
   resetMockVisitorRecords();
   studentClient = null;
   revealExpected = null;
+  studentMode = false;
+  resetMockStudents();
+  resetMockStudentRecords();
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
   jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
   api();
@@ -125,6 +159,12 @@ describe('Perfil acadêmico final: a ficha', () => {
     expect(screen.queryByLabelText('FILL IN THE GAPS')).toBeNull();
     const sheet = screen.getByTestId('gaps-profile');
     expect(within(sheet).getByText('Student profile')).toBeTruthy();
+    // Leitura: título, depois o enunciado, como na Lacuna comum.
+    const order = within(sheet).getAllByText(/^(Student profile|Complete your profile with your choices\.)$/);
+    expect(order).toEqual([
+      within(sheet).getByText('Student profile'),
+      within(sheet).getByText(PROFILE.prompt as string),
+    ]);
     expect(within(sheet).getByTestId('gap-fill-gap-3')).toBeTruthy();
     expect(within(sheet).getByTestId('gap-fill-bank')).toBeTruthy();
     expect(screen.getByTestId('gaps-origin')).toHaveTextContent(PROFILE_ORIGIN);
@@ -174,6 +214,13 @@ describe('Perfil acadêmico final: a ficha', () => {
     expect(await screen.findByText(FEEDBACK_TITLES.wrong)).toBeTruthy();
     expect(screen.getByText('Result: 3 of 4 items · 75%')).toBeTruthy();
     await fireEvent.press(button(RETRY_LABEL));
+    // Só o nome (errado) esvazia; os três certos ficam mantidos e travados.
+    expect(gapLabel(0)).toBe('Gap 1, empty');
+    expect(gap(0)).toBeEnabled();
+    expect([1, 2, 3].map(gapLabel)).toEqual(['Gap 2: curly, right', 'Gap 3: brown, right', 'Gap 4: coffee, right']);
+    for (const i of [1, 2, 3]) expect(gap(i)).toBeDisabled();
+    expect(word('alex')).toBeEnabled();
+    expect(word('curly')).toBeDisabled();
     expect(button(SAVE_PROFILE_LABEL)).toBeDisabled();
     await fill('me');
     await fireEvent.press(button(SAVE_PROFILE_LABEL));
@@ -212,6 +259,76 @@ describe('Perfil acadêmico final: a ficha', () => {
     expect(vars.map((node) => node.props.children)).toEqual(['Bia', 'curly', 'green']);
     for (const node of vars) expect(StyleSheet.flatten(node.props.style)).toMatchObject({ color: color.goldText });
     expect(within(expected).queryByText(/\{|\*\*|___/)).toBeNull();
+  });
+});
+
+describe('Perfil acadêmico final: Aluno', () => {
+  /** Aluno do mock com o cabelo curly e os gostos coffee e cake; o mesmo perfil no cache do App. */
+  async function student() {
+    const { data } = await mockRoutes['/api/v1/auth/signup'].post(
+      new Request('http://mock/api/v1/auth/signup', {
+        method: 'POST',
+        headers: { 'X-Fluveny-Client': 'web' },
+        body: JSON.stringify({
+          email: 'bia@exemplo.test',
+          password: 'segredo123',
+          birthDate: '1990-05-20',
+          name: 'Bia',
+          acceptedTermsVersion: '0.2',
+          acceptedPrivacyVersion: '0.3',
+        }),
+      }),
+    );
+    const put = (route: '/api/v1/students/me/avatar-choices' | '/api/v1/students/me/swipe-choices', body: object) =>
+      mockRoutes[route].put(
+        new Request('http://mock', { method: 'PUT', body: JSON.stringify({ versionId: VERSION_ID, ...body }) }),
+      );
+    await put('/api/v1/students/me/avatar-choices', {
+      activityKey: MOCK_AVATAR.activityKey,
+      skinTone: 'brown',
+      height: 'tall',
+      hair: 'curly',
+      eyes: 'green',
+    });
+    await put('/api/v1/students/me/swipe-choices', {
+      activityKey: MOCK_SWIPE.activityKey,
+      choices: { coffee: 'like', tea: 'dislike', cake: 'like', orangeJuice: 'dislike', sandwich: 'dislike' },
+    });
+    const profile: StudentProfile = {
+      ...data.student,
+      emailConfirmed: true,
+      avatar: { skinTone: 'brown', height: 'tall', hair: 'curly', eyes: 'green' },
+      likes: { coffee: 'like', tea: 'dislike', cake: 'like', orangeJuice: 'dislike', sandwich: 'dislike' },
+    };
+    studentClient = new QueryClient();
+    studentClient.setQueryData(STUDENT_QUERY_KEY, profile);
+    studentMode = true;
+  }
+
+  /** A ficha com "straight" no banco, que não é o cabelo do Aluno. */
+  const WITH_STRAIGHT: GapsView = { ...PROFILE, bank: [...PROFILE.bank!, { wordKey: 'straight', text: 'straight' }] };
+
+  it('AC1: "curly" e "cake" pela rota do Aluno: 100% e "Profile created!"', async () => {
+    await student();
+    const { advance } = await open(WITH_STRAIGHT);
+    expect(word('me').props.accessibilityLabel).toBe('Bia');
+    await fill('me', 'curly', 'green', 'cake');
+    await fireEvent.press(button(SAVE_PROFILE_LABEL));
+    expect(await screen.findByText(PROFILE_CREATED_TITLE)).toBeTruthy();
+    expect((global.fetch as jest.Mock).mock.calls[0]![0]).toMatch(new RegExp(`${STUDENT_ATTEMPT_PATH}$`));
+    await fireEvent.press(button(CONTINUE_LABEL));
+    expect(advance).toHaveBeenCalledWith({ outcome: 'completed', xp: 6, resultPct: 100 });
+  });
+
+  it('AC2: "straight" no cabelo erra (a reserva não vale para quem tem o avatar)', async () => {
+    await student();
+    await open(WITH_STRAIGHT);
+    await fill('me', 'straight', 'green', 'cake');
+    await fireEvent.press(button(SAVE_PROFILE_LABEL));
+    expect(await screen.findByText(FEEDBACK_TITLES.wrong)).toBeTruthy();
+    expect(screen.getByText('Result: 3 of 4 items · 75%')).toBeTruthy();
+    expect(gapLabel(1)).toBe('Gap 2: straight, wrong');
+    expect(screen.queryByText(PROFILE_CREATED_TITLE)).toBeNull();
   });
 });
 

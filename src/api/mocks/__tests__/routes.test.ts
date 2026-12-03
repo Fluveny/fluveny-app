@@ -10,6 +10,7 @@ import {
   markMockConfirmationOverdue,
   mockPasswordResetToken,
   MOCK_AVATAR,
+  MOCK_FREE_LIKES,
   MOCK_GAPS_PROFILE,
   MOCK_SWIPE,
   MOCK_SPEECH_COFFEE,
@@ -1826,5 +1827,47 @@ describe('mock do perfil acadêmico final (3.7)', () => {
     expect(result).toMatchObject({ resultPct: 100, expected: answer('{name}', 'short and black', 'brown', 'coffee') });
     const alex = await visitorFill('Alex', 'curly', 'green', 'cake');
     expect(alex.items[0]).toMatchObject({ correct: false });
+  });
+
+  it('Aluno sem nenhum like (tea: dislike e os outros também): o "I like" acerta pela reserva', async () => {
+    await signupMock(ADULT);
+    // A rota do Swipe exige todos os itens; sem nenhum `like`, nenhuma entrada de `whenLikes` se aplica.
+    await likes({ coffee: 'dislike', tea: 'dislike', cake: 'dislike', orangeJuice: 'dislike', sandwich: 'dislike' });
+    const result = await studentFill('{name}', 'curly', 'blue', 'tea');
+    expect(result.resultPct).toBe(100);
+    expect(result.expected).toEqual(answer('{name}', 'short and black', 'brown', 'coffee'));
+  });
+
+  it('Extra Help (free) com personalized: o gosto do Aluno vale e a reserva não; sem gostos, a reserva', async () => {
+    const helpKey = MOCK_FREE_LIKES.extraHelp.items[0]!.itemKey;
+    const help = (value: string) =>
+      Promise.resolve()
+        .then(() =>
+          mockRoutes['/api/v1/students/me/attempts'].post(
+            new Request('http://mock/api/v1/students/me/attempts', {
+              method: 'POST',
+              headers: { 'X-Fluveny-Client': 'web' },
+              body: JSON.stringify({
+                attemptId: randomUUID(),
+                versionId: MOCK_VERSION_ID,
+                activityKey: MOCK_FREE_LIKES.activityKey,
+                type: 'free',
+                answer: { type: 'free', items: [{ itemKey: helpKey, value }] },
+                studyTimeMs: 1000,
+              }),
+            }),
+          ),
+        )
+        .then((response) => response.data);
+    expect(JSON.stringify(MOCK_FREE_LIKES)).not.toMatch(/accepted|personalized/);
+    await signupMock(ADULT);
+    expect((await help('coffee')).resultPct).toBe(100);
+    expect((await help('cake')).resultPct).toBe(0);
+    await likes({ coffee: 'dislike', tea: 'like', cake: 'like', orangeJuice: 'dislike', sandwich: 'dislike' });
+    const tea = await help('tea');
+    expect(tea).toMatchObject({ resultPct: 100, extraHelp: true });
+    expect(tea.expected).toEqual({ type: 'free', items: [{ itemKey: helpKey, value: 'tea' }] });
+    // "coffee" é a reserva, que não vale com uma entrada aplicável.
+    expect((await help('coffee')).resultPct).toBe(0);
   });
 });
