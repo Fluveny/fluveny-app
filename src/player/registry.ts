@@ -9,6 +9,7 @@ import type { ButtonVariant, FeedbackTone } from '../ui';
 import type { Outcome } from '../visitor/types';
 import type { CompletionResult, UngradedOutcome } from './completion';
 import { AvatarActivity } from './types/AvatarActivity';
+import { BuildActivity } from './types/BuildActivity';
 import { CardsActivity } from './types/CardsActivity';
 import { ChoiceActivity } from './types/ChoiceActivity';
 import { DialogueActivity } from './types/DialogueActivity';
@@ -131,6 +132,7 @@ export type ActivityRegistry = Record<string, ActivityComponent | typeof PENDING
 /** Todos os Tipos do contrato; o teste do registro confere contra o `openapi.json`. */
 export const registry: { [T in ActivityType]: ActivityComponent | typeof PENDING } & ActivityRegistry = {
   avatar: AvatarActivity,
+  build: BuildActivity,
   cards: CardsActivity,
   choice: ChoiceActivity,
   dialogue: DialogueActivity,

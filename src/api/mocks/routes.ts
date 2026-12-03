@@ -118,6 +118,14 @@
 // grava os gostos no `likes` do perfil, como a API: exatamente os `itemKey` do
 // Swipe, cada um com `like` ou `dislike`, merge por item. O `swipe` aceita
 // `VIEWED`.
+//
+// Build a Sentence (3.5): o `MOCK_BUILD` ("I don't like cake." com dois blocos
+// que sobram) fica no fim do Estágio `choice-variants`. O corretor segue o
+// `Grader.build` da API: os `blockKey` na ordem, sem repetir nem bloco
+// desconhecido, lista não vazia; certo quando o texto dos blocos, juntos por
+// espaço, tem as palavras de uma forma aceita (normalização das Lacunas). Um
+// Item, com a `activityKey`; o `expected` é uma montagem da primeira forma
+// aceita. Sem conclusão: o `build` só termina corrigido.
 import mockCountries from '../../player/countries.json';
 import type { components, paths } from '../schema';
 
@@ -203,6 +211,7 @@ type GrammarView = components['schemas']['GrammarActivityStudentView'];
 type AvatarView = components['schemas']['AvatarActivityStudentView'];
 type ReadingView = components['schemas']['ReadingActivityStudentView'];
 type SwipeView = components['schemas']['SwipeActivityStudentView'];
+type BuildView = components['schemas']['BuildActivityStudentView'];
 type ActivityView =
   | ChoiceView
   | DialogueView
@@ -215,7 +224,8 @@ type ActivityView =
   | GrammarView
   | AvatarView
   | ReadingView
-  | SwipeView;
+  | SwipeView
+  | BuildView;
 type UsefulExpression = components['schemas']['UsefulExpressionStudentView'];
 type AttemptResult = components['schemas']['AttemptResult'];
 type CompletionResult = components['schemas']['CompletionResult'];
@@ -845,11 +855,56 @@ export const MOCK_SWIPE: SwipeView = {
   ],
 };
 
+/** Gabarito do Build a Sentence no mock (3.5), privado a este módulo. */
+const buildKey = new Map<
+  string,
+  { xp: number; blocks: Map<string, string>; accepted: string[]; justification?: ContentText }
+>();
+
+function build(
+  activityKey: string,
+  title: string,
+  prompt: string,
+  blocks: [string, string][],
+  leftOver: number,
+  accepted: string[],
+  justification?: ContentText,
+): BuildView {
+  const xp = 8;
+  buildKey.set(activityKey, { xp, blocks: new Map(blocks), accepted, justification });
+  return {
+    activityKey,
+    type: 'build',
+    title,
+    prompt,
+    blocks: blocks.map(([blockKey, text]) => ({ blockKey, text })),
+    leftOver,
+    xp,
+  };
+}
+
+/** O Build a Sentence (3.5): "I don't like cake.", com "likes" e "tea" sobrando. */
+export const MOCK_BUILD = build(
+  'coffee-break-build',
+  'What does Alex not like?',
+  'Tap the words in order to build the sentence.',
+  [
+    ['i', 'I'],
+    ['dont', "don't"],
+    ['like', 'like'],
+    ['cake', 'cake'],
+    ['likes', 'likes'],
+    ['tea', 'tea'],
+  ],
+  2,
+  ["I don't like cake.", 'I do not like cake.'],
+  "We use **don't** before the verb: **I don't like** cake.",
+);
+
 /**
  * O Estágio só do mock com os Tipos do Épico 3: as variantes da Escolha (3.1),
- * o Avatar (3.2), a Leitura (3.3, o diário seguido de uma Escolha) e o Swipe
- * (3.4), para
- * vê-los no web. Fica em `GET /units/unit-1`, mas não no painel, e abre como
+ * o Avatar (3.2), a Leitura (3.3, o diário seguido de uma Escolha), o Swipe
+ * (3.4) e o Build a Sentence (3.5), para vê-los no web. Fica em `GET /units/unit-1`, mas não no painel, e abre como
  * Aluno em `/player?unidade=unit-1&estagio=choice-variants`. O Guess Who usa a
  * arte de teste (`test-person`) e uma chave fora do registro, que mostra o `alt`.
  */
@@ -936,6 +991,7 @@ const choiceVariantActivities: ActivityView[] = [
   MOCK_READING_DICTIONARY,
   MOCK_AVATAR,
   MOCK_SWIPE,
+  MOCK_BUILD,
 ];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -1147,7 +1203,7 @@ async function gradeAttempt(
     deviceId?: unknown;
     activityKey?: unknown;
     type?: unknown;
-    answer?: { type?: unknown; items?: unknown; transcript?: unknown };
+    answer?: { type?: unknown; items?: unknown; transcript?: unknown; blocks?: unknown };
   } | null;
   const who: Respondent =
     as === 'student'
@@ -1168,6 +1224,8 @@ async function gradeAttempt(
   if (helped) return gradeGaps(body, who, helped, reveal, 'free');
   const pairs = matchKey.get(body.activityKey);
   if (pairs) return gradeMatch(body, who, pairs, reveal);
+  const sentence = buildKey.get(body.activityKey);
+  if (sentence) return gradeBuild(body, who, sentence, reveal);
   if (!key) throw new MockProblem(404, 'NOT_FOUND');
   const answers = body.answer?.items;
   if (body.type !== 'choice' || body.answer?.type !== 'choice' || !Array.isArray(answers)) {
@@ -1316,6 +1374,60 @@ function gradeGaps(
   const graded = gradedResult(body, who, reveal, key.xp, items, expected);
   // O Extra Help da Resposta Livre leva a marca no Resultado, como na API.
   return type === 'free' ? { data: { ...graded.data, extraHelp: true } } : graded;
+}
+
+/**
+ * O Build a Sentence no corretor do mock, como o `Grader.build` da API: os
+ * `blockKey` da frase, ao menos um, sem repetir nem bloco desconhecido; fora
+ * disso, `400 INVALID_ANSWER`. Um Item (a `activityKey`), certo quando o texto
+ * dos blocos juntos por espaço tem as palavras de uma forma aceita. O
+ * `expected` é uma montagem da primeira forma aceita.
+ */
+function gradeBuild(
+  body: { attemptId?: unknown; activityKey?: unknown; type?: unknown; answer?: { type?: unknown; blocks?: unknown } },
+  who: Respondent,
+  key: { xp: number; blocks: Map<string, string>; accepted: string[]; justification?: ContentText },
+  reveal: boolean,
+): { data: AttemptResult } {
+  const given = body.answer?.blocks;
+  if (body.type !== 'build' || body.answer?.type !== 'build' || !Array.isArray(given) || given.length === 0) {
+    throw new MockProblem(400, 'INVALID_ANSWER');
+  }
+  const seen = new Set<string>();
+  for (const blockKey of given) {
+    if (typeof blockKey !== 'string' || !key.blocks.has(blockKey) || seen.has(blockKey)) {
+      throw new MockProblem(400, 'INVALID_ANSWER');
+    }
+    seen.add(blockKey);
+  }
+  const sentence = gapWords((given as string[]).map((blockKey) => key.blocks.get(blockKey)!).join(' ')).join(' ');
+  const correct = sentence !== '' && key.accepted.some((form) => gapWords(form).join(' ') === sentence);
+  const items = [
+    {
+      itemKey: body.activityKey as string,
+      correct,
+      ...(key.justification === undefined ? {} : { justification: key.justification }),
+    },
+  ];
+  const expected = { type: 'build' as const, blocks: assemble(gapWords(key.accepted[0]!), key.blocks) };
+  return gradedResult(body, who, reveal, key.xp, items, expected);
+}
+
+/** Uma montagem das palavras com blocos distintos (busca em profundidade); sem montagem, lista vazia. */
+function assemble(target: string[], blocks: Map<string, string>): string[] {
+  const words = [...blocks].map(([blockKey, text]) => [blockKey, gapWords(text)] as const);
+  const walk = (position: number, path: string[]): string[] | null => {
+    if (position === target.length) return path;
+    for (const [blockKey, own] of words) {
+      if (path.includes(blockKey) || own.length === 0) continue;
+      if (own.every((word, i) => target[position + i] === word)) {
+        const found = walk(position + own.length, [...path, blockKey]);
+        if (found) return found;
+      }
+    }
+    return null;
+  };
+  return target.length > 0 ? (walk(0, []) ?? []) : [];
 }
 
 /**
