@@ -9,6 +9,7 @@ import {
   forceMockResend,
   markMockConfirmationOverdue,
   mockPasswordResetToken,
+  MOCK_AVATAR,
   MOCK_CREATED,
   MOCK_NO_CONTENT,
   MOCK_METHODS,
@@ -161,7 +162,7 @@ describe('mocks da API', () => {
         if (path.startsWith('/api/v1/visitor/attempts') || path.startsWith('/api/v1/students/me/attempts')) continue;
         // A redefinição de senha (2.8) responde sem corpo e pede um token emitido: os testes dela estão abaixo.
         if (path === '/api/v1/auth/password-reset') continue;
-        // As rotas da Conta (2.9, 2.10) respondem sem corpo e pedem senha ou token: os testes delas são os do App.
+        // As rotas da Conta (2.9, 2.10) e o avatar (3.2) respondem sem corpo e pedem senha, token ou escolhas: os testes delas são os do App.
         if (
           [
             '/api/v1/students/me/password',
@@ -169,6 +170,7 @@ describe('mocks da API', () => {
             '/api/v1/account/email-change/confirm',
             '/api/v1/students/me/dialogue-answers',
             '/api/v1/students/me/deletion',
+            '/api/v1/students/me/avatar-choices',
           ].includes(path)
         )
           continue;
@@ -409,6 +411,43 @@ describe('mock do cadastro e da sessão (2.1)', () => {
     expect(await problemOf(patchMe({ pronounSet: 'IT' }))).toBe('400 VALIDATION_FAILED');
     expect((await patchMe({ pronounSet: 'SHE' })).data.pronounSet).toBe('SHE');
     expect((await me()).data.pronounSet).toBe('SHE');
+  });
+});
+
+describe('mock das escolhas do avatar (3.2)', () => {
+  beforeEach(() => resetMockStudents());
+  const ALL = { skinTone: 'brown', height: 'tall', hair: 'curly', eyes: 'green' };
+  const choose = (body: unknown) =>
+    Promise.resolve().then(() =>
+      mockRoutes['/api/v1/students/me/avatar-choices'].put(
+        new Request('http://mock', { method: 'PUT', body: JSON.stringify(body) }),
+      ),
+    );
+  const me = () => Promise.resolve().then(() => mockRoutes['/api/v1/students/me'].get(new Request('http://mock')));
+
+  it('204 (MOCK_NO_CONTENT) grava as quatro escolhas no perfil; sem sessão, 401', async () => {
+    const body = { versionId: MOCK_VERSION_ID, activityKey: MOCK_AVATAR.activityKey, ...ALL };
+    expect(MOCK_NO_CONTENT.has('PUT /api/v1/students/me/avatar-choices')).toBe(true);
+    expect(await problemOf(choose(body))).toBe('401 UNAUTHENTICATED');
+    await signupMock(ADULT);
+    expect(await choose(body)).toBeUndefined();
+    expect((await me()).data.avatar).toEqual(ALL);
+  });
+
+  it('como a API: valor fora da lista, campo faltando ou a mais, outra Atividade ou versão dão 400 sem gravar', async () => {
+    await signupMock(ADULT);
+    const base = { versionId: MOCK_VERSION_ID, activityKey: MOCK_AVATAR.activityKey, ...ALL };
+    const { eyes: _eyes, ...missing } = base;
+    for (const body of [
+      { ...base, hair: 'purple' },
+      missing,
+      { ...base, nose: 'small' },
+      { ...base, activityKey: 'unknown-activity' },
+      { ...base, versionId: 'sha256:' + 'f'.repeat(64) },
+    ]) {
+      expect(await problemOf(choose(body))).toBe('400 VALIDATION_FAILED');
+    }
+    expect((await me()).data.avatar ?? null).toBeNull();
   });
 });
 
