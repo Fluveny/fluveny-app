@@ -51,6 +51,8 @@ export type FeedbackAction = {
 
 export type FeedbackSheetProps = {
   tone: FeedbackTone;
+  /** Título no lugar do padrão do tom ({@link FEEDBACK_TITLES}); ex.: "Profile created!" na ficha (3.7). */
+  title?: string;
   /** Linha de Resultado ("Resultado: n de m itens · x%"); só quando há mais de um item. */
   result?: string;
   /** Texto abaixo do título. No Erro, o padrão é {@link WRONG_MESSAGE}. */
@@ -78,6 +80,7 @@ const SHEET_START = 480;
  */
 export function FeedbackSheet({
   tone,
+  title: customTitle,
   result,
   message,
   xpGain,
@@ -88,7 +91,7 @@ export function FeedbackSheet({
   testID = 'feedback-sheet',
 }: FeedbackSheetProps) {
   const look = FEEDBACK_TONES[tone];
-  const title = FEEDBACK_TITLES[tone];
+  const title = customTitle ?? FEEDBACK_TITLES[tone];
   const text = message ?? (tone === 'wrong' ? WRONG_MESSAGE : undefined);
   const gain = tone === 'correct' && xpGain !== undefined && xpGain > 0 ? xpGain : undefined;
   const announcement = result ? `${title} ${result}` : title;

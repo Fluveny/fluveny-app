@@ -134,7 +134,15 @@
 // alternativas e todas as personalizadas, renderizadas com as Variáveis do
 // Aluno (avatar e gostos do perfil; o Visitante não tem nenhuma), e o
 // `expected` é a frase escolhida, crua.
+//
+// Perfil acadêmico final (3.7): a Lacuna `profile` (`MOCK_GAPS_PROFILE`: nome,
+// cabelo, olhos e um gosto) fecha o Estágio `choice-variants`. O corretor das
+// Lacunas segue o `Grader.gapItems` da API: as entradas de `personalized` que
+// se aplicam ao Aluno (a regra da Fala) valem no lugar do `accepted`, que fica
+// de reserva para quem não tem a escolha (e para o Visitante). A Resposta
+// Livre `MOCK_FREE_LIKES` traz o mesmo `personalized` no Extra Help.
 import mockCountries from '../../player/countries.json';
+import { personalizedApplies } from '../../player/personalized';
 import { chooseSpeechTarget } from '../../player/speechTarget';
 import { pronounOf } from '../../auth/student';
 import { chooseVariant, renderPlain } from '../../renderer/render';
@@ -217,6 +225,7 @@ type ExpressionView = components['schemas']['ExpressionActivityStudentView'];
 type SpeechView = components['schemas']['SpeechActivityStudentView'];
 type MatchView = components['schemas']['MatchActivityStudentView'];
 type GapsView = components['schemas']['GapsActivityStudentView'];
+type GapsPersonalized = components['schemas']['GapsPersonalized'];
 type FreeView = components['schemas']['FreeActivityStudentView'];
 type GrammarView = components['schemas']['GrammarActivityStudentView'];
 type AvatarView = components['schemas']['AvatarActivityStudentView'];
@@ -533,8 +542,12 @@ const speechBubbles = match(
   ],
 );
 
-/** Uma lacuna no mock: as respostas aceitas (a primeira vai no `expected`) e a justificativa. */
-type MockGap = { itemKey: string; accepted: string[]; justification?: ContentText };
+/**
+ * Uma lacuna no mock: as respostas aceitas (a primeira vai no `expected`), a
+ * justificativa e as montadas com as escolhas do Aluno (3.7), que, quando
+ * alguma se aplica, tomam o lugar das aceitas.
+ */
+type MockGap = { itemKey: string; accepted: string[]; justification?: ContentText; personalized?: GapsPersonalized[] };
 
 /** Gabarito das Lacunas no mock, privado a este módulo: as lacunas, na ordem. */
 const gapsKey = new Map<string, { xp: number; items: MockGap[] }>();
@@ -546,12 +559,14 @@ function gaps(
   lines: ContentText[],
   items: MockGap[],
   bank?: [string, ContentText][],
+  profile = false,
 ): GapsView {
   const xp = 6;
   gapsKey.set(activityKey, { xp, items });
   return {
     activityKey,
     type: 'gaps',
+    ...(profile ? { profile } : {}),
     title,
     prompt,
     mode: bank ? 'bank' : 'typed',
@@ -971,9 +986,79 @@ export const MOCK_SPEECH_COFFEE = speech(
 );
 
 /**
+ * O perfil acadêmico final (3.7, UX-DR91): a ficha com o nome (o `{name}` do
+ * banco e o "Alex" distrator), o cabelo e os olhos do Avatar e um gosto do
+ * Swipe. O banco traz todas as opções do `MOCK_AVATAR` e do `MOCK_SWIPE` usadas
+ * aqui; as `accepted` são a reserva de quem não tem a escolha.
+ */
+export const MOCK_GAPS_PROFILE = gaps(
+  'student-profile-gaps',
+  'Student profile',
+  'Complete your profile with your choices.',
+  ['My name is ___.', 'My hair is ___.', 'My eyes are ___.', 'I like ___.'],
+  [
+    { itemKey: 'profile-name', accepted: ['{name}'] },
+    {
+      itemKey: 'profile-hair',
+      accepted: ['short and black', 'curly', 'long and blond'],
+      personalized: [{ accepted: '{avatar.hair}' }],
+    },
+    { itemKey: 'profile-eyes', accepted: ['brown', 'blue', 'green'], personalized: [{ accepted: '{avatar.eyes}' }] },
+    {
+      itemKey: 'profile-like',
+      accepted: ['coffee', 'tea', 'cake'],
+      personalized: [
+        { whenLikes: 'coffee', accepted: 'coffee' },
+        { whenLikes: 'tea', accepted: 'tea' },
+        { whenLikes: 'cake', accepted: 'cake' },
+      ],
+    },
+  ],
+  [
+    ['me', '{name}'],
+    ['alex', 'Alex'],
+    ['short-and-black', 'short and black'],
+    ['curly', 'curly'],
+    ['long-and-blond', 'long and blond'],
+    ['brown', 'brown'],
+    ['blue', 'blue'],
+    ['green', 'green'],
+    ['coffee', 'coffee'],
+    ['tea', 'tea'],
+    ['cake', 'cake'],
+  ],
+  true,
+);
+
+/**
+ * A Resposta Livre com um gosto do Swipe no Extra Help (3.7): o "I like ___."
+ * com `personalized` por `whenLikes`, e o `accepted` de reserva.
+ */
+export const MOCK_FREE_LIKES = free('likes-free', 'Your answer', 'What do you like?', 'I like coffee.', {
+  prompt: 'Tap the word to complete.',
+  lines: ['I like ___.'],
+  items: [
+    {
+      itemKey: 'likes-free-like',
+      accepted: ['coffee', 'tea'],
+      personalized: [
+        { whenLikes: 'coffee', accepted: 'coffee' },
+        { whenLikes: 'tea', accepted: 'tea' },
+      ],
+    },
+  ],
+  bank: [
+    ['coffee', 'coffee'],
+    ['tea', 'tea'],
+    ['cake', 'cake'],
+  ],
+});
+
+/**
  * O Estágio só do mock com os Tipos do Épico 3: as variantes da Escolha (3.1),
  * o Avatar (3.2), a Leitura (3.3, o diário seguido de uma Escolha), o Swipe
- * (3.4), o Build a Sentence (3.5) e as Falas com escolhas (3.6), para vê-los no web. Fica em `GET /units/unit-1`, mas não no painel, e abre como
+ * (3.4), o Build a Sentence (3.5), as Falas com escolhas (3.6), o Extra Help
+ * com escolhas e o perfil acadêmico final (3.7), para vê-los no web. Fica em `GET /units/unit-1`, mas não no painel, e abre como
  * Aluno em `/player?unidade=unit-1&estagio=choice-variants`. O Guess Who usa a
  * arte de teste (`test-person`) e uma chave fora do registro, que mostra o `alt`.
  */
@@ -1063,6 +1148,8 @@ const choiceVariantActivities: ActivityView[] = [
   MOCK_BUILD,
   MOCK_SPEECH_RECEPTIONIST,
   MOCK_SPEECH_COFFEE,
+  MOCK_FREE_LIKES,
+  MOCK_GAPS_PROFILE,
 ];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -1290,9 +1377,11 @@ async function gradeAttempt(
   const spoken = speechKey.get(body.activityKey);
   if (spoken) return gradeSpeech(body, who, spoken, reveal, who.kind === 'student' ? mockStudentOf(request) : null);
   const blanks = gapsKey.get(body.activityKey);
-  if (blanks) return gradeGaps(body, who, blanks, reveal);
+  if (blanks)
+    return gradeGaps(body, who, blanks, reveal, 'gaps', who.kind === 'student' ? mockStudentOf(request) : null);
   const helped = freeKey.get(body.activityKey);
-  if (helped) return gradeGaps(body, who, helped, reveal, 'free');
+  if (helped)
+    return gradeGaps(body, who, helped, reveal, 'free', who.kind === 'student' ? mockStudentOf(request) : null);
   const pairs = matchKey.get(body.activityKey);
   if (pairs) return gradeMatch(body, who, pairs, reveal);
   const sentence = buildKey.get(body.activityKey);
@@ -1405,6 +1494,12 @@ function gradeMatch(
  * lacuna, sem repetir nem faltar, de 1 a 100 caracteres e não em branco; fora
  * disso, `400 INVALID_ANSWER`. Certo quando o valor tem as mesmas palavras de
  * uma resposta aceita. O `expected` é a primeira resposta aceita de cada item.
+ *
+ * Com `personalized` (3.7), como o `Grader.gapItems`: as aceitas são as
+ * entradas que se aplicam ao Aluno (a regra da Fala, `personalizedApplies`),
+ * renderizadas com as Variáveis do Aluno, e a reserva (`accepted`) não vale;
+ * sem nenhuma aplicável, a reserva. O `expected` é a primeira aplicável, crua
+ * na variante do pronome, ou a primeira aceita.
  */
 function gradeGaps(
   body: { attemptId?: unknown; activityKey?: unknown; type?: unknown; answer?: { type?: unknown; items?: unknown } },
@@ -1412,6 +1507,7 @@ function gradeGaps(
   key: { xp: number; items: MockGap[] },
   reveal: boolean,
   type: 'gaps' | 'free' = 'gaps',
+  student: MockStudent | null = null,
 ): { data: AttemptResult } {
   const answers = body.answer?.items;
   if (body.type !== type || body.answer?.type !== type || !Array.isArray(answers)) {
@@ -1427,19 +1523,31 @@ function gradeGaps(
     given.set(item.itemKey, item.value);
   }
   if (given.size !== key.items.length) throw new MockProblem(400, 'INVALID_ANSWER');
-  const items = key.items.map(({ itemKey, accepted, justification }) => {
-    const value = gapWords(given.get(itemKey)!).join(' ');
+  const vars = studentVars(student);
+  const pronoun = student ? pronounOf(student) : null;
+  const applicable = (gap: MockGap) =>
+    (gap.personalized ?? []).filter((entry) => personalizedApplies(entry.accepted, entry.whenLikes, vars, pronoun));
+  const formsOf = (gap: MockGap) => {
+    const chosen = applicable(gap);
+    if (chosen.length === 0) return gap.accepted;
+    return chosen.flatMap((entry) => variantsOf(entry.accepted)).map((form) => renderPlain(form, vars));
+  };
+  const items = key.items.map((gap) => {
+    const value = gapWords(given.get(gap.itemKey)!).join(' ');
     return {
-      itemKey,
-      correct: value !== '' && accepted.some((form) => gapWords(form).join(' ') === value),
-      ...(justification === undefined ? {} : { justification }),
+      itemKey: gap.itemKey,
+      correct: value !== '' && formsOf(gap).some((form) => gapWords(form).join(' ') === value),
+      ...(gap.justification === undefined ? {} : { justification: gap.justification }),
     };
   });
   // No Extra Help, o reveal exige uma Tentativa corrigida: a conclusão `VIEWED` não basta (como na API).
   if (reveal && type === 'free' && !hasRecord(who, body.activityKey as string, true)) {
     throw new MockProblem(409, 'ATTEMPT_REQUIRED');
   }
-  const values = key.items.map(({ itemKey, accepted }) => ({ itemKey, value: accepted[0]! }));
+  const values = key.items.map((gap) => {
+    const first = applicable(gap)[0];
+    return { itemKey: gap.itemKey, value: first ? chooseVariant(first.accepted, pronoun) : gap.accepted[0]! };
+  });
   const expected =
     type === 'free' ? { type: 'free' as const, items: values } : { type: 'gaps' as const, items: values };
   const graded = gradedResult(body, who, reveal, key.xp, items, expected);
@@ -1507,11 +1615,11 @@ function variantsOf(text: ContentText): string[] {
 }
 
 /**
- * As Variáveis do corretor da Fala (3.6), como o `StudentIdentity.variables` da
- * API: o avatar e os gostos do perfil do Aluno. Nome e país ficam fora (o App
+ * As Variáveis do corretor da Fala (3.6) e das Lacunas (3.7), como o
+ * `StudentIdentity.variables` da API: o avatar e os gostos do perfil do Aluno. Nome e país ficam fora (o App
  * os manda como token); o Visitante não tem nenhuma.
  */
-function speechVars(student: MockStudent | null): Record<string, string> {
+function studentVars(student: MockStudent | null): Record<string, string> {
   const vars: Record<string, string> = {};
   if (!student) return vars;
   for (const field of AVATAR_FIELDS) {
@@ -1548,7 +1656,7 @@ function gradeSpeech(
   }
   if (!transcript.trim() || [...transcript].length > 500) throw new MockProblem(400, 'INVALID_ANSWER');
   if (reveal && !hasRecord(who, activityKey)) throw new MockProblem(409, 'ATTEMPT_REQUIRED');
-  const vars = speechVars(student);
+  const vars = studentVars(student);
   const forms = key.forms.flatMap(variantsOf).map((form) => renderPlain(form, vars));
   const right = speechMatches(transcript, forms);
   const pronoun = student ? pronounOf(student) : null;

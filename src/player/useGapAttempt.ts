@@ -9,7 +9,7 @@ import { chooseVariant, tokenizeVariables, useRenderVars, type ContentText } fro
 import { fillLines, type GapMark, type GapWord } from './GapFill';
 import type { ActivityProps } from './registry';
 import { stableShuffle } from './shuffle';
-import { useEvaluation, type Answer, type AttemptResult } from './useEvaluation';
+import { useEvaluation, type Answer, type AttemptResult, type EvaluationOptions } from './useEvaluation';
 
 /** Os `type` cuja Answer é `{type, items: [{itemKey, value}]}`. */
 export type GapAnswerType = Extract<Answer['type'], 'gaps' | 'free'>;
@@ -28,7 +28,7 @@ export type GapAttemptOptions = Pick<ActivityProps, 'activity' | 'versionId' | '
   items: unknown;
   /** O banco do conteúdo; sai embaralhado pela `activityKey` (a ordem do conteúdo segue as lacunas). */
   bank: unknown;
-};
+} & Pick<EvaluationOptions, 'checkLabel' | 'correctTitle'>;
 
 /**
  * Os valores das lacunas, a Answer, TENTAR DE NOVO (mantém e trava as certas),
@@ -47,6 +47,8 @@ export function useGapAttempt({
   lines: rawLines,
   items: rawItems,
   bank: rawBank,
+  checkLabel,
+  correctTitle,
 }: GapAttemptOptions) {
   const context = useRenderVars();
   const lines = useMemo<ContentText[]>(() => (Array.isArray(rawLines) ? rawLines : []), [rawLines]);
@@ -106,6 +108,8 @@ export function useGapAttempt({
     answer,
     onRetry,
     expectedLines,
+    checkLabel,
+    correctTitle,
   });
 
   // A Tentativa saiu: o teclado das lacunas digitadas não fica por cima da folha.
