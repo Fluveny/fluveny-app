@@ -90,6 +90,9 @@
 // `next` na primeira Atividade sem registro, a média dos `GRADED` e a `unit-2`
 // "em breve", sem Estágios. `forceMockStageLocked(true)` faz a Tentativa, o
 // reveal e a conclusão do Aluno responderem `409 STAGE_LOCKED`, sem gravar nada.
+// `addMockOptionalActivity(activityKey)` (3.8) faz de conta que essa Atividade
+// entrou depois da conclusão: o Estágio 1 conclui sem ela e, enquanto ela não
+// tem registro, o painel a traz em `optionalNext`.
 //
 // Conta (2.9): `PATCH /students/me` grava nome, país e pronomes (ausente não
 // muda, `null` limpa). `POST /students/me/password` (204) e `POST
@@ -1197,6 +1200,15 @@ let forcedStageLocked = false;
 export function resetMockStudentRecords() {
   studentRecords.clear();
   forcedStageLocked = false;
+  optionalActivityKey = undefined;
+}
+
+/** A Atividade do Estágio 1 que o mock trata como nova depois da conclusão (3.8). */
+let optionalActivityKey: string | undefined;
+
+/** Faz de conta que `activityKey` entrou no Estágio 1 depois da conclusão; `undefined` desfaz. */
+export function addMockOptionalActivity(activityKey: string | undefined) {
+  optionalActivityKey = activityKey;
 }
 
 /**
@@ -1843,8 +1855,15 @@ function studentDashboard(request: Request) {
     .filter(([key]) => key.startsWith(`${student.email}|`))
     .map(([, record]) => record);
   const done = new Set(records.map((record) => record.activityKey));
-  const pending = stage1Activities.findIndex((activity) => !done.has(activity.activityKey));
+  // A Atividade nova (3.8) não conta para concluir: a conclusão gravada não muda.
+  const pending = stage1Activities.findIndex(
+    (activity) => activity.activityKey !== optionalActivityKey && !done.has(activity.activityKey),
+  );
   const stageDone = pending === -1;
+  const optionalIndex =
+    stageDone && optionalActivityKey && !done.has(optionalActivityKey)
+      ? stage1Activities.findIndex((activity) => activity.activityKey === optionalActivityKey)
+      : -1;
   const graded = records.flatMap((record) =>
     record.outcome === 'GRADED' && record.resultPct !== undefined ? [record.resultPct] : [],
   );
@@ -1865,7 +1884,23 @@ function studentDashboard(request: Request) {
           stagesCompleted: stageDone ? 1 : 0,
           stagesTotal: 1,
           ...(average === undefined ? {} : { averageResultPct: average }),
-          stages: [{ stageKey: 'stage-1', title: STAGE_1_TITLE, state: stageDone ? 'COMPLETED' : 'CURRENT' } as const],
+          stages: [
+            {
+              stageKey: 'stage-1',
+              title: STAGE_1_TITLE,
+              state: stageDone ? ('COMPLETED' as const) : ('CURRENT' as const),
+              ...(optionalIndex === -1
+                ? {}
+                : {
+                    optionalNext: {
+                      stageKey: 'stage-1',
+                      activityKey: optionalActivityKey!,
+                      position: optionalIndex + 1,
+                      total: stage1Activities.length,
+                    },
+                  }),
+            },
+          ],
           ...(stageDone
             ? {}
             : {

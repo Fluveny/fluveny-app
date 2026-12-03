@@ -3,7 +3,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Alex } from './art/Alex';
 import { ALEX_VIEWBOX, type AlexPose } from './art/alexSvg';
-import { Room } from './art/Room';
+import { Backdrop, sceneOf, type SceneKey } from './art/Backdrop';
 import { color, rounded, scene, size, spacing } from './tokens';
 
 /** Altura da cena: 46% da tela, limitada a 300–420 dp (DESIGN.md, Layout & Spacing). */
@@ -14,21 +14,26 @@ export function sceneHeight(screenHeight: number): number {
 export type SceneFrameProps = {
   /** Por cima da cena, no topo (o balão de fala de Alex). */
   children?: ReactNode;
+  /**
+   * O cenário (`room`, `office`, `cafe` ou `board`), escolhido pelo conteúdo.
+   * Ausente ou desconhecido: o quarto.
+   */
+  scene?: SceneKey | (string & {}) | null;
   /** Alex em cena (205 dp, embaixo e no centro); `null` para a cena vazia. Padrão: `wave`. */
   pose?: AlexPose | null;
   testID?: string;
 };
 
 /**
- * Moldura da cena do Diálogo: cantos `xl`, recuo de 14 dp, o quarto ao fundo e
+ * Moldura da cena do Diálogo: cantos `xl`, recuo de 14 dp, o cenário ao fundo e
  * Alex embaixo. A altura é mínima: com a fonte ampliada, o balão empurra a
  * moldura em vez de ser cortado. Cena e Alex são decorativos (ocultos do leitor).
  */
-export function SceneFrame({ children, pose = 'wave', testID = 'scene-frame' }: SceneFrameProps) {
+export function SceneFrame({ children, scene, pose = 'wave', testID = 'scene-frame' }: SceneFrameProps) {
   const { height } = useWindowDimensions();
   return (
     <View testID={testID} style={[styles.frame, { minHeight: sceneHeight(height) }]}>
-      <Room />
+      <Backdrop scene={sceneOf(scene)} />
       {pose ? (
         <View style={styles.alex}>
           <Alex pose={pose} size={size.alexInScene} />

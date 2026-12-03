@@ -2,7 +2,7 @@ import type { ComponentType } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
-import { TEST_PERSON_XML } from '../ui/art/personSvg';
+import { PERSON_XML, TEST_PERSON_XML } from '../ui/art/personSvg';
 import { color, rounded, size, spacing, typography } from '../ui/tokens';
 
 type ArtProps = { size: number };
@@ -18,10 +18,12 @@ function svgArt(xml: string): ComponentType<ArtProps> {
 /**
  * O registro local `mediaKey → arte` (história 3.1): a imagem de uma opção vem
  * do App (`source: bundled` no `media.json` da API), nunca de emoji (NFR23) nem
- * da rede. A chave é a do `media.json`; as personagens do Guess Who entram na 3.8.
+ * da rede. A chave é a do `media.json` da API: as personagens do Guess Who e os
+ * cartazes do mural chegaram na 3.8; `test-person` fica para os mocks e testes.
  */
 export const MEDIA: Readonly<Record<string, ComponentType<ArtProps>>> = {
   'test-person': svgArt(TEST_PERSON_XML),
+  ...Object.fromEntries(Object.entries(PERSON_XML).map(([key, xml]) => [key, svgArt(xml)])),
 };
 
 export type MediaImageProps = {
