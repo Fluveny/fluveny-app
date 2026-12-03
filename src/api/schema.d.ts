@@ -249,7 +249,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Conclui uma Atividade sem correção, sem XP, e grava a primeira na Atividade: os expositivos dialogue, cards, expression, grammar, avatar e free com VIEWED, e a speech pulada, com SKIPPED. Fora disso, 409 COMPLETION_NOT_ALLOWED. A conclusão VIEWED de um free devolve a modelAnswer. replay: true (opcional) marca o refazer, como em /attempts. Versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers e avatar-choices: 429 TOO_MANY_REQUESTS com Retry-After. */
+        /** @description Conclui uma Atividade sem correção, sem XP, e grava a primeira na Atividade: os expositivos dialogue, cards, expression, grammar, avatar, reading e free com VIEWED, e a speech pulada, com SKIPPED. Fora disso, 409 COMPLETION_NOT_ALLOWED. A conclusão VIEWED de um free devolve a modelAnswer. replay: true (opcional) marca o refazer, como em /attempts. Versão ou Atividade inexistente: 404. Campo desconhecido dá 400. Estágio bloqueado na versão publicada (o anterior não está concluído): 409 STAGE_LOCKED, sem gravar nada (na Tentativa e no Ver resposta, antes de corrigir). O Estágio é o da Atividade na versão publicada, mesmo com versionId antigo; Atividade ou Estágio fora da versão publicada não trava. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Mais de 60 escritas por minuto do Aluno, somando attempts, attempts/reveal, completions, events, dialogue-answers e avatar-choices: 429 TOO_MANY_REQUESTS com Retry-After. */
         post: operations["submitStudentCompletion"];
         delete?: never;
         options?: never;
@@ -502,7 +502,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Conclui uma Atividade sem correção, sem XP: a vista de um Tipo expositivo ou a pulada de um Tipo avaliado que aceita pular (a speech, com SKIPPED). receipt só volta na primeira conclusão ou Tentativa do aparelho na Atividade. Cada Tipo aceita a sua conclusão: os expositivos dialogue, cards, expression, grammar e avatar, com VIEWED, e a speech pulada, com SKIPPED. Fora dela, 409 COMPLETION_NOT_ALLOWED. */
+        /** @description Conclui uma Atividade sem correção, sem XP: a vista de um Tipo expositivo ou a pulada de um Tipo avaliado que aceita pular (a speech, com SKIPPED). receipt só volta na primeira conclusão ou Tentativa do aparelho na Atividade. Cada Tipo aceita a sua conclusão: os expositivos dialogue, cards, expression, grammar, avatar e reading, com VIEWED, e a speech pulada, com SKIPPED. Fora dela, 409 COMPLETION_NOT_ALLOWED. */
         post: operations["completeVisitorActivity"];
         delete?: never;
         options?: never;
@@ -533,10 +533,10 @@ export interface components {
     schemas: {
         Activity: {
             type: string;
-        } & (components["schemas"]["ChoiceActivity"] | components["schemas"]["DialogueActivity"] | components["schemas"]["CardsActivity"] | components["schemas"]["ExpressionActivity"] | components["schemas"]["SpeechActivity"] | components["schemas"]["MatchActivity"] | components["schemas"]["GapsActivity"] | components["schemas"]["FreeActivity"] | components["schemas"]["GrammarActivity"] | components["schemas"]["AvatarActivity"]);
+        } & (components["schemas"]["ChoiceActivity"] | components["schemas"]["DialogueActivity"] | components["schemas"]["CardsActivity"] | components["schemas"]["ExpressionActivity"] | components["schemas"]["SpeechActivity"] | components["schemas"]["MatchActivity"] | components["schemas"]["GapsActivity"] | components["schemas"]["FreeActivity"] | components["schemas"]["GrammarActivity"] | components["schemas"]["AvatarActivity"] | components["schemas"]["ReadingActivity"]);
         ActivityStudentView: {
             type: string;
-        } & (components["schemas"]["ChoiceActivityStudentView"] | components["schemas"]["DialogueActivityStudentView"] | components["schemas"]["CardsActivityStudentView"] | components["schemas"]["ExpressionActivityStudentView"] | components["schemas"]["SpeechActivityStudentView"] | components["schemas"]["MatchActivityStudentView"] | components["schemas"]["GapsActivityStudentView"] | components["schemas"]["FreeActivityStudentView"] | components["schemas"]["GrammarActivityStudentView"] | components["schemas"]["AvatarActivityStudentView"]);
+        } & (components["schemas"]["ChoiceActivityStudentView"] | components["schemas"]["DialogueActivityStudentView"] | components["schemas"]["CardsActivityStudentView"] | components["schemas"]["ExpressionActivityStudentView"] | components["schemas"]["SpeechActivityStudentView"] | components["schemas"]["MatchActivityStudentView"] | components["schemas"]["GapsActivityStudentView"] | components["schemas"]["FreeActivityStudentView"] | components["schemas"]["GrammarActivityStudentView"] | components["schemas"]["AvatarActivityStudentView"] | components["schemas"]["ReadingActivityStudentView"]);
         ActivityTypeSupport: {
             sinceAppVersion?: string;
             type: string;
@@ -1114,6 +1114,56 @@ export interface components {
             he: string;
             she: string;
             they: string;
+        };
+        ReadingActivity: {
+            activityKey: string;
+            /** @description Forma dicionário: os verbetes. */
+            entries?: components["schemas"]["ReadingEntry"][];
+            /** @description Forma texto corrido: os parágrafos, na ordem. */
+            paragraphs?: components["schemas"]["ContentText"][];
+            /** @description Forma cartazes: um cartaz por vez. */
+            posters?: components["schemas"]["ReadingPoster"][];
+            /** @description A assinatura do texto corrido (o App mostra "— " + assinatura). Só com paragraphs. */
+            signature?: components["schemas"]["ContentText"];
+            title: components["schemas"]["ContentText"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "reading";
+        };
+        ReadingActivityStudentView: {
+            activityKey: string;
+            /** @description Forma dicionário: os verbetes. */
+            entries?: components["schemas"]["ReadingEntry"][];
+            /** @description Forma texto corrido: os parágrafos, na ordem. */
+            paragraphs?: components["schemas"]["ContentText"][];
+            /** @description Forma cartazes: um cartaz por vez. */
+            posters?: components["schemas"]["ReadingPoster"][];
+            /** @description A assinatura do texto corrido (o App mostra "— " + assinatura). Só com paragraphs. */
+            signature?: components["schemas"]["ContentText"];
+            title: components["schemas"]["ContentText"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "reading";
+        };
+        ReadingEntry: {
+            entryKey: string;
+            examples: components["schemas"]["ContentText"][];
+            meaning: components["schemas"]["ContentText"];
+            term: components["schemas"]["ContentText"];
+        };
+        ReadingPoster: {
+            /** @description Texto alternativo da imagem, em inglês (UX-DR140). */
+            alt: components["schemas"]["ContentText"];
+            /** @description A atribuição da imagem (autor e licença CC), em texto simples, exibida sob ela. */
+            attribution?: string;
+            mediaKey: string;
+            name: components["schemas"]["ContentText"];
+            posterKey: string;
+            text: components["schemas"]["ContentText"];
         };
         RequestEmailChange: {
             currentPassword: string;

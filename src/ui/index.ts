@@ -10,7 +10,13 @@ export { CHOICE_LETTERS, ChoiceCard, choiceLetter, type ChoiceCardProps, type Ch
 export { Checkbox, type CheckboxProps } from './Checkbox';
 export { Column } from './Column';
 export { CONFETTI_PIECES, Confetti } from './Confetti';
-export { EXPRESSION_EYEBROW, ExpressionCard, type ExpressionCardProps, type ExpressionEntry } from './ExpressionCard';
+export {
+  DICTIONARY_EYEBROW,
+  EXPRESSION_EYEBROW,
+  ExpressionCard,
+  type ExpressionCardProps,
+  type ExpressionEntry,
+} from './ExpressionCard';
 export {
   EXPRESSION_CLOSE_LABEL,
   EXPRESSION_SCRIM_LABEL,

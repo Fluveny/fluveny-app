@@ -184,3 +184,11 @@ App do Fluveny: um único projeto Expo (SDK 58, Expo Router, TypeScript ~6.0) pa
 - O Visitante grava só no aparelho (`setVariable`), sem rede; o cadastro não migra o avatar. O Aluno grava no perfil (`PUT /students/me/avatar-choices`, `putNoContent`) e, no 204, põe `avatar` no perfil em cache; falha: `messageFor(code)` no rodapé e a tela fica. A pré-seleção vem da conta (Aluno) ou do aparelho (Visitante), só quando o valor é uma opção da feature.
 - `withStudent` (`src/renderer/useRenderVars.ts`): com o Aluno, as `avatar.*` vêm só da conta; as do aparelho são descartadas.
 - Mock: o Avatar (`MOCK_AVATAR`) fica no fim do Estágio de mock `choice-variants`, que virou o Estágio de mock dos Tipos do Épico 3 (`/player?unidade=unit-1&estagio=choice-variants`, como Aluno). `PUT /students/me/avatar-choices` responde 204 (`MOCK_NO_CONTENT`) com as regras da API; a conclusão `VIEWED` vale para `avatar`.
+
+## Leitura (3.3)
+
+- `ReadingActivity` (`src/player/types/ReadingActivity.tsx`): um Tipo expositivo, `reading`, com três formas; o conteúdo traz exatamente uma (a API reprova as outras com `READING_SHAPE_MISMATCH`). Tag READING TIME, o título pelo `RenderedText` e conclusão `viewed` (xp 0) pela rota `completions` de sempre.
+- `paragraphs`: caixa `paper` com borda `paperLine` (2 dp, raio `lg`), parágrafos em `typography.reading`, Variáveis em ouro e `[[rótulo|chave]]` tocáveis pelo `ExpressionsProvider` do player; `signature` vira "— Alex" em 900, vermelho, à direita. Rodapé CONTINUE.
+- `posters`: um cartaz por vez num `Card` (arte pelo `MediaImage` sobre faixa blue/red/teal alternada, `alt` como rótulo, chave fora do registro mostra o `alt`; `attribution` em texto pequeno, texto simples; nome em 900; texto em `reading`). Pontos abaixo no molde dos segmentos da `CardsActivity` ("Card n of m", 48 dp, só os já vistos tocáveis, troca anunciada). NEXT CARD e, no último, CONTINUE. Decisões visuais `[ASSUMPTION]` (spec da 3.3).
+- `entries`: `ExpressionCard` com a prop `eyebrow` (`DICTIONARY_EYEBROW`; o padrão segue `USEFUL EXPRESSION`). Rodapé CONTINUE.
+- Mock: o Estágio `choice-variants` abre com `MOCK_READING_DIARY` seguido de uma Escolha e traz `MOCK_READING_POSTERS` e `MOCK_READING_DICTIONARY`; a `reading` aceita `VIEWED`.

@@ -177,7 +177,7 @@ Folha de feedback (`feedback-sheet`, UX-DR35 e UX-DR63 a UX-DR68): branca, canto
 
 Expressão Útil (`useful-expression`, UX-DR40 a UX-DR42, 1.14). O trecho tocável em si não é do kit: é o `RenderedText` dentro de um `ExpressionsProvider` (`src/renderer`), em `blue` sobre `blue-lt` com sublinhado pontilhado, papel de botão e a dica "Abre o significado da expressão".
 
-- `ExpressionCard`: o cartão de dicionário. Caixa `blue-lt` com borda `blue-md`, bloco azul com o ícone `book`, eyebrow "USEFUL EXPRESSION", termo em `title` (900), significado em 600 e exemplos em itálico 700 com marcador vermelho. Todo o texto vem cru e sai pelo `RenderedText` (passe `vars` e `pronoun`). Sem o botão "Ouvir" no Lançamento 1.
+- `ExpressionCard`: o cartão de dicionário. Caixa `blue-lt` com borda `blue-md`, bloco azul com o ícone `book`, eyebrow "USEFUL EXPRESSION" (a prop `eyebrow` troca o texto; a Leitura em dicionário usa "DICTIONARY", 3.3), termo em `title` (900), significado em 600 e exemplos em itálico 700 com marcador vermelho. Todo o texto vem cru e sai pelo `RenderedText` (passe `vars` e `pronoun`). Sem o botão "Ouvir" no Lançamento 1.
 - `ExpressionSheet`: `Modal` transparente com scrim `scrim` e a folha inferior (cantos de 28 no topo, coluna de até 440 dp) que sobe com mola; com "remover animações", aparece direto. Mostra o `ExpressionCard` e ENTENDI. Fecha com ENTENDI, toque no scrim e `onRequestClose` (voltar do Android; Esc no web). No player, quem a abre é o `ExpressionsProvider`, nunca com a folha de feedback aberta.
 
 ### `MicButton`, `TextLink`, `NoticeSheet` e `SheetModal`
