@@ -3,7 +3,7 @@ export { STATE_LABEL, withState } from './a11y';
 export { AlexAvatar, type AlexAvatarProps } from './AlexAvatar';
 export { Alex, AlexWave, type AlexProps } from './art/Alex';
 export { ALEX_POSES, type AlexPose } from './art/alexSvg';
-export { Room } from './art/Room';
+export { Backdrop, Room, SCENES, sceneOf, type SceneKey } from './art/Room';
 export { Button, BUTTON_VARIANTS, type ButtonProps, type ButtonVariant } from './Button';
 export { Card, CARD_TONES, type CardProps, type CardTone } from './Card';
 export { CHOICE_LETTERS, ChoiceCard, choiceLetter, type ChoiceCardProps, type ChoiceState } from './ChoiceCard';

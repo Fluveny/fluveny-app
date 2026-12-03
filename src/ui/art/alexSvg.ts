@@ -22,8 +22,15 @@ const symbolBody = (id: string): string => {
   return match[1]!;
 };
 
-/** Corpo e cabeça compartilhados, já sem a tag `<symbol>`. */
-export const ALEX_PARTS = { body: symbolBody('alex-body'), head: symbolBody('alex-head') } as const;
+/**
+ * Corpo e cabeça compartilhados, já sem a tag `<symbol>`, e o rosto da pose
+ * `wave` (sobrancelhas, olhos e boca), que o retrato `person-alex` reaproveita.
+ */
+export const ALEX_PARTS = {
+  body: symbolBody('alex-body'),
+  head: symbolBody('alex-head'),
+  face: symbolBody('alex-wave').split('<use href="#alex-head"/>')[1]!,
+} as const;
 
 /**
  * SVG plano da pose: o corpo e a cabeça entram no lugar dos `<use>`. O

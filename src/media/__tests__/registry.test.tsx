@@ -2,9 +2,34 @@ import { render, screen } from '@testing-library/react-native';
 
 import { MEDIA, MediaImage } from '../registry';
 
+/** As chaves do contrato com o conteúdo (spec da 3.8, tabela de mediaKeys). */
+const UNIT_1_KEYS = [
+  'person-alex',
+  'person-mrs-wilson',
+  'person-mr-jones',
+  'person-lucy',
+  'person-prof-miller',
+  'person-prof-davis',
+  'person-prof-chen',
+  'poster-radio-dj',
+  'poster-soccer-coach',
+  'poster-book-club',
+  'poster-engineering-fair',
+];
+
 describe('registro de mídia (3.1)', () => {
   it('a arte de teste está no registro', () => {
     expect(Object.keys(MEDIA)).toContain('test-person');
+  });
+
+  it('3.8: as personagens do Guess Who e os cartazes do mural estão no registro, e só eles além da de teste', () => {
+    expect(Object.keys(MEDIA).sort()).toEqual(['test-person', ...UNIT_1_KEYS].sort());
+  });
+
+  it.each(UNIT_1_KEYS)('3.8: %s desenha a imagem com o alt do conteúdo', async (key) => {
+    await render(<MediaImage mediaKey={key} alt="Someone on campus." />);
+    expect(screen.getByRole('image', { name: 'Someone on campus.' }).props.testID).toBe(`media-${key}`);
+    expect(screen.queryByTestId(`media-${key}-missing`)).toBeNull();
   });
 
   it('mediaKey do registro: imagem com o alt como rótulo e o desenho oculto do leitor', async () => {
