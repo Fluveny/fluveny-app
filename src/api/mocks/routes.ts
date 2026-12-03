@@ -85,10 +85,18 @@
 // `markMockConfirmationOverdue(email)` (os 7 dias, que o mock não conta).
 //
 // Painel (2.5): `GET /students/me/dashboard` é calculado, a cada leitura, dos
-// registros do Aluno da sessão (401 sem ela): a `unit-1` com o `stage-1`
-// (`CURRENT` até todas as Atividades terem registro, depois `COMPLETED`), o
-// `next` na primeira Atividade sem registro, a média dos `GRADED` e a `unit-2`
-// "em breve", sem Estágios. `forceMockStageLocked(true)` faz a Tentativa, o
+// registros do Aluno da sessão (401 sem ela): a `unit-1` com o `stage-1` e o
+// `choice-variants` (cada um `COMPLETED` com todas as Atividades registradas;
+// o primeiro que falta é o `CURRENT`, e o seguinte, `LOCKED`), o `next` na
+// primeira Atividade sem registro, a média dos `GRADED` e a `unit-2` "em
+// breve", sem Estágios.
+//
+// Conclusão da Unidade (3.9): com os dois Estágios cobertos, o painel (e o
+// resumo) grava uma vez a conclusão e o Badge `MOCK_UNIT_BADGE` ("Campus
+// Explorer"): `completed: true`, `badgeCount: 1` e a `unit-2` com `locked:
+// false`. `GET /students/me/units/{unitKey}/summary` dá o resumo (409
+// `UNIT_NOT_COMPLETED` antes; 404 fora da `unit-1` e da `unit-2`), e `GET
+// /students/me/badges`, os Badges. A exclusão da conta apaga os três. `forceMockStageLocked(true)` faz a Tentativa, o
 // reveal e a conclusão do Aluno responderem `409 STAGE_LOCKED`, sem gravar nada.
 // `addMockOptionalActivity(activityKey)` (3.8) faz de conta que essa Atividade
 // entrou depois da conclusão: o Estágio 1 conclui sem ela e, enquanto ela não
@@ -1061,8 +1069,9 @@ export const MOCK_FREE_LIKES = free('likes-free', 'Your answer', 'What do you li
  * O Estágio só do mock com os Tipos do Épico 3: as variantes da Escolha (3.1),
  * o Avatar (3.2), a Leitura (3.3, o diário seguido de uma Escolha), o Swipe
  * (3.4), o Build a Sentence (3.5), as Falas com escolhas (3.6), o Extra Help
- * com escolhas e o perfil acadêmico final (3.7), para vê-los no web. Fica em `GET /units/unit-1`, mas não no painel, e abre como
- * Aluno em `/player?unidade=unit-1&estagio=choice-variants`. O Guess Who usa a
+ * com escolhas e o perfil acadêmico final (3.7), para vê-los no web. Fica em `GET /units/unit-1` e,
+ * desde a 3.9, no painel, como o último Estágio da Unidade (concluí-lo conclui a
+ * Unidade); abre como Aluno em `/player?unidade=unit-1&estagio=choice-variants`. O Guess Who usa a
  * arte de teste (`test-person`) e uma chave fora do registro, que mostra o `alt`.
  */
 export const CHOICE_VARIANTS_STAGE_KEY = 'choice-variants';
@@ -1199,6 +1208,8 @@ let forcedStageLocked = false;
 /** Esquece o Progresso gravado dos Alunos do mock (testes). */
 export function resetMockStudentRecords() {
   studentRecords.clear();
+  unitCompletions.clear();
+  studentBadges.clear();
   forcedStageLocked = false;
   optionalActivityKey = undefined;
 }
@@ -1843,27 +1854,105 @@ function studentStageSummary(request: Request) {
 /** O título do Estágio 1 do mock, o mesmo da Unidade e do Estágio. */
 const STAGE_1_TITLE = 'Meet & Greet';
 
+/** Os Estágios da `unit-1` do mock, na ordem de `GET /units/unit-1`: o painel e a conclusão da Unidade (3.9) os percorrem. */
+function mockUnitStages(): { stageKey: string; title: string; activities: ActivityView[] }[] {
+  return [
+    { stageKey: 'stage-1', title: STAGE_1_TITLE, activities: stage1Activities },
+    { stageKey: CHOICE_VARIANTS_STAGE_KEY, title: CHOICE_VARIANTS_TITLE, activities: choiceVariantActivities },
+  ];
+}
+
+/** O Badge `UNIT_COMPLETED` do catálogo da `unit-1` (3.9), como o `unit.json` da API. */
+export const MOCK_UNIT_BADGE = {
+  badgeKey: 'campus-explorer',
+  unitKey: 'unit-1',
+  name: 'Campus Explorer',
+  mediaKey: 'badge-campus-explorer',
+  criteria: 'Finish every stage of Unit 1.',
+} as const;
+
+/** A conclusão da Unidade de cada Aluno do mock (3.9), gravada uma vez e nunca revogada: chave, o e-mail. */
+type UnitCompletion = { completedAt: string; skippedCount: number };
+const unitCompletions = new Map<string, UnitCompletion>();
+/** Os Badges de cada Aluno do mock, na ordem da concessão. */
+const studentBadges = new Map<string, components['schemas']['StudentBadge'][]>();
+
+/** Os registros do Aluno do mock, na ordem de gravação. */
+function recordsOf(email: string): StudentRecord[] {
+  return [...studentRecords.entries()].filter(([key]) => key.startsWith(`${email}|`)).map(([, record]) => record);
+}
+
+/** O Estágio está coberto: toda Atividade tem registro (puladas contam), menos a nova de `addMockOptionalActivity`. */
+function stageCovered(activities: readonly ActivityView[], done: ReadonlySet<string>): boolean {
+  return activities.every((activity) => activity.activityKey === optionalActivityKey || done.has(activity.activityKey));
+}
+
+/**
+ * Reconcilia a conclusão da Unidade, como a API (3.9): com todos os Estágios
+ * cobertos, grava uma vez a conclusão (com as puladas da Unidade) e o Badge do
+ * catálogo. Concluída, fica concluída, mesmo com Atividade nova (3.8).
+ */
+function reconcileMockUnit(email: string): UnitCompletion | undefined {
+  const saved = unitCompletions.get(email);
+  if (saved) return saved;
+  const records = recordsOf(email);
+  const done = new Set(records.map((record) => record.activityKey));
+  if (!mockUnitStages().every((stage) => stageCovered(stage.activities, done))) return undefined;
+  const keys = new Set(mockUnitStages().flatMap((stage) => stage.activities.map((activity) => activity.activityKey)));
+  const completion = {
+    completedAt: new Date().toISOString(),
+    skippedCount: records.filter((record) => keys.has(record.activityKey) && record.outcome === 'SKIPPED').length,
+  };
+  unitCompletions.set(email, completion);
+  studentBadges.set(email, [
+    ...(studentBadges.get(email) ?? []),
+    { ...MOCK_UNIT_BADGE, earnedAt: completion.completedAt },
+  ]);
+  return completion;
+}
+
 /**
  * O painel do Aluno da sessão do mock (2.5), calculado dos registros a cada
- * leitura, como a API: o Estágio 1 conclui com todas as Atividades
- * registradas (puladas contam), o `next` é a primeira sem registro e a média
- * é só dos `GRADED`. A Unit 2 é "em breve", sem Estágios.
+ * leitura, como a API: os Estágios da `unit-1` (o 1 e o `choice-variants`)
+ * concluem com todas as Atividades registradas (puladas contam); o primeiro
+ * não concluído é o `CURRENT`, e os seguintes, `LOCKED`. O `next` é a primeira
+ * Atividade sem registro do `CURRENT`, e a média é só dos `GRADED`. A Unidade
+ * conclui (3.9) com todos os Estágios, uma vez, com o Badge; a Unit 2 é "em
+ * breve", sem Estágios, travada até a Unit 1 concluir.
  */
 function studentDashboard(request: Request) {
   const student = mockStudentOf(request);
-  const records = [...studentRecords.entries()]
-    .filter(([key]) => key.startsWith(`${student.email}|`))
-    .map(([, record]) => record);
+  const records = recordsOf(student.email);
   const done = new Set(records.map((record) => record.activityKey));
-  // A Atividade nova (3.8) não conta para concluir: a conclusão gravada não muda.
-  const pending = stage1Activities.findIndex(
-    (activity) => activity.activityKey !== optionalActivityKey && !done.has(activity.activityKey),
-  );
-  const stageDone = pending === -1;
-  const optionalIndex =
-    stageDone && optionalActivityKey && !done.has(optionalActivityKey)
-      ? stage1Activities.findIndex((activity) => activity.activityKey === optionalActivityKey)
-      : -1;
+  const completion = reconcileMockUnit(student.email);
+  const unitStages = mockUnitStages();
+  const current = unitStages.findIndex((stage) => !stageCovered(stage.activities, done));
+  const stages = unitStages.map((stage, index) => {
+    const covered = current === -1 || index < current;
+    // A Atividade nova (3.8) não conta para concluir: a conclusão gravada não muda.
+    const optionalIndex =
+      covered && optionalActivityKey && !done.has(optionalActivityKey)
+        ? stage.activities.findIndex((activity) => activity.activityKey === optionalActivityKey)
+        : -1;
+    return {
+      stageKey: stage.stageKey,
+      title: stage.title,
+      state: covered ? ('COMPLETED' as const) : index === current ? ('CURRENT' as const) : ('LOCKED' as const),
+      ...(optionalIndex === -1
+        ? {}
+        : {
+            optionalNext: {
+              stageKey: stage.stageKey,
+              activityKey: optionalActivityKey!,
+              position: optionalIndex + 1,
+              total: stage.activities.length,
+            },
+          }),
+    };
+  });
+  const currentStage = current === -1 ? undefined : unitStages[current]!;
+  const pending = currentStage?.activities.findIndex((activity) => !done.has(activity.activityKey)) ?? -1;
+  const unitKeys = new Set(unitStages.flatMap((stage) => stage.activities.map((activity) => activity.activityKey)));
   const graded = records.flatMap((record) =>
     record.outcome === 'GRADED' && record.resultPct !== undefined ? [record.resultPct] : [],
   );
@@ -1872,51 +1961,39 @@ function studentDashboard(request: Request) {
     data: {
       ...(student.name ? { name: student.name } : {}),
       xpTotal: records.reduce((sum, record) => sum + record.xpAwarded, 0),
-      badgeCount: 0,
+      badgeCount: studentBadges.get(student.email)?.length ?? 0,
       units: [
         {
           unitKey: unit1.unitKey,
           order: unit1.order,
           title: unit1.title,
           comingSoon: false,
+          completed: completion !== undefined,
+          locked: false,
           versionId: VERSION_ID,
-          started: records.some((record) => stage1Activities.some((a) => a.activityKey === record.activityKey)),
-          stagesCompleted: stageDone ? 1 : 0,
-          stagesTotal: 1,
+          started: records.some((record) => unitKeys.has(record.activityKey)),
+          stagesCompleted: stages.filter((stage) => stage.state === 'COMPLETED').length,
+          stagesTotal: stages.length,
           ...(average === undefined ? {} : { averageResultPct: average }),
-          stages: [
-            {
-              stageKey: 'stage-1',
-              title: STAGE_1_TITLE,
-              state: stageDone ? ('COMPLETED' as const) : ('CURRENT' as const),
-              ...(optionalIndex === -1
-                ? {}
-                : {
-                    optionalNext: {
-                      stageKey: 'stage-1',
-                      activityKey: optionalActivityKey!,
-                      position: optionalIndex + 1,
-                      total: stage1Activities.length,
-                    },
-                  }),
-            },
-          ],
-          ...(stageDone
-            ? {}
-            : {
+          stages,
+          ...(currentStage && pending !== -1
+            ? {
                 next: {
-                  stageKey: 'stage-1',
-                  activityKey: stage1Activities[pending]!.activityKey,
+                  stageKey: currentStage.stageKey,
+                  activityKey: currentStage.activities[pending]!.activityKey,
                   position: pending + 1,
-                  total: stage1Activities.length,
+                  total: currentStage.activities.length,
                 },
-              }),
+              }
+            : {}),
         },
         {
           unitKey: unit2.unitKey,
           order: unit2.order,
           title: unit2.title,
           comingSoon: true,
+          completed: false,
+          locked: completion === undefined,
           versionId: unit2.versionId,
           started: false,
           stagesCompleted: 0,
@@ -1926,6 +2003,49 @@ function studentDashboard(request: Request) {
       ],
     },
   };
+}
+
+/**
+ * O resumo da Unidade do Aluno (3.9), com o cálculo da API: reconcilia como o
+ * painel; XP, média dos `GRADED` (ausente sem nenhum) e tempo somados das
+ * Atividades da Unidade; as puladas da conclusão e o Badge. Unidade não
+ * concluída (a Unit 2 "em breve" nunca conclui): `409 UNIT_NOT_COMPLETED`;
+ * Unidade desconhecida: `404`.
+ */
+function studentUnitSummary(request: Request) {
+  const { email } = mockStudentOf(request);
+  const match = /\/units\/([^/]+)\/summary/.exec(new URL(request.url).pathname);
+  const unitKey = match ? decodeURIComponent(match[1]!) : '';
+  if (unitKey === unit2.unitKey) throw new MockProblem(409, 'UNIT_NOT_COMPLETED');
+  if (unitKey !== unit1.unitKey) throw new MockProblem(404, 'NOT_FOUND');
+  const completion = reconcileMockUnit(email);
+  if (!completion) throw new MockProblem(409, 'UNIT_NOT_COMPLETED');
+  const keys = new Set(mockUnitStages().flatMap((stage) => stage.activities.map((activity) => activity.activityKey)));
+  const records = recordsOf(email).filter((record) => keys.has(record.activityKey));
+  const graded = records.flatMap((record) =>
+    record.outcome === 'GRADED' && record.resultPct !== undefined ? [record.resultPct] : [],
+  );
+  const badge = studentBadges.get(email)?.find((entry) => entry.unitKey === unitKey);
+  return {
+    data: {
+      unitKey,
+      versionId: VERSION_ID,
+      completedAt: completion.completedAt,
+      xpAwarded: records.reduce((sum, record) => sum + record.xpAwarded, 0),
+      ...(graded.length
+        ? { averageResultPct: Math.round(graded.reduce((sum, pct) => sum + pct, 0) / graded.length) }
+        : {}),
+      skippedCount: completion.skippedCount,
+      studyTimeMs: records.reduce((sum, record) => sum + (record.studyTimeMs ?? 0), 0),
+      ...(badge ? { badge } : {}),
+    },
+  };
+}
+
+/** Os Badges do Aluno da sessão do mock (3.9), na ordem da concessão; sem Badge, lista vazia. */
+function studentBadgeList(request: Request) {
+  const { email } = mockStudentOf(request);
+  return { data: { badges: [...(studentBadges.get(email) ?? [])] } };
 }
 
 /** As rotas que só respondem `201 Created` no contrato (sem 200), por `MÉTODO caminho`. */
@@ -2436,6 +2556,10 @@ async function mockDeleteAccount(request: Request): Promise<undefined> {
   if (forcedDeletion) throw new MockProblem(503, forcedDeletion);
   mockAccounts.delete(student.email);
   confirmedEmails.delete(student.email);
+  // Como a API (3.9): o Progresso, a conclusão da Unidade e os Badges da conta saem com ela.
+  for (const key of [...studentRecords.keys()]) if (key.startsWith(`${student.email}|`)) studentRecords.delete(key);
+  unitCompletions.delete(student.email);
+  studentBadges.delete(student.email);
   mockSession = null;
   return undefined;
 }
@@ -2681,6 +2805,12 @@ export const mockRoutes: MockRoutes = {
   },
   '/api/v1/students/me/dashboard': {
     get: (request) => studentDashboard(request),
+  },
+  '/api/v1/students/me/units/{unitKey}/summary': {
+    get: (request) => studentUnitSummary(request),
+  },
+  '/api/v1/students/me/badges': {
+    get: (request) => studentBadgeList(request),
   },
   '/api/v1/students/me/email-confirmation': {
     post: (request) => mockResendConfirmation(request),
