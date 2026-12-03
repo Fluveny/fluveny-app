@@ -66,6 +66,8 @@ export type SheetAction = {
  */
 export type SheetSpec = {
   tone: FeedbackTone;
+  /** Título no lugar do padrão do tom (o Acerto da ficha do perfil, 3.7). */
+  title?: string;
   /** "Resultado: n de m itens · x%", quando há mais de um item. */
   result?: string;
   /** XP da primeira tentativa, para o selo "+XP" do Acerto. */
