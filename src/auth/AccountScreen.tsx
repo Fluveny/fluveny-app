@@ -5,9 +5,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiError } from '../api/client';
 import { messageFor, NETWORK_ERROR } from '../api/errors';
+import { badgeLabel, useBadges } from '../badges/badges';
+import { MediaImage } from '../media/registry';
 import countries from '../player/countries.json';
-import { Button, Card, StatusBanner, TextField, TextLink, WordChip } from '../ui';
-import { color, spacing, typography } from '../ui/tokens';
+import { reportReadFailure } from '../player/studentProgress';
+import { Button, Card, Icon, StatusBanner, TextField, TextLink, WordChip } from '../ui';
+import { color, rounded, spacing, typography } from '../ui/tokens';
 import {
   accountNameOk,
   changePassword,
@@ -57,6 +60,14 @@ export const SAME_PASSWORD = 'Your new password needs to be different from the c
 export const SAME_EMAIL = 'This is already your email.';
 export const PENDING_SAME_EMAIL = 'We already asked to change to this email. Use "Send again".';
 export const emailRequested = (email: string) => `We sent a link to ${email}.`;
+// Perfil (3.9, UX-DR109): avatar padrão e Badges. [ASSUMPTION: copy do título da seção]
+export const PROFILE_SECTION = 'Your badges';
+export const DEFAULT_AVATAR_LABEL = 'Default avatar';
+export const NO_BADGE_YET = 'Finish Unit 1 to earn your first badge.';
+/** O avatar padrão e o Badge na Conta (DESIGN.md: 72 px na lista de Badges). */
+const AVATAR_SIZE = 72;
+const AVATAR_ICON = 40;
+export const PROFILE_BADGE_SIZE = 72;
 
 /** Os países, como no Diálogo (a `countries.json` da API). */
 const COUNTRIES: readonly { code: string; name: string }[] = countries;
@@ -94,8 +105,8 @@ function useOnce() {
 }
 
 /**
- * A Conta do Aluno (2.9, FR-5, UX-DR108): tela rolável em `canvas`, com as
- * seções Seus dados, Pronomes, E-mail e Senha, o Sair (2.3) e a exclusão
+ * A Conta do Aluno (2.9, FR-5, UX-DR108): tela rolável em `canvas`, com o
+ * perfil no topo (3.9: avatar padrão e Badges), as seções Seus dados, Pronomes, E-mail e Senha, o Sair (2.3) e a exclusão
  * da conta (2.10). Senha e e-mail digitados ficam só no estado da tela.
  */
 export function AccountScreen({ student }: { student: StudentProfile }) {
@@ -110,6 +121,7 @@ export function AccountScreen({ student }: { student: StudentProfile }) {
           <Text style={styles.title} accessibilityRole="header">
             {ACCOUNT_TITLE}
           </Text>
+          <ProfileSection />
           <DataSection student={student} />
           <PronounSection student={student} />
           <EmailSection student={student} />
@@ -146,6 +158,55 @@ function Feedback({ text, tone, testID }: { text: string | null; tone: 'error' |
     >
       {text}
     </Text>
+  );
+}
+
+/**
+ * O perfil (3.9, FR-12, UX-DR109): o avatar padrão (o avatar do Aluno é da
+ * 3.12) e os Badges de `GET /students/me/badges`, cada um com nome e critério
+ * no rótulo. Sem Badge, a linha de como ganhar o primeiro. A leitura que falha
+ * (Sentry, menos sem rede e o 401) só esconde a lista: o resto da Conta fica.
+ */
+function ProfileSection() {
+  const { data, error } = useBadges();
+  useEffect(() => {
+    if (error) reportReadFailure(error);
+  }, [error]);
+  const badges = Array.isArray(data?.badges) ? data.badges.filter(Boolean) : null;
+  return (
+    <Section title={PROFILE_SECTION} testID="account-profile">
+      <View style={styles.profileRow}>
+        <View
+          style={styles.avatar}
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={DEFAULT_AVATAR_LABEL}
+          testID="account-avatar"
+        >
+          <Icon name="user" size={AVATAR_ICON} color={color.blue} />
+        </View>
+        {badges && badges.length > 0
+          ? badges.map((badge) => (
+              <View key={badge.badgeKey} style={styles.badge}>
+                <MediaImage
+                  mediaKey={badge.mediaKey}
+                  alt={badgeLabel(badge)}
+                  size={PROFILE_BADGE_SIZE}
+                  testID={`account-badge-${badge.badgeKey}`}
+                />
+                <Text style={styles.badgeName} accessibilityElementsHidden importantForAccessibility="no">
+                  {badge.name}
+                </Text>
+              </View>
+            ))
+          : null}
+      </View>
+      {badges && badges.length === 0 ? (
+        <Text style={styles.body} testID="account-no-badge">
+          {NO_BADGE_YET}
+        </Text>
+      ) : null}
+    </Section>
   );
 }
 
@@ -472,6 +533,17 @@ const styles = StyleSheet.create({
   body: { ...typography.body, color: color.mutedStrong },
   optionLabel: { ...typography.item, color: color.ink },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
+  profileRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: spacing[3] },
+  avatar: {
+    width: AVATAR_SIZE,
+    height: AVATAR_SIZE,
+    borderRadius: rounded.full,
+    backgroundColor: color.blueLt,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badge: { width: PROFILE_BADGE_SIZE + spacing[4], alignItems: 'center', gap: spacing[1] },
+  badgeName: { ...typography.caption, color: color.ink, textAlign: 'center' },
   error: { ...typography.bodyStrong, color: color.redDk },
   ok: { ...typography.bodyStrong, color: color.tealDk },
 });

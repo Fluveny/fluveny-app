@@ -53,6 +53,18 @@ export function fetchStageSummary(unitKey: string, stageKey: string): Promise<St
   return getAt(STAGE_SUMMARY_PATH, { unitKey, stageKey });
 }
 
+export const UNIT_SUMMARY_PATH = '/api/v1/students/me/units/{unitKey}/summary';
+
+export type StudentUnitSummary = GetData<typeof UNIT_SUMMARY_PATH>;
+
+/**
+ * O resumo da Unidade concluída (3.9): XP, média, puladas, tempo e o Badge.
+ * Unidade não concluída é `409 UNIT_NOT_COMPLETED`, que sobe para quem chamou.
+ */
+export function fetchUnitSummary(unitKey: string): Promise<StudentUnitSummary> {
+  return getAt(UNIT_SUMMARY_PATH, { unitKey });
+}
+
 /** As Atividades da Unidade que já têm registro do Aluno no Progresso (o refazer, 2.7). */
 export function recordedKeys(progress: StudentProgress | undefined, unitKey: string): Set<string> {
   return new Set(progressEntries(progress, unitKey).map((entry) => entry.activityKey));

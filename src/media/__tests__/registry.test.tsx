@@ -15,6 +15,7 @@ const UNIT_1_KEYS = [
   'poster-soccer-coach',
   'poster-book-club',
   'poster-engineering-fair',
+  'badge-campus-explorer',
 ];
 
 describe('registro de mídia (3.1)', () => {
@@ -22,7 +23,7 @@ describe('registro de mídia (3.1)', () => {
     expect(Object.keys(MEDIA)).toContain('test-person');
   });
 
-  it('3.8: as personagens do Guess Who e os cartazes do mural estão no registro, e só eles além da de teste', () => {
+  it('3.8 e 3.9: as personagens do Guess Who, os cartazes do mural e o Badge estão no registro, e só eles além da de teste', () => {
     expect(Object.keys(MEDIA).sort()).toEqual(['test-person', ...UNIT_1_KEYS].sort());
   });
 

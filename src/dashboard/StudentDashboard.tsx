@@ -46,7 +46,12 @@ export const NO_RESULT = '–';
 export const NO_RESULT_LABEL = 'Average result: no result yet';
 export const NO_UNIT = 'No unit available right now.';
 export const ALL_DONE = "You've finished the stages available. The next ones are coming soon.";
-export const COMING_SOON = 'Coming soon';
+/** A Unidade "em breve" (3.9, EXPERIENCE.md): travada até a anterior concluir; depois, destravada e ainda em breve. */
+export const lockedUnitLine = (order: number) => `Finish Unit ${order - 1} to unlock`;
+export const UNLOCKED_SOON = 'Unlocked · coming soon';
+/** A linha do cartão "em breve": `locked` vem da API (o App não calcula desbloqueio). */
+export const comingSoonLine = (unit: Pick<DashboardUnit, 'order' | 'locked'>) =>
+  unit.locked === false ? UNLOCKED_SOON : lockedUnitLine(unit.order);
 /** O que o leitor de tela diz de cada número e da barra da Unidade. [ASSUMPTION: copy] */
 export const spokenXp = (xp: number) => `Total XP: ${xp}`;
 export const spokenBadges = (count: number) => `Badges: ${count}`;
@@ -90,7 +95,8 @@ function plain(text: DashboardUnit['title'], context: RenderContext): string {
  * O painel do Aluno (2.5), a raiz com sessão: o cabeçalho azul com a saudação
  * e o chip de XP, as faixas do e-mail (2.2, 2.8), o cartão da Unidade em foco
  * com COMEÇAR/CONTINUAR, as estatísticas, os Cartões de Estágio, as Unidades
- * "em breve" e o Sair (até a 2.9). Tudo vem do `GET /students/me/dashboard`.
+ * "em breve" ("Finish Unit 1 to unlock" ou "Unlocked · coming soon", pelo
+ * `locked` da API, 3.9) e o Sair (até a 2.9). Tudo vem do `GET /students/me/dashboard`.
  * Sem rede, o painel do cache fica, com a faixa offline e sem abrir o player.
  */
 export function StudentDashboard({ student }: { student: StudentProfile }) {
@@ -232,22 +238,28 @@ function DashboardBody({
         : null}
       {soon.map((entry) => {
         const title = plain(entry.title, context);
+        const line = comingSoonLine(entry);
+        const locked = entry.locked !== false;
         return (
           <View
             key={entry.unitKey}
             accessible
-            accessibilityLabel={`${title}, coming soon`}
-            style={styles.locked}
+            accessibilityLabel={`${title}, ${line}`}
+            style={locked ? styles.locked : null}
             testID={`coming-soon-${entry.unitKey}`}
           >
             <Card>
               <View style={styles.stageRow}>
-                <View style={[styles.block, styles.blockLocked]}>
-                  <Icon name="lock" size={size.stateIcon} color={color.muted} />
+                <View style={[styles.block, locked ? styles.blockLocked : styles.blockSoon]}>
+                  <Icon
+                    name={locked ? 'lock' : 'star'}
+                    size={size.stateIcon}
+                    color={locked ? color.muted : color.goldDk}
+                  />
                 </View>
                 <View style={styles.stageText}>
                   <Text style={styles.stageTitle}>{title}</Text>
-                  <Text style={styles.meta}>{COMING_SOON}</Text>
+                  <Text style={styles.meta}>{line}</Text>
                 </View>
               </View>
             </Card>
@@ -439,6 +451,7 @@ const styles = StyleSheet.create({
   blockCurrent: { backgroundColor: color.blue },
   blockDone: { backgroundColor: color.teal },
   blockLocked: { backgroundColor: color.line },
+  blockSoon: { backgroundColor: color.goldLt },
   blockNumber: { ...typography.title, fontFamily: fontFamily[900], color: color.surface },
   stageText: { flex: 1, gap: spacing[1] },
   stageTitle: { ...typography.item, color: color.ink },

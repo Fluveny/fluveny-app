@@ -7,7 +7,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '../../src/api/client';
 import { mayHaveSession, useStudent, type StudentProfile } from '../../src/auth/student';
 import { messageFor, STAGE_LOCKED } from '../../src/api/errors';
-import { invalidateDashboard } from '../../src/dashboard/dashboard';
+import { invalidateBadges } from '../../src/badges/badges';
+import { DASHBOARD_QUERY_KEY, invalidateDashboard, type Dashboard } from '../../src/dashboard/dashboard';
 import { useOnline } from '../../src/network/useOnline';
 import { captureError } from '../../src/observability/sentry';
 import { ActivityTransition } from '../../src/player/ActivityTransition';
@@ -22,6 +23,7 @@ import { fromStudentSummary, summarizeStage, type StageSummary as Summary } from
 import {
   fetchProgress,
   fetchStageSummary,
+  fetchUnitSummary,
   invalidateProgress,
   PROGRESS_QUERY_KEY,
   progressEntries,
@@ -30,8 +32,10 @@ import {
   sendStudentEvent,
   useStudentProgress,
   type StudentProgress,
+  type StudentUnitSummary,
 } from '../../src/player/studentProgress';
 import { useStudyClock } from '../../src/player/studyClock';
+import { UnitDone } from '../../src/player/UnitDone';
 import { UNIT_KEY, useStage } from '../../src/player/useStage';
 import { ExpressionsProvider, renderPlain, toRenderContext } from '../../src/renderer';
 import { color, spacing, typography } from '../../src/ui/tokens';
@@ -60,6 +64,13 @@ function modeOf(student: StudentProfile | null | undefined): PlayerMode | null {
 function withEntry(progress: ProgressEntry[], recorded: ProgressEntry | undefined): ProgressEntry[] {
   if (!recorded || progress.some((entry) => entry.activityKey === recorded.activityKey)) return progress;
   return [...progress, recorded];
+}
+
+/** A Unidade já estava concluída no painel em cache (3.9): terminar o último Estágio de novo não a conclui. */
+function unitCompletedInCache(client: ReturnType<typeof useQueryClient>, unitKey: string): boolean {
+  const dashboard = client.getQueryData<Dashboard>(DASHBOARD_QUERY_KEY);
+  const units = Array.isArray(dashboard?.units) ? dashboard.units : [];
+  return units.some((unit) => unit?.unitKey === unitKey && unit.completed === true);
 }
 
 /** Sai do player para a raiz (a boas-vindas do Visitante ou a tela inicial do Aluno), sem confirmação. */
@@ -110,6 +121,13 @@ function useLeave() {
  * (`setParams`, sem histórico), para o `volta` de Entrar depois de um 401. O
  * Visitante ignora os parâmetros. Uma gravação recusada com `STAGE_LOCKED`
  * troca a tela pelo aviso com VOLTAR AO INÍCIO e relê o painel.
+ *
+ * Conclusão da Unidade (3.9): o Aluno que termina o último Estágio da Unidade
+ * pela primeira vez (a Unidade não estava `completed` no painel em cache na
+ * abertura; refazer e a Atividade opcional abrem com ela concluída) vê a `UnitDone` no lugar do
+ * Resumo do Estágio, com o resumo de `GET /students/me/units/{unitKey}/summary`.
+ * Se a rota falhar (409 `UNIT_NOT_COMPLETED`, como numa versão sem catálogo,
+ * rede ou 5xx), segue o Resumo do Estágio. CONTINUAR volta ao painel.
  */
 export default function Player() {
   const router = useRouter();
@@ -131,18 +149,22 @@ export default function Player() {
   const [target] = useState(() => playerTarget(params));
   const asStudent = mode === 'student';
   const unitKey = (asStudent && target.unidade) || UNIT_KEY;
-  const { stage, usefulExpressions, stageNumber, error, missingStage, loading, fetching, retry } = useStage(
-    unitKey,
-    asStudent ? target.estagio : undefined,
-    // Só depois de decidir quem joga: senão, o Estágio 1 viria antes do `estagio` do Aluno.
-    mode !== null,
-  );
+  // A Unidade do Aluno já concluída antes de abrir (o painel em cache): sem a tela de conclusão no fim.
+  const [unitDoneAtOpen] = useState(() => unitCompletedInCache(client, target.unidade ?? UNIT_KEY));
+  const { stage, usefulExpressions, stageNumber, isLastStage, error, missingStage, loading, fetching, retry } =
+    useStage(
+      unitKey,
+      asStudent ? target.estagio : undefined,
+      // Só depois de decidir quem joga: senão, o Estágio 1 viria antes do `estagio` do Aluno.
+      mode !== null,
+    );
   // `null` até o primeiro avanço: a Atividade de abertura (o `atividade` do Aluno, ou a 1).
   const [index, setIndex] = useState<number | null>(null);
   const [locked, setLocked] = useState(false);
   const [footer, setFooter] = useState<FooterAction | null>(null);
   const [sheet, setSheet] = useState<SheetSpec | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [unitSummary, setUnitSummary] = useState<StudentUnitSummary | null>(null);
   const { store } = visitor;
 
   // A rede de agora, para o ACTIVITY_STARTED (sem rede, o evento é descartado); antes do efeito que a lê.
@@ -255,7 +277,7 @@ export default function Player() {
   // Uma abertura por Atividade que aparece na tela (também ao refazer: cada abertura do player é outra).
   // Só depois de decidir quem joga: o Aluno pela rota dele, sem `deviceId`.
   const versionId = stage?.versionId;
-  const shownKey = summary || !activity || missingStage ? undefined : activity.activityKey;
+  const shownKey = summary || unitSummary || !activity || missingStage ? undefined : activity.activityKey;
   const lastStarted = useRef<string | null>(null);
   useEffect(() => {
     if (!mode || !shownKey || !versionId || lastStarted.current === shownKey) return;
@@ -292,6 +314,18 @@ export default function Player() {
     async (recorded?: ProgressEntry) => {
       const keys = activities.map((entry) => entry.activityKey);
       if (mode === 'student') {
+        // A primeira conclusão da Unidade (3.9): o resumo dela, no lugar do Resumo do Estágio.
+        if (isLastStage && !unitDoneAtOpen) {
+          try {
+            const done = await fetchUnitSummary(unitKey);
+            invalidateBadges(client);
+            setUnitSummary(done);
+            return;
+          } catch (failure) {
+            // A Unidade ainda não concluiu (versão sem catálogo, por exemplo): não é falha.
+            if (!(failure instanceof ApiError && failure.status === 409)) reportReadFailure(failure);
+          }
+        }
         const stageKey = stage?.stageKey;
         if (stageKey) {
           try {
@@ -322,7 +356,7 @@ export default function Player() {
       }
       setSummary(summarizeStage(progress, keys));
     },
-    [mode, client, store, visitor.progress, activities, unitKey, stage?.stageKey],
+    [mode, client, store, visitor.progress, activities, unitKey, stage?.stageKey, isLastStage, unitDoneAtOpen],
   );
   const advance = useCallback(
     async (result?: ActivityResult) => {
@@ -431,6 +465,17 @@ export default function Player() {
           {messageFor(STAGE_LOCKED)}
         </Text>
       </PlayerMessage>
+    );
+  }
+
+  if (unitSummary) {
+    const cached = client.getQueryData<Dashboard>(DASHBOARD_QUERY_KEY);
+    return (
+      <UnitDone
+        summary={unitSummary}
+        name={cached?.name ?? studentQuery.data?.name ?? null}
+        onContinue={() => router.dismissTo('/')}
+      />
     );
   }
 

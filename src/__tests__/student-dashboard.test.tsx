@@ -25,6 +25,7 @@ import { messageFor, NETWORK_ERROR, STAGE_LOCKED } from '../api/errors';
 import { mockResponse } from '../api/mocks/handlers';
 import {
   addMockOptionalActivity,
+  CHOICE_VARIANTS_STAGE_KEY,
   expireMockSession,
   forceMockStageLocked,
   markMockConfirmationOverdue,
@@ -52,11 +53,13 @@ import {
   DASHBOARD_START,
   DASHBOARD_SUBTITLE,
   LOCKED_HINT,
+  lockedUnitLine,
   NO_RESULT_LABEL,
   NO_UNIT,
   OPTIONAL_LINE,
   OPTIONAL_TRY,
   optionalLabel,
+  UNLOCKED_SOON,
 } from '../dashboard/StudentDashboard';
 import { PRIVACY_VERSION, TERMS_VERSION } from '../legal/versions';
 import { OFFLINE_LABEL, OFFLINE_TEXT } from '../network/text';
@@ -190,6 +193,8 @@ function dashboard(unit: Partial<DashboardUnit> = {}, extra: Partial<Dashboard> 
         order: 1,
         title: 'Unit 1',
         comingSoon: false,
+        completed: false,
+        locked: false,
         versionId: MOCK_STAGE.versionId,
         started: false,
         stagesCompleted: 0,
@@ -203,6 +208,8 @@ function dashboard(unit: Partial<DashboardUnit> = {}, extra: Partial<Dashboard> 
         order: 2,
         title: 'Unit 2',
         comingSoon: true,
+        completed: false,
+        locked: true,
         versionId: 'sha256:2',
         started: false,
         stagesCompleted: 0,
@@ -246,7 +253,7 @@ afterEach(() => {
 });
 
 describe('painel do Aluno (2.5)', () => {
-  it('primeira vez: "Hi, {nome}!", COMEÇAR, 0, 0, 0/1 e "–"; o Estágio 1 em azul (do mock)', async () => {
+  it('primeira vez: "Hi, {nome}!", COMEÇAR, 0, 0, 0/2 e "–"; o Estágio 1 em azul (do mock)', async () => {
     const student = await signedUp();
     await openApp('/', student);
     expect(await screen.findByRole('header', { name: studentGreeting('Ana') })).toBeTruthy();
@@ -255,9 +262,9 @@ describe('painel do Aluno (2.5)', () => {
     expect(screen.getByLabelText('0 XP')).toBeTruthy();
     expect(screen.getByLabelText('Total XP: 0')).toBeTruthy();
     expect(screen.getByLabelText('Badges: 0')).toBeTruthy();
-    expect(screen.getByLabelText('Stages: 0 of 1')).toBeTruthy();
+    expect(screen.getByLabelText('Stages: 0 of 2')).toBeTruthy();
     expect(screen.getByLabelText(NO_RESULT_LABEL)).toBeTruthy();
-    expect(screen.getByText('UNIT 1 · 0 OF 1 STAGES')).toBeTruthy();
+    expect(screen.getByText('UNIT 1 · 0 OF 2 STAGES')).toBeTruthy();
     const card = screen.getByTestId('stage-card-stage-1');
     expect(card.props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
     expect(ofRoute('GET', DASHBOARD)).toHaveLength(1);
@@ -345,7 +352,7 @@ describe('painel do Aluno (2.5)', () => {
   it('em breve: a Unit 2 bloqueada, sem toque', async () => {
     const student = await signedUp();
     await openApp('/', student);
-    const soon = await screen.findByLabelText('Unit 2, coming soon');
+    const soon = await screen.findByLabelText(`Unit 2, ${lockedUnitLine(2)}`);
     expect(soon.props.accessibilityRole).toBeUndefined();
     expect(screen.queryByRole('button', { name: /Unit 2/ })).toBeNull();
   });
@@ -560,10 +567,70 @@ describe('Atividade opcional depois da conclusão (3.8)', () => {
       state: 'COMPLETED',
       optionalNext: { stageKey: 'stage-1', activityKey: fresh, position: keys.length, total: keys.length },
     });
-    expect(unit.next).toBeUndefined();
+    // O `next` segue no Estágio seguinte, não na Atividade nova.
+    expect(unit.next?.stageKey).toBe(CHOICE_VARIANTS_STAGE_KEY);
     seedMockStudentRecord(student.email, { activityKey: fresh, outcome: 'SKIPPED', xpAwarded: 0, studyTimeMs: 0 });
     unit = read();
     expect(unit.stages[0]).toEqual({ stageKey: 'stage-1', title: 'Meet & Greet', state: 'COMPLETED' });
+  });
+});
+
+describe('Unidade concluída e Unit 2 (3.9)', () => {
+  it('Unit 1 não concluída: a Unit 2 mostra "Finish Unit 1 to unlock", com cadeado, a 60% e sem toque', async () => {
+    const student = await signedUp();
+    answering(dashboard());
+    await openApp('/', student);
+    const soon = await screen.findByTestId('coming-soon-unit-2');
+    expect(soon.props.accessibilityLabel).toBe('Unit 2, Finish Unit 1 to unlock');
+    expect(screen.getByText('Finish Unit 1 to unlock')).toBeTruthy();
+    expect(screen.queryByText(UNLOCKED_SOON)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Unit 2/ })).toBeNull();
+  });
+
+  it('Unit 1 concluída com optionalNext: TRY IT no Estágio, Badge no número e a Unit 2 "Unlocked · coming soon"', async () => {
+    const student = await signedUp();
+    const optionalNext = { stageKey: 'stage-1', activityKey: CHOICES[1]!.activityKey, position: 2, total: 3 };
+    const body = dashboard(
+      {
+        started: true,
+        completed: true,
+        stagesCompleted: 1,
+        stages: [{ stageKey: 'stage-1', title: 'Meet & Greet', state: 'COMPLETED', optionalNext }],
+        next: undefined,
+      },
+      { badgeCount: 1 },
+    );
+    body.units[1] = { ...body.units[1]!, locked: false };
+    answering(body);
+    await openApp('/', student);
+    expect(await screen.findByText(UNLOCKED_SOON)).toBeTruthy();
+    expect(screen.getByLabelText(`Unit 2, ${UNLOCKED_SOON}`)).toBeTruthy();
+    expect(screen.queryByText('Finish Unit 1 to unlock')).toBeNull();
+    expect(screen.getByLabelText('Badges: 1')).toBeTruthy();
+    expect(screen.getByText(ALL_DONE)).toBeTruthy();
+    expect(screen.getByText(OPTIONAL_LINE)).toBeTruthy();
+    expect(screen.getByRole('button', { name: optionalLabel(1, 'Meet & Greet') })).toBeTruthy();
+  });
+
+  it('mock: os dois Estágios registrados concluem a Unidade, com o Badge, e destravam a Unit 2 no painel', async () => {
+    const student = await signedUp();
+    for (const stageKey of ['stage-1', CHOICE_VARIANTS_STAGE_KEY]) {
+      const { activities } = mockRoutes['/api/v1/units/{unitKey}/stages/{stageKey}'].get(
+        new Request(`http://mock/api/v1/units/unit-1/stages/${stageKey}`),
+      ).data;
+      for (const activity of activities) {
+        seedMockStudentRecord(student.email, {
+          activityKey: activity.activityKey,
+          outcome: 'VIEWED',
+          xpAwarded: 0,
+          studyTimeMs: 0,
+        });
+      }
+    }
+    await openApp('/', student);
+    expect(await screen.findByText(UNLOCKED_SOON)).toBeTruthy();
+    expect(screen.getByLabelText('Badges: 1')).toBeTruthy();
+    expect(screen.getByLabelText('Stages: 2 of 2')).toBeTruthy();
   });
 });
 
