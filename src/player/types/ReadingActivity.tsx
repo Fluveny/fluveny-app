@@ -154,7 +154,7 @@ function Posters({
             <View style={[styles.band, { backgroundColor: POSTER_BANDS[index % POSTER_BANDS.length] }]}>
               <MediaImage
                 mediaKey={poster.mediaKey}
-                alt={plain(poster.alt, context)}
+                alt={plain(poster.alt, context) || plain(poster.name, context)}
                 size={POSTER_IMAGE}
                 testID={`reading-poster-${poster.posterKey}-image`}
               />

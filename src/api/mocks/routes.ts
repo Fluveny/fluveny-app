@@ -814,10 +814,10 @@ export const MOCK_READING_DICTIONARY: ReadingView = {
 
 /**
  * O Estágio só do mock com os Tipos do Épico 3: as variantes da Escolha (3.1),
- * o Avatar (3.2) e a Leitura (3.3, o diário seguido de uma Escolha), para vê-los no web. Fica em `GET /units/unit-1`, mas não no
- * painel, e abre como Aluno em `/player?unidade=unit-1&estagio=choice-variants`.
- * O Guess Who usa a arte de teste (`test-person`) e uma chave fora do registro,
- * que mostra o `alt`.
+ * o Avatar (3.2) e a Leitura (3.3, o diário seguido de uma Escolha), para
+ * vê-los no web. Fica em `GET /units/unit-1`, mas não no painel, e abre como
+ * Aluno em `/player?unidade=unit-1&estagio=choice-variants`. O Guess Who usa a
+ * arte de teste (`test-person`) e uma chave fora do registro, que mostra o `alt`.
  */
 export const CHOICE_VARIANTS_STAGE_KEY = 'choice-variants';
 const CHOICE_VARIANTS_TITLE = 'Choice variants';

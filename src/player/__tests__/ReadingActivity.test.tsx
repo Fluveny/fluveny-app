@@ -17,6 +17,11 @@ import { PlayerFrame } from '../PlayerFrame';
 import { registry, resolveActivity, type ActivityResult, type ActivityView, type FooterAction } from '../registry';
 import { cardLine, CONTINUE_LABEL, NEXT_CARD_LABEL, ReadingActivity } from '../types/ReadingActivity';
 
+jest.mock('../../observability/sentry', () => {
+  const actual = jest.requireActual('../../observability/sentry');
+  return { ...actual, captureError: jest.fn() };
+});
+
 const METRICS = { frame: { x: 0, y: 0, width: 360, height: 640 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
 
 type ReadingView = Extract<ActivityView, { type: 'reading' }>;
@@ -199,6 +204,16 @@ describe('Leitura (3.3)', () => {
     expect(screen.getByText('Ana, is your teacher nice?')).toBeTruthy();
     await fireEvent.press(footerButton(CONTINUE_LABEL));
     expect(advance).toHaveBeenCalledWith({ outcome: 'viewed', xp: 0 });
+  });
+
+  it('alt malformado (sem a variante they): a imagem do cartaz diz o nome, nunca um rótulo vazio', async () => {
+    const [first] = MOCK_READING_POSTERS.posters!;
+    const broken = {
+      ...MOCK_READING_POSTERS,
+      posters: [{ ...first!, alt: { he: 'A man.', she: 'A woman.' } }],
+    } as unknown as ReadingView;
+    await open(broken);
+    expect(screen.getByRole('image').props.accessibilityLabel).toBe('Sam');
   });
 
   it('conteúdo sem nenhuma forma: só o título e CONTINUE, sem quebrar', async () => {
