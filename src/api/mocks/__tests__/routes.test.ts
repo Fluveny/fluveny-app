@@ -11,6 +11,8 @@ import {
   mockPasswordResetToken,
   MOCK_AVATAR,
   MOCK_SWIPE,
+  MOCK_SPEECH_COFFEE,
+  MOCK_SPEECH_RECEPTIONIST,
   MOCK_CREATED,
   MOCK_READING_DIARY,
   MOCK_READING_DICTIONARY,
@@ -1592,5 +1594,99 @@ describe('mock do Progresso do Aluno (2.4)', () => {
       attempt((item) => item.options[RIGHT[THREE_ITEMS.items.indexOf(item)]!]!.optionKey),
     );
     expect(visitor).toMatchObject({ xpAwarded: 10, receipt: expect.any(String) });
+  });
+});
+
+describe('mock das Falas com escolhas (3.6)', () => {
+  const studentSpeak = (activityKey: string, transcript: string) =>
+    Promise.resolve().then(() =>
+      mockRoutes['/api/v1/students/me/attempts'].post(
+        new Request('http://mock/api/v1/students/me/attempts', {
+          method: 'POST',
+          headers: { 'X-Fluveny-Client': 'web' },
+          body: JSON.stringify({
+            attemptId: randomUUID(),
+            versionId: MOCK_VERSION_ID,
+            activityKey,
+            type: 'speech',
+            answer: { type: 'speech', transcript },
+            studyTimeMs: 1000,
+          }),
+        }),
+      ),
+    );
+  const visitorSpeak = (activityKey: string, transcript: string) =>
+    send('/api/v1/visitor/attempts', {
+      attemptId: randomUUID(),
+      deviceId: DEVICE,
+      versionId: MOCK_VERSION_ID,
+      activityKey,
+      type: 'speech',
+      answer: { type: 'speech', transcript },
+      studyTimeMs: 1000,
+    });
+  const choose = (route: '/api/v1/students/me/avatar-choices' | '/api/v1/students/me/swipe-choices', body: unknown) =>
+    Promise.resolve().then(() =>
+      mockRoutes[route].put(new Request('http://mock', { method: 'PUT', body: JSON.stringify(body) })),
+    );
+
+  beforeEach(async () => {
+    resetMockStudents();
+    resetMockStudentRecords();
+    resetMockVisitorRecords();
+  });
+
+  it('o Estágio choice-variants traz as duas Falas, com listener, personalized e expressions conhecidas', () => {
+    const variants = mockRoutes['/api/v1/units/{unitKey}/stages/{stageKey}'].get(
+      new Request(`http://mock/api/v1/units/unit-1/stages/${CHOICE_VARIANTS_STAGE_KEY}`),
+    ).data;
+    expect(variants.activities).toEqual(expect.arrayContaining([MOCK_SPEECH_RECEPTIONIST, MOCK_SPEECH_COFFEE]));
+    expect(MOCK_SPEECH_RECEPTIONIST).toMatchObject({ listener: 'receptionist' });
+    expect(MOCK_SPEECH_COFFEE).toMatchObject({ listener: 'barista' });
+    const unit = mockRoutes['/api/v1/units/{unitKey}'].get(new Request('http://mock')).data;
+    const known = new Set(unit.usefulExpressions.map((entry) => entry.expressionKey));
+    const used = [...JSON.stringify(MOCK_SPEECH_COFFEE.expressions).matchAll(/\[\[[^|\]]+\|([^\]]+)\]\]/g)].map(
+      (m) => m[1],
+    );
+    expect(used.length).toBeGreaterThan(0);
+    expect(used.filter((key) => !known.has(key!))).toEqual([]);
+  });
+
+  it('Aluno com o avatar: "curly" conta, o expected é a personalizada; o cabelo errado erra', async () => {
+    await signupMock(ADULT);
+    await choose('/api/v1/students/me/avatar-choices', {
+      versionId: MOCK_VERSION_ID,
+      activityKey: MOCK_AVATAR.activityKey,
+      skinTone: 'brown',
+      height: 'tall',
+      hair: 'curly',
+      eyes: 'green',
+    });
+    const key = MOCK_SPEECH_RECEPTIONIST.activityKey;
+    const right = (await studentSpeak(key, "hello i'm a new student my hair is curly")).data;
+    expect(right.resultPct).toBe(100);
+    expect(right.expected).toEqual({
+      type: 'speech',
+      transcript: "Hello! I'm a new student. My hair is {avatar.hair}.",
+    });
+    expect((await studentSpeak(key, 'my hair is black black black')).data.resultPct).toBe(0);
+  });
+
+  it('cafeteria: tea dislike e coffee like; "Coffee, please." e "tea please" acertam (todas as formas)', async () => {
+    await signupMock(ADULT);
+    await choose('/api/v1/students/me/swipe-choices', {
+      versionId: MOCK_VERSION_ID,
+      activityKey: MOCK_SWIPE.activityKey,
+      choices: { coffee: 'like', tea: 'dislike', cake: 'like', orangeJuice: 'dislike', sandwich: 'like' },
+    });
+    const key = MOCK_SPEECH_COFFEE.activityKey;
+    const right = (await studentSpeak(key, 'coffee please')).data;
+    expect(right).toMatchObject({ resultPct: 100, expected: { transcript: 'Coffee, please.' } });
+    expect((await studentSpeak(key, 'tea please')).data.resultPct).toBe(100);
+  });
+
+  it('Visitante: sem Variáveis, o expected é a reserva', async () => {
+    const result = await visitorSpeak(MOCK_SPEECH_RECEPTIONIST.activityKey, "hello i'm a new student here");
+    expect(result).toMatchObject({ resultPct: 100, expected: { transcript: MOCK_SPEECH_RECEPTIONIST.target } });
   });
 });

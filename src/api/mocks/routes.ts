@@ -126,7 +126,18 @@
 // espaço, tem as palavras de uma forma aceita (normalização das Lacunas). Um
 // Item, com a `activityKey`; o `expected` é uma montagem da primeira forma
 // aceita. Sem conclusão: o `build` só termina corrigido.
+//
+// Falas com escolhas (3.6): o Estágio `choice-variants` termina com a Fala da
+// recepcionista (`MOCK_SPEECH_RECEPTIONIST`, `{avatar.hair}`) e a da cafeteria
+// (`MOCK_SPEECH_COFFEE`, `whenLikes` coffee/tea, `listener: barista` e
+// `expressions`). O corretor segue o `Grader.speech` da API: aceita o alvo, as
+// alternativas e todas as personalizadas, renderizadas com as Variáveis do
+// Aluno (avatar e gostos do perfil; o Visitante não tem nenhuma), e o
+// `expected` é a frase escolhida, crua.
 import mockCountries from '../../player/countries.json';
+import { chooseSpeechTarget } from '../../player/speechTarget';
+import { pronounOf } from '../../auth/student';
+import { chooseVariant, renderPlain } from '../../renderer/render';
 import type { components, paths } from '../schema';
 
 export const MOCK_METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
@@ -359,6 +370,12 @@ const usefulExpressions: UsefulExpression[] = [
     meaning: 'Used when you meet someone for the first time.',
     examples: ['Hi, {name}! Nice to meet you.', 'Nice to meet you too!'],
   },
+  {
+    expressionKey: 'can-i-have',
+    term: 'Can I have',
+    meaning: 'A polite way to ask for something, like food or a drink.',
+    examples: ['Can I have a coffee, please?', 'Can I have the menu?'],
+  },
 ];
 
 /** A conclusão que cada Tipo aceita, como o `LearningActivityTypes.allowsCompletion` da API. */
@@ -374,8 +391,14 @@ const ALLOWED_COMPLETION: Partial<Record<ActivityView['type'], string>> = {
   swipe: 'VIEWED',
 };
 
-/** Gabarito da Fala no mock: as formas aceitas (alvo e alternativas) e o XP. */
-const speechKey = new Map<string, { xp: number; target: string; forms: string[] }>();
+type SpeechPersonalized = components['schemas']['SpeechPersonalized'];
+
+/** Gabarito da Fala no mock: o alvo, as personalizadas, as formas aceitas (cruas) e o XP. */
+type SpeechKey = { xp: number; target: string; personalized: SpeechPersonalized[]; forms: ContentText[] };
+const speechKey = new Map<string, SpeechKey>();
+
+/** Os campos opcionais da Fala com escolhas (3.6). */
+type SpeechExtras = Pick<SpeechView, 'listener' | 'expressions'> & { personalized?: SpeechPersonalized[] };
 
 function speech(
   activityKey: string,
@@ -383,10 +406,17 @@ function speech(
   prompt: string,
   target: string,
   alternatives: string[],
+  extras: SpeechExtras = {},
 ): SpeechView {
   const xp = 10;
-  speechKey.set(activityKey, { xp, target, forms: [target, ...alternatives] });
-  return { activityKey, type: 'speech', title, prompt, target, xp };
+  const personalized = extras.personalized ?? [];
+  speechKey.set(activityKey, {
+    xp,
+    target,
+    personalized,
+    forms: [target, ...alternatives, ...personalized.map((entry) => entry.target)],
+  });
+  return { activityKey, type: 'speech', title, prompt, target, ...extras, xp };
 }
 
 /** As contrações mais comuns, expandidas dos dois lados (a lista da API é maior). */
@@ -902,9 +932,42 @@ export const MOCK_BUILD = build(
 );
 
 /**
+ * A Fala da recepcionista (3.6): a frase montada com o cabelo do Avatar e a
+ * reserva sem escolha, para quem não tem a Variável.
+ */
+export const MOCK_SPEECH_RECEPTIONIST = speech(
+  'front-desk-speech',
+  "It's your turn!",
+  'Say hello to the receptionist.',
+  "Hello! I'm a new student here.",
+  [],
+  {
+    listener: 'receptionist',
+    personalized: [{ target: "Hello! I'm a new student. My hair is {avatar.hair}." }],
+  },
+);
+
+/** O pedido na cafeteria (3.6): a bebida do Swipe, com o painel de expressões. */
+export const MOCK_SPEECH_COFFEE = speech(
+  'coffee-order-speech',
+  "It's your turn!",
+  'Order something you like.',
+  'A coffee, please.',
+  [],
+  {
+    listener: 'barista',
+    personalized: [
+      { whenLikes: 'tea', target: 'Tea, please.' },
+      { whenLikes: 'coffee', target: 'Coffee, please.' },
+    ],
+    expressions: ['[[Can I have|can-i-have]] a tea?', 'A coffee, please.'],
+  },
+);
+
+/**
  * O Estágio só do mock com os Tipos do Épico 3: as variantes da Escolha (3.1),
  * o Avatar (3.2), a Leitura (3.3, o diário seguido de uma Escolha), o Swipe
- * (3.4) e o Build a Sentence (3.5), para vê-los no web. Fica em `GET /units/unit-1`, mas não no painel, e abre como
+ * (3.4), o Build a Sentence (3.5) e as Falas com escolhas (3.6), para vê-los no web. Fica em `GET /units/unit-1`, mas não no painel, e abre como
  * Aluno em `/player?unidade=unit-1&estagio=choice-variants`. O Guess Who usa a
  * arte de teste (`test-person`) e uma chave fora do registro, que mostra o `alt`.
  */
@@ -992,6 +1055,8 @@ const choiceVariantActivities: ActivityView[] = [
   MOCK_AVATAR,
   MOCK_SWIPE,
   MOCK_BUILD,
+  MOCK_SPEECH_RECEPTIONIST,
+  MOCK_SPEECH_COFFEE,
 ];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -1217,7 +1282,7 @@ async function gradeAttempt(
   if (!body || typeof body.activityKey !== 'string') throw new MockProblem(400, 'VALIDATION_FAILED');
   if (who.kind === 'visitor') who.deviceId = deviceIdOf(body.deviceId);
   const spoken = speechKey.get(body.activityKey);
-  if (spoken) return gradeSpeech(body, who, spoken, reveal);
+  if (spoken) return gradeSpeech(body, who, spoken, reveal, who.kind === 'student' ? mockStudentOf(request) : null);
   const blanks = gapsKey.get(body.activityKey);
   if (blanks) return gradeGaps(body, who, blanks, reveal);
   const helped = freeKey.get(body.activityKey);
@@ -1430,10 +1495,33 @@ function assemble(target: string[], blocks: Map<string, string>): string[] {
   return target.length > 0 ? (walk(0, []) ?? []) : [];
 }
 
+/** As variantes de um texto do conteúdo: a string, ou as três de pronome. */
+function variantsOf(text: ContentText): string[] {
+  return typeof text === 'string' ? [text] : [text.he, text.she, text.they];
+}
+
+/**
+ * As Variáveis do corretor da Fala (3.6), como o `StudentIdentity.variables` da
+ * API: o avatar e os gostos do perfil do Aluno. Nome e país ficam fora (o App
+ * os manda como token); o Visitante não tem nenhuma.
+ */
+function speechVars(student: MockStudent | null): Record<string, string> {
+  const vars: Record<string, string> = {};
+  if (!student) return vars;
+  for (const field of AVATAR_FIELDS) {
+    const value = student.avatar?.[field];
+    if (value) vars[`avatar.${field}`] = value;
+  }
+  for (const [item, preference] of Object.entries(student.likes ?? {})) vars[`likes.${item}`] = preference;
+  return vars;
+}
+
 /**
  * A Fala no corretor do mock, como o `Grader.speech` da API: tudo ou nada, um
  * item (a `activityKey`), transcrição em branco ou acima de 500 caracteres é
- * `400 INVALID_ANSWER`. O `expected` é o alvo cru, e vem sempre (o da API também).
+ * `400 INVALID_ANSWER`. As formas (alvo, alternativas e personalizadas, em
+ * todas as variantes) saem renderizadas com as Variáveis do corretor; o
+ * `expected` é a frase escolhida (3.6), crua, e vem sempre (o da API também).
  */
 function gradeSpeech(
   body: {
@@ -1443,8 +1531,9 @@ function gradeSpeech(
     answer?: { type?: unknown; transcript?: unknown };
   },
   who: Respondent,
-  key: { xp: number; target: string; forms: string[] },
+  key: SpeechKey,
   reveal: boolean,
+  student: MockStudent | null,
 ): { data: AttemptResult } {
   const activityKey = body.activityKey as string;
   const transcript = body.answer?.transcript;
@@ -1453,7 +1542,11 @@ function gradeSpeech(
   }
   if (!transcript.trim() || [...transcript].length > 500) throw new MockProblem(400, 'INVALID_ANSWER');
   if (reveal && !hasRecord(who, activityKey)) throw new MockProblem(409, 'ATTEMPT_REQUIRED');
-  const right = speechMatches(transcript, key.forms);
+  const vars = speechVars(student);
+  const forms = key.forms.flatMap(variantsOf).map((form) => renderPlain(form, vars));
+  const right = speechMatches(transcript, forms);
+  const pronoun = student ? pronounOf(student) : null;
+  const chosen = chooseVariant(chooseSpeechTarget(key, vars, pronoun).text, pronoun);
   const resultPct = right ? 100 : 0;
   const { receipt, xpAwarded } = reveal
     ? { receipt: undefined, xpAwarded: 0 }
@@ -1465,7 +1558,7 @@ function gradeSpeech(
       resultPct,
       xpAwarded,
       items: [{ itemKey: activityKey, correct: right }],
-      expected: { type: 'speech', transcript: key.target },
+      expected: { type: 'speech', transcript: chosen },
     },
   };
 }
