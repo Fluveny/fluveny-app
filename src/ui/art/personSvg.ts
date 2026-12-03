@@ -40,7 +40,7 @@ const WILSON =
   `<g fill="#C8502A"><circle cx="36" cy="44" r="11"/><circle cx="84" cy="44" r="11"/><circle cx="34" cy="64" r="10"/><circle cx="86" cy="64" r="10"/><circle cx="38" cy="80" r="8"/><circle cx="82" cy="80" r="8"/></g>` +
   bust(GREEN, ...SKIN_LT) +
   `<g fill="#C8502A"><circle cx="44" cy="34" r="12"/><circle cx="57" cy="28" r="13"/><circle cx="71" cy="29" r="12"/><circle cx="81" cy="38" r="10"/><circle cx="40" cy="46" r="7"/></g>` +
-  `<circle cx="38" cy="64" r="3.5" fill="${color.gold}"/><circle cx="82" cy="64" r="3.5" fill="${color.gold}"/><path d="M50 84 L60 94 L70 84" fill="none" stroke="#2E7D3A" stroke-width="3"/>${EYES}${SMILE}`;
+  `<circle cx="38" cy="60" r="3.5" fill="${color.gold}"/><circle cx="82" cy="60" r="3.5" fill="${color.gold}"/><path d="M50 84 L60 94 L70 84" fill="none" stroke="#2E7D3A" stroke-width="3"/>${EYES}${SMILE}`;
 
 /** Mr. Jones: idoso, careca, bigode branco, gravata-borboleta. */
 const JONES =

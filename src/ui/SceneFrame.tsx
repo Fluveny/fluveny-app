@@ -3,7 +3,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Alex } from './art/Alex';
 import { ALEX_VIEWBOX, type AlexPose } from './art/alexSvg';
-import { Backdrop, sceneOf, type SceneKey } from './art/Room';
+import { Backdrop, sceneOf, type SceneKey } from './art/Backdrop';
 import { color, rounded, scene, size, spacing } from './tokens';
 
 /** Altura da cena: 46% da tela, limitada a 300–420 dp (DESIGN.md, Layout & Spacing). */
