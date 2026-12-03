@@ -39,6 +39,7 @@ export function PlayerSheet({
     <FeedbackSheet
       key={sheet.tone}
       tone={sheet.tone}
+      title={sheet.title}
       result={sheet.result}
       xpGain={sheet.xpGain}
       expected={expected}

@@ -88,6 +88,10 @@ export type EvaluationOptions = Pick<ActivityProps, 'activity' | 'versionId' | '
   expectedLines: (expected: Answer) => ContentText[];
   /** A loja do Visitante (`deviceId` e recibos); nos testes, outra. */
   store?: VisitorStore;
+  /** O rótulo do VERIFICAR do rodapé; padrão {@link CHECK_LABEL} (SAVE PROFILE na ficha, 3.7). */
+  checkLabel?: string;
+  /** O título do Acerto no lugar de "Nice job!" ("Profile created!" na ficha, 3.7). */
+  correctTitle?: string;
 };
 
 /** O `deviceId` do aparelho; se a loja falhar, a Tentativa vai sem ele (corrigida, sem recibo). */
@@ -155,6 +159,8 @@ export function useEvaluation({
   trigger = 'footer',
   heard = null,
   store = visitorStore,
+  checkLabel = CHECK_LABEL,
+  correctTitle,
 }: EvaluationOptions) {
   const [state, setState] = useState<State>(INITIAL);
   const current = useRef(state);
@@ -295,7 +301,7 @@ export function useEvaluation({
       // Disparo pela Atividade: o rodapé é dela enquanto o aluno responde.
       if (trigger === 'activity') return;
       setFooter({
-        label: CHECK_LABEL,
+        label: checkLabel,
         disabled: !answer,
         busy: phase === 'checking',
         onPress: () => void check(),
@@ -314,6 +320,7 @@ export function useEvaluation({
       sheet = {
         ...shared,
         tone: 'correct',
+        ...(correctTitle ? { title: correctTitle } : {}),
         // O selo "+XP" só na primeira tentativa, e se ela rendeu XP.
         ...(attempts === 1 && firstXp ? { xpGain: firstXp } : {}),
         justifications: justificationsOf(result),
@@ -360,6 +367,8 @@ export function useEvaluation({
     setSheet,
     trigger,
     heard,
+    checkLabel,
+    correctTitle,
   ]);
 
   return {

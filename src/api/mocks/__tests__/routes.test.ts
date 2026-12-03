@@ -10,6 +10,7 @@ import {
   markMockConfirmationOverdue,
   mockPasswordResetToken,
   MOCK_AVATAR,
+  MOCK_GAPS_PROFILE,
   MOCK_SWIPE,
   MOCK_SPEECH_COFFEE,
   MOCK_SPEECH_RECEPTIONIST,
@@ -1686,5 +1687,144 @@ describe('mock das Falas com escolhas (3.6)', () => {
   it('Visitante: sem Variáveis, o expected é a reserva', async () => {
     const result = await visitorSpeak(MOCK_SPEECH_RECEPTIONIST.activityKey, 'nice to meet you');
     expect(result).toMatchObject({ resultPct: 100, expected: { transcript: MOCK_SPEECH_RECEPTIONIST.target } });
+  });
+});
+
+describe('mock do perfil acadêmico final (3.7)', () => {
+  const KEYS = MOCK_GAPS_PROFILE.items.map((item) => item.itemKey);
+  const answer = (...values: string[]) => ({
+    type: 'gaps' as const,
+    items: KEYS.map((itemKey, i) => ({ itemKey, value: values[i]! })),
+  });
+  const studentFill = (...values: string[]) =>
+    Promise.resolve()
+      .then(() =>
+        mockRoutes['/api/v1/students/me/attempts'].post(
+          new Request('http://mock/api/v1/students/me/attempts', {
+            method: 'POST',
+            headers: { 'X-Fluveny-Client': 'web' },
+            body: JSON.stringify({
+              attemptId: randomUUID(),
+              versionId: MOCK_VERSION_ID,
+              activityKey: MOCK_GAPS_PROFILE.activityKey,
+              type: 'gaps',
+              answer: answer(...values),
+              studyTimeMs: 1000,
+            }),
+          }),
+        ),
+      )
+      .then((response) => response.data);
+  const studentReveal = (...values: string[]) =>
+    Promise.resolve()
+      .then(() =>
+        mockRoutes['/api/v1/students/me/attempts/reveal'].post(
+          new Request('http://mock/api/v1/students/me/attempts/reveal', {
+            method: 'POST',
+            headers: { 'X-Fluveny-Client': 'web' },
+            body: JSON.stringify({
+              attemptId: randomUUID(),
+              versionId: MOCK_VERSION_ID,
+              activityKey: MOCK_GAPS_PROFILE.activityKey,
+              type: 'gaps',
+              answer: answer(...values),
+              studyTimeMs: 1000,
+            }),
+          }),
+        ),
+      )
+      .then((response) => response.data);
+  const visitorFill = (...values: string[]) =>
+    send('/api/v1/visitor/attempts', {
+      attemptId: randomUUID(),
+      deviceId: DEVICE,
+      versionId: MOCK_VERSION_ID,
+      activityKey: MOCK_GAPS_PROFILE.activityKey,
+      type: 'gaps',
+      answer: answer(...values),
+      studyTimeMs: 1000,
+    });
+  const choose = (route: '/api/v1/students/me/avatar-choices' | '/api/v1/students/me/swipe-choices', body: unknown) =>
+    Promise.resolve().then(() =>
+      mockRoutes[route].put(new Request('http://mock', { method: 'PUT', body: JSON.stringify(body) })),
+    );
+  const avatar = (hair: string, eyes: string) =>
+    choose('/api/v1/students/me/avatar-choices', {
+      versionId: MOCK_VERSION_ID,
+      activityKey: MOCK_AVATAR.activityKey,
+      skinTone: 'brown',
+      height: 'tall',
+      hair,
+      eyes,
+    });
+  const likes = (choices: Record<string, 'like' | 'dislike'>) =>
+    choose('/api/v1/students/me/swipe-choices', {
+      versionId: MOCK_VERSION_ID,
+      activityKey: MOCK_SWIPE.activityKey,
+      choices,
+    });
+
+  beforeEach(() => {
+    resetMockStudents();
+    resetMockStudentRecords();
+    resetMockVisitorRecords();
+  });
+
+  it('o Estágio choice-variants fecha com a ficha profile, sem accepted nem personalized na visão', () => {
+    const variants = mockRoutes['/api/v1/units/{unitKey}/stages/{stageKey}'].get(
+      new Request(`http://mock/api/v1/units/unit-1/stages/${CHOICE_VARIANTS_STAGE_KEY}`),
+    ).data;
+    expect(variants.activities.at(-1)).toEqual(MOCK_GAPS_PROFILE);
+    expect(MOCK_GAPS_PROFILE).toMatchObject({ type: 'gaps', profile: true, mode: 'bank', title: 'Student profile' });
+    expect(JSON.stringify(MOCK_GAPS_PROFILE)).not.toMatch(/accepted|personalized|avatar\.|likes\./);
+    // O banco tem todas as opções de cabelo e olhos do Avatar do mock.
+    const bank = new Set(MOCK_GAPS_PROFILE.bank!.map((word) => word.text));
+    for (const feature of MOCK_AVATAR.features.filter((each) => ['hair', 'eyes'].includes(each.field))) {
+      for (const option of feature.options) expect(bank).toContain(option.value);
+    }
+  });
+
+  it('certo: o cabelo, os olhos e um gosto do Aluno; o expected traz as entradas cruas', async () => {
+    await signupMock(ADULT);
+    await avatar('curly', 'green');
+    await likes({ coffee: 'dislike', tea: 'like', cake: 'like', orangeJuice: 'dislike', sandwich: 'like' });
+    const right = await studentFill('{name}', 'curly', 'green', 'cake');
+    expect(right.resultPct).toBe(100);
+    expect(right.expected).toEqual(answer('{name}', '{avatar.hair}', '{avatar.eyes}', 'tea'));
+    // Os dois gostos marcados valem.
+    expect((await studentFill('{name}', 'curly', 'green', 'tea')).resultPct).toBe(100);
+  });
+
+  it('errado com reserva: com o avatar, outra opção do banco erra (a reserva não vale)', async () => {
+    await signupMock(ADULT);
+    await avatar('curly', 'green');
+    const wrong = await studentFill('Alex', 'long and blond', 'brown', 'coffee');
+    expect(wrong.items.map((item) => item.correct)).toEqual([false, false, false, true]);
+    expect(wrong.resultPct).toBe(25);
+    const revealed = await studentReveal('Alex', 'long and blond', 'brown', 'coffee');
+    // Sem gostos, o "I like" fica com a reserva.
+    expect(revealed.expected).toEqual(answer('{name}', '{avatar.hair}', '{avatar.eyes}', 'coffee'));
+  });
+
+  it('gostos: o que o Aluno não marcou como like erra, mesmo estando na reserva', async () => {
+    await signupMock(ADULT);
+    await likes({ coffee: 'like', tea: 'dislike', cake: 'dislike', orangeJuice: 'dislike', sandwich: 'like' });
+    const result = await studentFill('{name}', 'curly', 'blue', 'tea');
+    // Sem avatar, cabelo e olhos acertam pela reserva; o "tea" (dislike) erra.
+    expect(result.items.map((item) => item.correct)).toEqual([true, true, true, false]);
+  });
+
+  it('sem avatar nem gostos: acerta pela reserva; o expected é a primeira aceita', async () => {
+    await signupMock(ADULT);
+    const result = await studentFill('{name}', 'long and blond', 'blue', 'tea');
+    expect(result.resultPct).toBe(100);
+    expect(result.expected).toEqual(answer('{name}', 'short and black', 'brown', 'coffee'));
+  });
+
+  it('Visitante: sem Variáveis, a reserva', async () => {
+    const result = await visitorFill('{name}', 'curly', 'green', 'cake');
+    expect(result).toMatchObject({ resultPct: 100, expected: answer('{name}', 'short and black', 'brown', 'coffee') });
+    const alex = await visitorFill('Alex', 'curly', 'green', 'cake');
+    expect(alex.items[0]).toMatchObject({ correct: false });
   });
 });
