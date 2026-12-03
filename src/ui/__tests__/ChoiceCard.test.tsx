@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { CARD_TONES } from '../Card';
 import { ChoiceCard, choiceLetter, type ChoiceState } from '../ChoiceCard';
@@ -94,5 +94,29 @@ describe('ChoiceCard (alternativa A–D)', () => {
     const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
     await expect(render(<ChoiceCard index={4} label="E" onPress={() => {}} />)).rejects.toThrow(/A–D/);
     spy.mockRestore();
+  });
+
+  it('image (Guess Who, 3.1): desenha a imagem e o texto; o leitor ouve a letra e o label com o alt', async () => {
+    await render(
+      <ChoiceCard
+        index={0}
+        label="A young man with short hair, Tom"
+        image={<View testID="art" />}
+        text={<Text>Tom</Text>}
+        onPress={() => {}}
+      />,
+    );
+    expect(screen.getByTestId('art')).toBeTruthy();
+    expect(screen.getByText('Tom')).toBeTruthy();
+    expect(screen.getByRole('button').props.accessibilityLabel).toBe('A, A young man with short hair, Tom');
+  });
+
+  it('image sem text: só a imagem, sem repetir o label na tela', async () => {
+    await render(
+      <ChoiceCard index={1} label="A woman with long hair" image={<View testID="art" />} onPress={() => {}} />,
+    );
+    expect(screen.getByTestId('art')).toBeTruthy();
+    expect(screen.queryByText('A woman with long hair')).toBeNull();
+    expect(screen.getByRole('button', { name: 'B, A woman with long hair' })).toBeTruthy();
   });
 });

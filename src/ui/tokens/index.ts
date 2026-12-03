@@ -169,6 +169,8 @@ export const size = {
   alexInScene: 205,
   /** Selo da letra A–D da alternativa [ASSUMPTION: 30, como no protótipo]. */
   choiceLetter: 30,
+  /** Imagem da opção do Guess Who no `ChoiceCard` [ASSUMPTION: 96; o DESIGN.md não fixa]. */
+  choiceImage: 96,
   /** Cantos do topo da folha branca da boas-vindas (DESIGN.md, Shapes: 30–32 px; 32 como no protótipo). */
   welcomeSheetRadius: 32,
   /** Bloco do ícone da folha de feedback (`feedback-sheet.iconTile`). */

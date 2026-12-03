@@ -7,16 +7,17 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { messageFor, NETWORK_ERROR } from '../../api/errors';
 import { mockResponse } from '../../api/mocks/handlers';
-import { mockRoutes, resetMockVisitorRecords } from '../../api/mocks/routes';
+import { CHOICE_VARIANTS_STAGE_KEY, mockRoutes, resetMockVisitorRecords } from '../../api/mocks/routes';
 import * as sentry from '../../observability/sentry';
 import { ExpressionsProvider } from '../../renderer';
-import { EXPECTED_LABEL, FEEDBACK_TITLES, WRONG_MESSAGE } from '../../ui';
-import { color } from '../../ui/tokens';
+import { CARD_TONES, EXPECTED_LABEL, FEEDBACK_TITLES, WRONG_MESSAGE } from '../../ui';
+import { touchHeight } from '../../test-utils/kit';
+import { color, size } from '../../ui/tokens';
 import { visitorStore } from '../../visitor/store';
 import { clearVisitorCache } from '../../visitor/useVisitor';
 import { OFFLINE_LABEL, PlayerFrame } from '../PlayerFrame';
 import type { ActivityResult, ActivityView, FooterAction, SheetSpec } from '../registry';
-import { ChoiceActivity } from '../types/ChoiceActivity';
+import { CHOICE_MODE_TAGS, ChoiceActivity } from '../types/ChoiceActivity';
 import { CHECK_LABEL, CONTINUE_LABEL, RETRY_LABEL, REVEAL_LABEL } from '../useEvaluation';
 
 jest.mock('../../observability/sentry', () => {
@@ -642,5 +643,125 @@ describe('recibos e attemptId (1.12)', () => {
       const raw = JSON.stringify(body);
       for (const secret of ['Júlia', 'Brasil', 'antes', receipt]) expect(raw).not.toContain(secret);
     }
+  });
+});
+
+// Matriz da 3.1: as variantes Q&A, V/F e Guess Who, no Estágio das variantes do mock.
+const VARIANTS = mockRoutes['/api/v1/units/{unitKey}/stages/{stageKey}'].get(
+  new Request(`http://mock/api/v1/units/unit-1/stages/${CHOICE_VARIANTS_STAGE_KEY}`),
+).data;
+const variant = (name: NonNullable<ChoiceView['variant']>) =>
+  VARIANTS.activities.find(
+    (activity): activity is ChoiceView => activity.type === 'choice' && activity.variant === name,
+  )!;
+const QA = variant('qa');
+const TRUE_FALSE_VIEW = variant('truefalse');
+const GUESS_WHO = variant('guesswho');
+/** Emoji em qualquer ponto do texto (NFR23: nenhuma opção é emoji). */
+const EMOJI = /\p{Extended_Pictographic}/u;
+
+const trueFalse = (item: number, key: 'true' | 'false') =>
+  screen.getByTestId(`choice-${TRUE_FALSE_VIEW.items[item]!.itemKey}-${key}`);
+
+describe('Escolha: Q&A, V/F e Guess Who (3.1)', () => {
+  it('Escolha antiga, sem variant: VOCAB MODE, igual à 1.11', async () => {
+    expect(THREE.variant).toBeUndefined();
+    await open(THREE);
+    expect(screen.getByLabelText(CHOICE_MODE_TAGS.vocab)).toBeTruthy();
+    expect(screen.queryByLabelText('Q&A')).toBeNull();
+  });
+
+  it('variant que o App não conhece cai no Vocab Mode', async () => {
+    await open({ ...THREE, variant: 'mystery' } as unknown as ChoiceView);
+    expect(screen.getByLabelText('VOCAB MODE')).toBeTruthy();
+  });
+
+  it('Q&A: tag Q&A, alternativas A–D e escolha única por pergunta', async () => {
+    await open(QA);
+    expect(screen.getByLabelText('Q&A')).toBeTruthy();
+    expect(screen.queryByLabelText('VOCAB MODE')).toBeNull();
+    for (const letter of ['A', 'B', 'C', 'D']) expect(option(QA, 0, letter)).toBeTruthy();
+    expect(label(QA, 0, 'A')).toBe("A, He's from the USA.");
+    await pick(QA, 0, 'B');
+    await pick(QA, 0, 'A');
+    expect(option(QA, 0, 'A').props.accessibilityState).toMatchObject({ selected: true });
+    expect(option(QA, 0, 'B').props.accessibilityState).toMatchObject({ selected: false });
+    await verify();
+    expect(await screen.findByText(FEEDBACK_TITLES.correct)).toBeTruthy();
+  });
+
+  it('V/F: GAME TIME, TRUE/FALSE de 48 dp por afirmação, rótulo com a afirmação e a escolha', async () => {
+    await open(TRUE_FALSE_VIEW);
+    expect(screen.getByLabelText('GAME TIME')).toBeTruthy();
+    expect(screen.queryByTestId(`choice-${TRUE_FALSE_VIEW.items[0]!.itemKey}-A`)).toBeNull();
+    for (const [i, item] of TRUE_FALSE_VIEW.items.entries()) {
+      expect(screen.getByText(item.question as string)).toBeTruthy();
+      expect(trueFalse(i, 'true').props.accessibilityLabel).toBe(`${item.question as string}, TRUE`);
+      expect(trueFalse(i, 'false').props.accessibilityLabel).toBe(`${item.question as string}, FALSE`);
+      expect(touchHeight(trueFalse(i, 'true'))).toBeGreaterThanOrEqual(size.touchMin);
+    }
+    expect(button(CHECK_LABEL)).toBeDisabled();
+    await fireEvent.press(trueFalse(0, 'false'));
+    await fireEvent.press(trueFalse(0, 'true'));
+    expect(trueFalse(0, 'true')).toBeSelected();
+    expect(trueFalse(0, 'false')).not.toBeSelected();
+    expect(button(CHECK_LABEL)).toBeDisabled();
+  });
+
+  it('V/F: 3 afirmações e 2 certas são 3 Itens e 67%; a errada em vermelho; Tentar de novo e See answer da 1.11', async () => {
+    const { advance } = await open(TRUE_FALSE_VIEW);
+    for (const i of [0, 1, 2]) await fireEvent.press(trueFalse(i, 'true'));
+    await verify();
+    expect(await screen.findByText(FEEDBACK_TITLES.wrong)).toBeTruthy();
+    expect(screen.getByText('Result: 2 of 3 items · 67%')).toBeTruthy();
+    expect((bodies[0] as { answer: unknown }).answer).toEqual({
+      type: 'choice',
+      items: TRUE_FALSE_VIEW.items.map((item) => ({ itemKey: item.itemKey, optionKey: 'true' })),
+    });
+    const wrong = trueFalse(1, 'true');
+    expect(wrong.props.accessibilityLabel).toBe(`${TRUE_FALSE_VIEW.items[1]!.question as string}, TRUE, wrong`);
+    expect(StyleSheet.flatten(wrong.props.style)).toEqual(
+      expect.objectContaining({ backgroundColor: CARD_TONES.wrong.background }),
+    );
+    expect(trueFalse(0, 'true').props.accessibilityLabel).toContain('right');
+
+    // Tentar de novo: as certas ficam e travam; a errada volta a ser escolhida.
+    await fireEvent.press(button(RETRY_LABEL));
+    expect(trueFalse(0, 'false')).toBeDisabled();
+    expect(trueFalse(1, 'true')).not.toBeSelected();
+    expect(trueFalse(1, 'false')).toBeEnabled();
+    await fireEvent.press(trueFalse(1, 'true'));
+    await verify();
+    expect(await screen.findByText(FEEDBACK_TITLES.wrong)).toBeTruthy();
+
+    // See answer: a certa em turquesa e a linha esperada diz TRUE/FALSE.
+    await fireEvent.press(button(REVEAL_LABEL));
+    expect(await screen.findByText(FEEDBACK_TITLES.review)).toBeTruthy();
+    expect(screen.getByText('2. FALSE')).toBeTruthy();
+    expect(trueFalse(1, 'false').props.accessibilityLabel).toContain('right');
+    await fireEvent.press(button(CONTINUE_LABEL));
+    expect(advance).toHaveBeenCalledWith({ outcome: 'completed', xp: 7, resultPct: 67 });
+  });
+
+  it('Guess Who: GUESS WHO, imagem no cartão anunciada pelo alt, sem emoji; mediaKey fora do registro mostra o alt', async () => {
+    await open(GUESS_WHO);
+    expect(screen.getByLabelText('GUESS WHO')).toBeTruthy();
+    const [known, unknown] = GUESS_WHO.items[0]!.options;
+    expect(label(GUESS_WHO, 0, 'A')).toBe(`A, ${known!.alt as string}`);
+    expect(label(GUESS_WHO, 0, 'B')).toBe(`B, ${unknown!.alt as string}, ${unknown!.text as string}`);
+    const image = screen.getByTestId(`choice-${GUESS_WHO.items[0]!.itemKey}-A-image`);
+    expect(image.props.accessibilityRole).toBe('image');
+    expect(image.props.accessibilityLabel).toBe(known!.alt);
+    // Chave fora do registro: o alt em texto, sem quebrar a tela.
+    expect(screen.getByTestId(`choice-${GUESS_WHO.items[0]!.itemKey}-B-image-missing`)).toHaveTextContent(
+      unknown!.alt as string,
+    );
+    expect(screen.queryAllByText(EMOJI, { includeHiddenElements: true })).toHaveLength(0);
+    expect(screen.queryAllByLabelText(EMOJI, { includeHiddenElements: true })).toHaveLength(0);
+    await pick(GUESS_WHO, 0, 'B');
+    await verify();
+    expect(await screen.findByText(FEEDBACK_TITLES.wrong)).toBeTruthy();
+    await fireEvent.press(button(REVEAL_LABEL));
+    expect(await screen.findByText(`A, ${known!.alt as string}`)).toBeTruthy();
   });
 });
