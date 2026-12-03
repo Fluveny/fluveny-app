@@ -149,6 +149,14 @@ describe('Diálogo: cena e falas', () => {
     expect(within(line('l3')!).getByText('Welcome!')).toBeTruthy();
   });
 
+  it('scene do conteúdo (3.8): office desenha o Admissions Office; sem scene, o quarto', async () => {
+    await open({ ...THREE, scene: 'office' });
+    expect(
+      within(screen.getByTestId('dialogue-scene')).getByTestId('office', { includeHiddenElements: true }),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('room', { includeHiddenElements: true })).toBeNull();
+  });
+
   it('sem pergunta: as falas entram a 0, 650 e 1300 ms; depois, CONTINUAR liberado e conclui com viewed', async () => {
     reduceMotion = false;
     jest.useFakeTimers();

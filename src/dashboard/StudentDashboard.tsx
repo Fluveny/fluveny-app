@@ -20,6 +20,7 @@ import {
   focusUnit,
   useDashboard,
   type Dashboard,
+  type DashboardNext,
   type DashboardStage,
   type DashboardUnit,
 } from './dashboard';
@@ -53,6 +54,12 @@ export const spokenStages = (done: number, total: number) => `Stages: ${done} of
 export const spokenResult = (pct: number) => `Average result: ${pct}%`;
 export const UNIT_PROGRESS_LABEL = 'Stages completed';
 export const LOCKED_HINT = 'Finish the previous stage to unlock.';
+/** A Atividade nova num Estágio já concluído (3.8, AD-9, FR-29). [ASSUMPTION: copy] */
+export const OPTIONAL_LINE = 'New activity · optional';
+export const OPTIONAL_TRY = 'TRY IT';
+/** O que o leitor de tela ouve do TRY IT, para saber de qual Estágio é. */
+export const optionalLabel = (number: number, title: string) =>
+  `Try the new optional activity in stage ${number}, ${title}`;
 
 /** O eyebrow do cartão da Unidade: "UNIT 1 · 0 OF 1 STAGES". */
 export const unitEyebrow = (unit: DashboardUnit) =>
@@ -217,6 +224,9 @@ function DashboardBody({
               next={unit.next?.stageKey === stage.stageKey ? unit.next : undefined}
               online={online}
               onOpen={() => open(playerHref({ unidade: unit.unitKey, estagio: stage.stageKey }))}
+              onOptional={(optional) =>
+                open(playerHref({ unidade: unit.unitKey, estagio: optional.stageKey, atividade: optional.activityKey }))
+              }
             />
           ))
         : null}
@@ -308,7 +318,9 @@ function Stat({ label, value, spoken }: { label: string; value: string; spoken: 
 /**
  * O Cartão de Estágio (UX-DR47, UX-DR48): o atual em azul com o número, o
  * concluído com ✓ em turquesa (os dois tocáveis, abrem do início) e o
- * bloqueado com cadeado a 60%, sem toque.
+ * bloqueado com cadeado a 60%, sem toque. O concluído com `optionalNext` (3.8)
+ * ganha embaixo a linha "New activity · optional" e o TRY IT, que abre o player
+ * nessa Atividade; fica fora do cartão, que é um toque só para o leitor de tela.
  */
 function StageCard({
   number,
@@ -317,6 +329,7 @@ function StageCard({
   next,
   online,
   onOpen,
+  onOptional,
 }: {
   number: number;
   stage: DashboardStage;
@@ -324,6 +337,7 @@ function StageCard({
   next: DashboardUnit['next'];
   online: boolean;
   onOpen: () => void;
+  onOptional: (optional: DashboardNext) => void;
 }) {
   const content = useMemo(
     () => (
@@ -356,7 +370,7 @@ function StageCard({
       </View>
     );
   }
-  return (
+  const card = (
     <Card
       tone={stage.state === 'CURRENT' ? 'selected' : 'neutral'}
       onPress={onOpen}
@@ -366,6 +380,25 @@ function StageCard({
     >
       {content}
     </Card>
+  );
+  const optional = stage.state === 'COMPLETED' ? stage.optionalNext : undefined;
+  if (!optional) return card;
+  return (
+    <View style={styles.stageGroup}>
+      {card}
+      <View style={styles.optionalRow} testID={`stage-optional-${stage.stageKey}`}>
+        <Text style={[styles.meta, styles.optionalLine]}>{OPTIONAL_LINE}</Text>
+        <Button
+          label={OPTIONAL_TRY}
+          variant="ghost"
+          small
+          disabled={!online}
+          onPress={() => onOptional(optional)}
+          accessibilityLabel={optionalLabel(number, title)}
+          testID={`stage-optional-try-${stage.stageKey}`}
+        />
+      </View>
+    </View>
   );
 }
 
@@ -411,6 +444,9 @@ const styles = StyleSheet.create({
   stageTitle: { ...typography.item, color: color.ink },
   meta: { ...typography.meta, color: color.mutedStrong },
   locked: { opacity: LOCKED_OPACITY },
+  stageGroup: { gap: spacing[2] },
+  optionalRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: spacing[2] },
+  optionalLine: { flex: 1 },
   failure: { gap: spacing[3], paddingVertical: spacing[4] },
   failureText: { ...typography.bodyStrong, color: color.ink, textAlign: 'center' },
 });
