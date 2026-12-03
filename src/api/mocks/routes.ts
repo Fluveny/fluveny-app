@@ -106,6 +106,12 @@
 // atual (400 `CURRENT_PASSWORD_INVALID`), apaga a conta e encerra a sessão.
 // `forceMockAccount` força o 429; `forceMockDeletion` força o 503
 // `ACCOUNT_DELETION_FAILED` ou o 404 (conta já excluída), sem apagar nada.
+//
+// Leitura (3.3): o Estágio `choice-variants` abre com o diário de Alex
+// (`MOCK_READING_DIARY`, com `{name}`, variantes de pronome, uma Expressão Útil
+// e a assinatura), seguido de uma Escolha, e traz os cartazes
+// (`MOCK_READING_POSTERS`, a arte `test-person` e uma chave fora do registro) e
+// o dicionário (`MOCK_READING_DICTIONARY`). A `reading` aceita `VIEWED`.
 import mockCountries from '../../player/countries.json';
 import type { components, paths } from '../schema';
 
@@ -189,6 +195,7 @@ type GapsView = components['schemas']['GapsActivityStudentView'];
 type FreeView = components['schemas']['FreeActivityStudentView'];
 type GrammarView = components['schemas']['GrammarActivityStudentView'];
 type AvatarView = components['schemas']['AvatarActivityStudentView'];
+type ReadingView = components['schemas']['ReadingActivityStudentView'];
 type ActivityView =
   | ChoiceView
   | DialogueView
@@ -199,7 +206,8 @@ type ActivityView =
   | GapsView
   | FreeView
   | GrammarView
-  | AvatarView;
+  | AvatarView
+  | ReadingView;
 type UsefulExpression = components['schemas']['UsefulExpressionStudentView'];
 type AttemptResult = components['schemas']['AttemptResult'];
 type CompletionResult = components['schemas']['CompletionResult'];
@@ -344,6 +352,7 @@ const ALLOWED_COMPLETION: Partial<Record<ActivityView['type'], string>> = {
   free: 'VIEWED',
   grammar: 'VIEWED',
   avatar: 'VIEWED',
+  reading: 'VIEWED',
 };
 
 /** Gabarito da Fala no mock: as formas aceitas (alvo e alternativas) e o XP. */
@@ -731,8 +740,81 @@ export const MOCK_AVATAR: AvatarView = {
 };
 
 /**
- * O Estágio só do mock com os Tipos do Épico 3: as variantes da Escolha (3.1)
- * e o Avatar (3.2), para vê-los no web. Fica em `GET /units/unit-1`, mas não no
+ * A Leitura em texto corrido (3.3): o diário de Alex, parecido com a fixture da API
+ * (`reading-student-view-full.json`), com `{name}`, variantes de pronome, uma
+ * Expressão Útil da Unidade e a assinatura.
+ */
+export const MOCK_READING_DIARY: ReadingView = {
+  activityKey: 'alex-diary',
+  type: 'reading',
+  title: "Alex's Diary",
+  paragraphs: [
+    'Dear Diary, today was my first day in college.',
+    {
+      he: 'I met my roommate, {name}. He is from {country}. [[Nice to meet you|nice-to-meet-you]]!',
+      she: 'I met my roommate, {name}. She is from {country}. [[Nice to meet you|nice-to-meet-you]]!',
+      they: 'I met my roommate, {name}. They are from {country}. [[Nice to meet you|nice-to-meet-you]]!',
+    },
+    'Tomorrow I want to visit the library.',
+  ],
+  signature: 'Alex',
+};
+
+/** A Leitura em cartazes (3.3): três pessoas, a arte de teste e uma chave fora do registro. */
+export const MOCK_READING_POSTERS: ReadingView = {
+  activityKey: 'campus-posters',
+  type: 'reading',
+  title: 'People on campus',
+  posters: [
+    {
+      posterKey: 'poster-sam',
+      name: 'Sam',
+      text: 'Sam is a freshman. He is from Canada and he wants to be a teacher.',
+      mediaKey: 'test-person',
+      alt: 'A young man with short brown hair and a teal T-shirt.',
+      attribution: 'Illustration: Fluveny',
+    },
+    {
+      posterKey: 'poster-maya',
+      name: 'Maya',
+      text: 'Maya is a sophomore. She is from Japan and she studies music.',
+      mediaKey: 'mock-unknown',
+      alt: 'A woman with long black hair.',
+    },
+    {
+      posterKey: 'poster-leo',
+      name: 'Leo',
+      text: 'Leo is a junior. He is from Brazil and he likes coffee.',
+      mediaKey: 'test-person',
+      alt: 'A smiling student with short brown hair.',
+    },
+  ],
+};
+
+/** A Leitura em dicionário (3.3): profissões em verbetes. */
+export const MOCK_READING_DICTIONARY: ReadingView = {
+  activityKey: 'jobs-dictionary',
+  type: 'reading',
+  title: 'Jobs',
+  entries: [
+    {
+      entryKey: 'engineer',
+      term: 'Engineer',
+      meaning: 'A person who designs and builds machines, roads or systems.',
+      examples: ['Alex wants to be an engineer.'],
+    },
+    {
+      entryKey: 'teacher',
+      term: 'Teacher',
+      meaning: 'A person who teaches at a school or college.',
+      examples: ['Mrs. Wilson is a teacher.', '{name}, is your teacher nice?'],
+    },
+  ],
+};
+
+/**
+ * O Estágio só do mock com os Tipos do Épico 3: as variantes da Escolha (3.1),
+ * o Avatar (3.2) e a Leitura (3.3, o diário seguido de uma Escolha), para vê-los no web. Fica em `GET /units/unit-1`, mas não no
  * painel, e abre como Aluno em `/player?unidade=unit-1&estagio=choice-variants`.
  * O Guess Who usa a arte de teste (`test-person`) e uma chave fora do registro,
  * que mostra o `alt`.
@@ -740,6 +822,7 @@ export const MOCK_AVATAR: AvatarView = {
 export const CHOICE_VARIANTS_STAGE_KEY = 'choice-variants';
 const CHOICE_VARIANTS_TITLE = 'Choice variants';
 const choiceVariantActivities: ActivityView[] = [
+  MOCK_READING_DIARY,
   choice(
     'qa-choice',
     'Questions and answers',
@@ -815,6 +898,8 @@ const choiceVariantActivities: ActivityView[] = [
     undefined,
     'guesswho',
   ),
+  MOCK_READING_POSTERS,
+  MOCK_READING_DICTIONARY,
   MOCK_AVATAR,
 ];
 

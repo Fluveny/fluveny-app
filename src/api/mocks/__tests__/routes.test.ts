@@ -11,6 +11,9 @@ import {
   mockPasswordResetToken,
   MOCK_AVATAR,
   MOCK_CREATED,
+  MOCK_READING_DIARY,
+  MOCK_READING_DICTIONARY,
+  MOCK_READING_POSTERS,
   MOCK_NO_CONTENT,
   MOCK_METHODS,
   mockConfirmationToken,
@@ -911,6 +914,39 @@ describe('recibos do mock (1.12)', () => {
       code: 'COMPLETION_NOT_ALLOWED',
     });
     expect(await complete(body)).toEqual({ outcome: 'VIEWED', xpAwarded: 0, receipt: expect.any(String) });
+  });
+
+  it('Leitura (3.3): o Estágio choice-variants abre com o diário seguido de uma Escolha; VIEWED com recibo, SKIPPED 409', async () => {
+    const variants = mockRoutes['/api/v1/units/{unitKey}/stages/{stageKey}'].get(
+      new Request(`http://mock/api/v1/units/unit-1/stages/${CHOICE_VARIANTS_STAGE_KEY}`),
+    ).data;
+    expect(variants.activities.slice(0, 2).map((activity) => activity.type)).toEqual(['reading', 'choice']);
+    expect(variants.activities[0]).toBe(MOCK_READING_DIARY);
+    expect(variants.activities).toEqual(expect.arrayContaining([MOCK_READING_POSTERS, MOCK_READING_DICTIONARY]));
+    // Exatamente uma forma por Leitura, como a READING_SHAPE_MISMATCH da API.
+    for (const reading of [MOCK_READING_DIARY, MOCK_READING_POSTERS, MOCK_READING_DICTIONARY]) {
+      expect([reading.paragraphs, reading.posters, reading.entries].filter(Boolean)).toHaveLength(1);
+    }
+    const unit = mockRoutes['/api/v1/units/{unitKey}'].get(new Request('http://mock')).data;
+    const known = new Set(unit.usefulExpressions.map((entry) => entry.expressionKey));
+    const used = [...JSON.stringify(MOCK_READING_DIARY).matchAll(/\[\[[^|\]]+\|([^\]]+)\]\]/g)].map((m) => m[1]);
+    expect(used.length).toBeGreaterThan(0);
+    expect(used.filter((key) => !known.has(key!))).toEqual([]);
+    for (const reading of [MOCK_READING_DIARY, MOCK_READING_POSTERS, MOCK_READING_DICTIONARY]) {
+      const body = {
+        attemptId: randomUUID(),
+        deviceId: DEVICE,
+        versionId: variants.versionId,
+        activityKey: reading.activityKey,
+        outcome: 'VIEWED',
+        studyTimeMs: 0,
+      };
+      await expect(complete({ ...body, outcome: 'SKIPPED' })).rejects.toMatchObject({
+        status: 409,
+        code: 'COMPLETION_NOT_ALLOWED',
+      });
+      expect(await complete(body)).toEqual({ outcome: 'VIEWED', xpAwarded: 0, receipt: expect.any(String) });
+    }
   });
 
   it('Expressões Úteis (1.14): toda chave [[…|chave]] do Estágio está nas usefulExpressions da Unidade', () => {

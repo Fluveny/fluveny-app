@@ -9,6 +9,8 @@ import { color, edge, fontFamily, rounded, size, solid, spacing, typography } fr
 
 /** O eyebrow do cartão de dicionário (DESIGN.md, Components). */
 export const EXPRESSION_EYEBROW = 'USEFUL EXPRESSION';
+/** O eyebrow dos verbetes da Leitura em dicionário (3.3). */
+export const DICTIONARY_EYEBROW = 'DICTIONARY';
 
 /** O que o cartão mostra: a Expressão Útil da Unidade, crua. */
 export type ExpressionEntry = {
@@ -24,6 +26,8 @@ export type ExpressionCardProps = {
   pronoun?: Pronoun | null;
   /** O `Text` do termo (o título), para a folha mover o foco até ele. */
   headerRef?: Ref<ComponentRef<typeof Text>>;
+  /** O eyebrow acima do termo; padrão {@link EXPRESSION_EYEBROW} (a Leitura em dicionário usa `DICTIONARY`, 3.3). */
+  eyebrow?: string;
   testID?: string;
 };
 
@@ -44,6 +48,7 @@ export function ExpressionCard({
   vars,
   pronoun,
   headerRef,
+  eyebrow = EXPRESSION_EYEBROW,
   testID = 'expression-card',
 }: ExpressionCardProps) {
   const examples = Array.isArray(expression.examples) ? expression.examples : [];
@@ -54,7 +59,7 @@ export function ExpressionCard({
           <Icon name="book" size={BOOK_ICON} color={color.surface} />
         </View>
         <View style={styles.headText}>
-          <Text style={styles.eyebrow}>{EXPRESSION_EYEBROW}</Text>
+          <Text style={styles.eyebrow}>{eyebrow}</Text>
           <RenderedText
             ref={headerRef}
             // No web, o título recebe o foco da folha sem entrar na ordem do Tab.
