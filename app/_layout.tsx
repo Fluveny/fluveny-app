@@ -67,6 +67,8 @@ export function RootStack() {
         <Stack.Screen name="(public)/redefinir-senha" />
         {/* A Conta (2.9), logada, e o link da troca de e-mail: pública, com ou sem sessão. */}
         <Stack.Screen name="(student)/conta" />
+        {/* A pesquisa de satisfação (3.10), logada. */}
+        <Stack.Screen name="(student)/pesquisa" />
         <Stack.Screen name="(public)/confirmar-novo-email" />
         {/* Catálogo do kit (1.8): só abre com __DEV__; no release, redireciona para /. */}
         <Stack.Screen name="kit" />

@@ -20,6 +20,7 @@ import SignUp, {
   PRONOUNS_LATER,
 } from '../../app/(student)/cadastro';
 import StageTwoInvite from '../../app/(student)/convite';
+import Survey from '../../app/(student)/pesquisa';
 import Player, { BACK_HOME_LABEL } from '../../app/(student)/player';
 import { messageFor, NETWORK_ERROR, STAGE_LOCKED } from '../api/errors';
 import { mockResponse } from '../api/mocks/handlers';
@@ -59,6 +60,7 @@ import {
   OPTIONAL_LINE,
   OPTIONAL_TRY,
   optionalLabel,
+  TAKE_SURVEY,
   UNLOCKED_SOON,
 } from '../dashboard/StudentDashboard';
 import { PRIVACY_VERSION, TERMS_VERSION } from '../legal/versions';
@@ -68,6 +70,8 @@ import { CLOSE_LABEL } from '../player/PlayerFrame';
 import { registry, type ActivityProps, type ActivityRegistry } from '../player/registry';
 import { CHECK_LABEL, CONTINUE_LABEL, REVEAL_LABEL } from '../player/useEvaluation';
 import { FEEDBACK_TITLES } from '../ui';
+import { SURVEY_EYEBROW } from '../survey/SurveyScreen';
+import { SURVEY_QUERY_KEY } from '../survey/survey';
 import { visitorStore } from '../visitor/store';
 import { clearVisitorCache } from '../visitor/useVisitor';
 
@@ -166,6 +170,7 @@ async function openApp(initialUrl: string, student?: StudentProfile) {
       '(student)/convite': StageTwoInvite,
       '(student)/cadastro': SignUp,
       '(student)/conta': Account,
+      '(student)/pesquisa': Survey,
     },
     { initialUrl },
   );
@@ -799,5 +804,57 @@ describe('migração do Visitante (2.6)', () => {
     expect(await visitorStore.progress()).toEqual([]);
     expect(await visitorStore.variables()).toEqual({});
     expect(await visitorStore.deviceId()).toBe(deviceId);
+  });
+});
+
+describe('entrada da pesquisa no painel (3.10)', () => {
+  const SURVEY = '/api/v1/students/me/survey';
+  const completedUnit = () =>
+    dashboard({
+      started: true,
+      completed: true,
+      stagesCompleted: 1,
+      stages: [{ stageKey: 'stage-1', title: 'Meet & Greet', state: 'COMPLETED' }],
+      next: undefined,
+    });
+
+  it('Unidade concluída e pesquisa não respondida: TAKE THE QUICK SURVEY abre a pesquisa', async () => {
+    const student = await signedUp();
+    answering(completedUnit());
+    await openApp('/', student);
+    await fireEvent.press(await screen.findByRole('button', { name: TAKE_SURVEY }));
+    await waitFor(() => expect(screen).toHavePathname('/pesquisa'));
+    expect(await screen.findByText(SURVEY_EYEBROW)).toBeTruthy();
+  });
+
+  it('pesquisa respondida: sem o botão', async () => {
+    const student = await signedUp();
+    answering(completedUnit());
+    override[`GET ${SURVEY}`] = () => json({ data: { answered: true, answeredAt: '2026-12-03T10:00:00Z' } });
+    await openApp('/', student);
+    expect(await screen.findByText(ALL_DONE)).toBeTruthy();
+    // A leitura assentou (com `answered: true`) antes de conferir a ausência.
+    await waitFor(() => expect(client.getQueryState(SURVEY_QUERY_KEY)?.status).toBe('success'));
+    expect(screen.queryByRole('button', { name: TAKE_SURVEY })).toBeNull();
+  });
+
+  it('falha da leitura: sem o botão', async () => {
+    const student = await signedUp();
+    answering(completedUnit());
+    override[`GET ${SURVEY}`] = () => json({ code: 'INTERNAL_ERROR' }, 500);
+    await openApp('/', student);
+    expect(await screen.findByText(ALL_DONE)).toBeTruthy();
+    // A leitura falhou de fato antes de conferir a ausência.
+    await waitFor(() => expect(client.getQueryState(SURVEY_QUERY_KEY)?.status).toBe('error'));
+    expect(screen.queryByRole('button', { name: TAKE_SURVEY })).toBeNull();
+  });
+
+  it('Unidade não concluída: sem o botão e sem a consulta', async () => {
+    const student = await signedUp();
+    answering(dashboard());
+    await openApp('/', student);
+    expect(await screen.findByTestId('coming-soon-unit-2')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: TAKE_SURVEY })).toBeNull();
+    expect(sent.filter((request) => request.path === SURVEY)).toHaveLength(0);
   });
 });

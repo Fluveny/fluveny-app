@@ -9,6 +9,7 @@ import { AccessibilityInfo, Platform } from 'react-native';
 import { RootStack } from '../../app/_layout';
 import Root from '../../app/(public)/index';
 import Account from '../../app/(student)/conta';
+import Survey from '../../app/(student)/pesquisa';
 import Player from '../../app/(student)/player';
 import { mockResponse } from '../api/mocks/handlers';
 import {
@@ -26,9 +27,21 @@ import { DEFAULT_AVATAR_LABEL, NO_BADGE_YET } from '../auth/AccountScreen';
 import { forgetCachedSession } from '../auth/session';
 import { STUDENT_QUERY_KEY, type StudentProfile } from '../auth/student';
 import { DASHBOARD_QUERY_KEY, type Dashboard } from '../dashboard/dashboard';
+import { messageFor } from '../api/errors';
 import { PRIVACY_VERSION, TERMS_VERSION } from '../legal/versions';
 import { captureError } from '../observability/sentry';
-import { unitDoneLine, UNIT_DONE_CONTINUE, UNIT_DONE_SOON } from '../player/UnitDone';
+import { TAKE_SURVEY, unitDoneLine, UNIT_DONE_CONTINUE, UNIT_DONE_SOON } from '../player/UnitDone';
+import {
+  COMMENT_LABEL,
+  CONFIDENCE_QUESTION,
+  SURVEY_CLOSE_LABEL,
+  SURVEY_CONTINUE,
+  SURVEY_EYEBROW,
+  SURVEY_SEND,
+  SURVEY_THANKS,
+  SURVEY_THANKS_LINE,
+} from '../survey/SurveyScreen';
+import { SURVEY_QUERY_KEY } from '../survey/survey';
 import { CHECK_LABEL, CONTINUE_LABEL } from '../player/useEvaluation';
 import { FEEDBACK_TITLES } from '../ui';
 import { clearVisitorCache } from '../visitor/useVisitor';
@@ -65,7 +78,7 @@ const CHOICE = MOCK_STAGE.activities.find(
 let unitStages: 'last' | 'both' = 'last';
 let override: Partial<Record<string, () => Response | Promise<Response>>> = {};
 
-type Sent = { method: string; path: string };
+type Sent = { method: string; path: string; body?: unknown };
 const sent: Sent[] = [];
 const ofRoute = (method: string, path: string) =>
   sent.filter((request) => request.method === method && request.path === path);
@@ -75,7 +88,7 @@ function apiResponds() {
     const url = String(input);
     const method = (init?.method ?? 'GET').toUpperCase();
     const path = new URL(url).pathname;
-    sent.push({ method, path });
+    sent.push({ method, path, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined });
     const forced = override[`${method} ${path}`];
     if (forced) return forced();
     if (path === '/api/v1/meta') return json({ data: { minAppVersion: '0.0.0', activityTypes: [] } });
@@ -186,6 +199,7 @@ async function open(initialUrl: string, student: StudentProfile, dashboard?: Das
       '(public)/index': Root,
       '(student)/player': Player,
       '(student)/conta': Account,
+      '(student)/pesquisa': Survey,
     },
     { initialUrl },
   );
@@ -390,5 +404,125 @@ describe('perfil na Conta (3.9)', () => {
     await waitFor(() => expect(captureError).toHaveBeenCalled());
     expect(screen.queryByText(NO_BADGE_YET)).toBeNull();
     expect(screen.getByTestId('account-data')).toBeTruthy();
+  });
+});
+
+const SURVEY = '/api/v1/students/me/survey';
+
+/** Conclui a Unidade e abre a pesquisa pela `UnitDone`. */
+async function openSurveyFromUnitDone() {
+  const student = await signedUp();
+  seedRest();
+  await open(PLAYER_URL, student, cachedDashboard('Ana'));
+  await finishChoice();
+  expect(await screen.findByTestId('unit-done')).toBeTruthy();
+  await fireEvent.press(await screen.findByRole('button', { name: TAKE_SURVEY }));
+  await waitFor(() => expect(screen).toHavePathname('/pesquisa'));
+  expect(await screen.findByTestId('survey')).toBeTruthy();
+}
+
+describe('pesquisa de satisfação (3.10)', () => {
+  it('UnitDone: TAKE THE QUICK SURVEY acima do CONTINUE; a pesquisa acessível, SEND só com as duas notas; o agradecimento e o painel', async () => {
+    await openSurveyFromUnitDone();
+    expect(screen.getByText(SURVEY_EYEBROW)).toBeTruthy();
+    expect(screen.getByText(CONFIDENCE_QUESTION)).toBeTruthy();
+    expect(screen.getByLabelText(COMMENT_LABEL)).toBeTruthy();
+    expect(screen.getAllByRole('radio')).toHaveLength(10);
+    const one = screen.getByRole('radio', { name: 'Confidence: 1 of 5, disagree' });
+    expect(one).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Confidence: 5 of 5, agree' })).toBeTruthy();
+    expect(button(SURVEY_SEND)).toBeDisabled();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Confidence: 4 of 5' }));
+    expect(screen.getByRole('radio', { name: 'Confidence: 4 of 5' })).toBeChecked();
+    expect(button(SURVEY_SEND)).toBeDisabled();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Unit rating: 5 of 5' }));
+    expect(button(SURVEY_SEND)).toBeEnabled();
+    await fireEvent.changeText(screen.getByLabelText(COMMENT_LABEL), '  <b>Great</b>  ');
+    await fireEvent.press(button(SURVEY_SEND));
+    expect(await screen.findByText(SURVEY_THANKS)).toBeTruthy();
+    expect(screen.getByText(SURVEY_THANKS_LINE)).toBeTruthy();
+    expect(ofRoute('POST', SURVEY)).toEqual([
+      { method: 'POST', path: SURVEY, body: { confidence: 4, overall: 5, comment: '<b>Great</b>' } },
+    ]);
+    expect(captureError).not.toHaveBeenCalled();
+    await fireEvent.press(button(SURVEY_CONTINUE));
+    await waitFor(() => expect(screen).toHavePathname('/'));
+    expect(client.getQueryData(SURVEY_QUERY_KEY)).toMatchObject({ answered: true });
+    expect(screen.queryByRole('button', { name: TAKE_SURVEY })).toBeNull();
+  });
+
+  it('sem comentário: o corpo só com as notas', async () => {
+    await openSurveyFromUnitDone();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Confidence: 2 of 5' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Unit rating: 3 of 5' }));
+    await fireEvent.changeText(screen.getByLabelText(COMMENT_LABEL), '   ');
+    await fireEvent.press(button(SURVEY_SEND));
+    expect(await screen.findByText(SURVEY_THANKS)).toBeTruthy();
+    expect(ofRoute('POST', SURVEY)[0]!.body).toEqual({ confidence: 2, overall: 3 });
+  });
+
+  it('409 SURVEY_ALREADY_ANSWERED conta como respondida', async () => {
+    await openSurveyFromUnitDone();
+    override[`POST ${SURVEY}`] = () => json({ code: 'SURVEY_ALREADY_ANSWERED' }, 409);
+    await fireEvent.press(screen.getByRole('radio', { name: 'Confidence: 3 of 5' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Unit rating: 3 of 5' }));
+    await fireEvent.press(button(SURVEY_SEND));
+    expect(await screen.findByText(SURVEY_THANKS)).toBeTruthy();
+    expect(ofRoute('POST', SURVEY)).toHaveLength(1);
+  });
+
+  it('outro erro: a mensagem do código e SEND de novo, que grava', async () => {
+    await openSurveyFromUnitDone();
+    override[`POST ${SURVEY}`] = () => json({ code: 'INTERNAL_ERROR' }, 500);
+    await fireEvent.press(screen.getByRole('radio', { name: 'Confidence: 3 of 5' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Unit rating: 4 of 5' }));
+    await fireEvent.press(button(SURVEY_SEND));
+    expect(await screen.findByText(messageFor('INTERNAL_ERROR'))).toBeTruthy();
+    expect(screen.queryByText(SURVEY_THANKS)).toBeNull();
+    delete override[`POST ${SURVEY}`];
+    await fireEvent.press(button(SURVEY_SEND));
+    expect(await screen.findByText(SURVEY_THANKS)).toBeTruthy();
+    expect(ofRoute('POST', SURVEY)).toHaveLength(2);
+  });
+
+  it('o ✕ fecha sem gravar e volta ao painel', async () => {
+    await openSurveyFromUnitDone();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Confidence: 3 of 5' }));
+    await fireEvent.press(screen.getByRole('button', { name: SURVEY_CLOSE_LABEL }));
+    await waitFor(() => expect(screen).toHavePathname('/'));
+    expect(ofRoute('POST', SURVEY)).toHaveLength(0);
+  });
+
+  it('já respondida: a UnitDone sem o botão', async () => {
+    const student = await signedUp();
+    override[`GET ${SURVEY}`] = () => json({ data: { answered: true, answeredAt: '2026-12-03T10:00:00Z' } });
+    seedRest();
+    await open(PLAYER_URL, student, cachedDashboard('Ana'));
+    await finishChoice();
+    expect(await screen.findByTestId('unit-done')).toBeTruthy();
+    // A leitura assentou com `answered: true` antes de conferir a ausência.
+    await waitFor(() => expect(client.getQueryData(SURVEY_QUERY_KEY)).toMatchObject({ answered: true }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: TAKE_SURVEY })).toBeNull());
+    expect(button(UNIT_DONE_CONTINUE)).toBeTruthy();
+  });
+
+  it('falha da leitura do estado: a UnitDone mostra o botão (o POST decide)', async () => {
+    const student = await signedUp();
+    override[`GET ${SURVEY}`] = () => json({ code: 'INTERNAL_ERROR' }, 500);
+    seedRest();
+    await open(PLAYER_URL, student, cachedDashboard('Ana'));
+    await finishChoice();
+    expect(await screen.findByTestId('unit-done')).toBeTruthy();
+    // A leitura falhou de fato (o botão já aparece enquanto ela corre).
+    await waitFor(() => expect(client.getQueryState(SURVEY_QUERY_KEY)?.status).toBe('error'));
+    expect(button(TAKE_SURVEY)).toBeTruthy();
+  });
+
+  it('aberta já respondida: abre no agradecimento', async () => {
+    const student = await signedUp();
+    override[`GET ${SURVEY}`] = () => json({ data: { answered: true, answeredAt: '2026-12-03T10:00:00Z' } });
+    await open('/pesquisa', student);
+    expect(await screen.findByText(SURVEY_THANKS)).toBeTruthy();
+    expect(screen.queryByTestId('survey')).toBeNull();
   });
 });

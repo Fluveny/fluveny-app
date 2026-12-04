@@ -227,25 +227,27 @@ describe('mocks da API', () => {
                         deviceId: '0b6a3f0e-4c1d-4e2a-9b3c-5d6e7f809a1b',
                       }),
                     }
-                  : path === '/api/v1/auth/signup'
-                    ? { method: 'POST', headers: { 'X-Fluveny-Client': 'web' }, body: JSON.stringify(ADULT) }
-                    : path === '/api/v1/students/me' && method === 'patch'
-                      ? { method: 'PATCH', body: JSON.stringify({ pronounSet: 'SHE' }) }
-                      : path === '/api/v1/students/me/email-confirmation'
-                        ? { method: 'POST', headers: { 'X-Fluveny-Client': 'web' } }
-                        : path === '/api/v1/account/email-confirmation'
-                          ? { method: 'POST', body: JSON.stringify({ token: mockConfirmationToken() }) }
-                          : path === '/api/v1/auth/login'
-                            ? {
-                                method: 'POST',
-                                headers: { 'X-Fluveny-Client': 'web' },
-                                body: JSON.stringify({ email: 'antes@exemplo.test', password: ADULT.password }),
-                              }
-                            : path === '/api/v1/auth/logout'
-                              ? { method: 'POST', headers: { 'X-Fluveny-Client': 'web' } }
-                              : path === '/api/v1/auth/password-recovery'
-                                ? { method: 'POST', body: JSON.stringify({ email: 'antes@exemplo.test' }) }
-                                : undefined;
+                  : path === '/api/v1/students/me/survey' && method === 'post'
+                    ? { method: 'POST', body: JSON.stringify({ confidence: 4, overall: 5 }) }
+                    : path === '/api/v1/auth/signup'
+                      ? { method: 'POST', headers: { 'X-Fluveny-Client': 'web' }, body: JSON.stringify(ADULT) }
+                      : path === '/api/v1/students/me' && method === 'patch'
+                        ? { method: 'PATCH', body: JSON.stringify({ pronounSet: 'SHE' }) }
+                        : path === '/api/v1/students/me/email-confirmation'
+                          ? { method: 'POST', headers: { 'X-Fluveny-Client': 'web' } }
+                          : path === '/api/v1/account/email-confirmation'
+                            ? { method: 'POST', body: JSON.stringify({ token: mockConfirmationToken() }) }
+                            : path === '/api/v1/auth/login'
+                              ? {
+                                  method: 'POST',
+                                  headers: { 'X-Fluveny-Client': 'web' },
+                                  body: JSON.stringify({ email: 'antes@exemplo.test', password: ADULT.password }),
+                                }
+                              : path === '/api/v1/auth/logout'
+                                ? { method: 'POST', headers: { 'X-Fluveny-Client': 'web' } }
+                                : path === '/api/v1/auth/password-recovery'
+                                  ? { method: 'POST', body: JSON.stringify({ email: 'antes@exemplo.test' }) }
+                                  : undefined;
         const url =
           path === UNIT_SUMMARY_ROUTE
             ? UNIT_SUMMARY_URL

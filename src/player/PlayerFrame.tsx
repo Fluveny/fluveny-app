@@ -64,16 +64,27 @@ export const stageLine = (number: number, title: string) => (title ? `STAGE ${nu
 /** "2 DE 13". */
 export const positionLine = (position: number, total: number) => `${position} OF ${total}`;
 
-/** ✕ do topo do player: `muted` (não `faint`, que reprova no AA), área de 48 dp. */
-export function CloseButton({ onPress }: { onPress: () => void }) {
+/**
+ * ✕ do topo do player: `muted` (não `faint`, que reprova no AA), área de 48 dp.
+ * `label` troca o rótulo do leitor de tela (a pesquisa da 3.10: "Close the survey").
+ */
+export function CloseButton({
+  onPress,
+  label = CLOSE_LABEL,
+  testID = 'player-close',
+}: {
+  onPress: () => void;
+  label?: string;
+  testID?: string;
+}) {
   return (
     <Pressable3D
-      accessibilityLabel={CLOSE_LABEL}
+      accessibilityLabel={label}
       onPress={onPress}
       edge={{ color: color.surface, height: 0 }}
       minHeight={size.touchMin}
       style={styles.close}
-      testID="player-close"
+      testID={testID}
     >
       <Icon name="x" size={CLOSE_ICON} color={color.muted} />
     </Pressable3D>

@@ -96,7 +96,8 @@
 // Explorer"): `completed: true`, `badgeCount: 1` e a `unit-2` com `locked:
 // false`. `GET /students/me/units/{unitKey}/summary` dá o resumo (409
 // `UNIT_NOT_COMPLETED` antes; 404 fora da `unit-1` e da `unit-2`), e `GET
-// /students/me/badges`, os Badges. A exclusão da conta apaga os três. `forceMockStageLocked(true)` faz a Tentativa, o
+// /students/me/badges`, os Badges. A pesquisa (3.10): `GET` e `POST
+// /students/me/survey`, uma resposta por conta (409 `SURVEY_ALREADY_ANSWERED`). A exclusão da conta apaga os três. `forceMockStageLocked(true)` faz a Tentativa, o
 // reveal e a conclusão do Aluno responderem `409 STAGE_LOCKED`, sem gravar nada.
 // `addMockOptionalActivity(activityKey)` (3.8) faz de conta que essa Atividade
 // entrou depois da conclusão: o Estágio 1 conclui sem ela e, enquanto ela não
@@ -1210,6 +1211,7 @@ export function resetMockStudentRecords() {
   studentRecords.clear();
   unitCompletions.clear();
   studentBadges.clear();
+  surveyResponses.clear();
   forcedStageLocked = false;
   optionalActivityKey = undefined;
 }
@@ -2042,6 +2044,44 @@ function studentUnitSummary(request: Request) {
   };
 }
 
+/** As respostas da pesquisa (3.10) de cada Aluno do mock: só a hora; o comentário não é guardado. */
+const surveyResponses = new Map<string, string>();
+
+/** `GET /students/me/survey` (3.10): respondida ou não. */
+function mockSurveyStatus(request: Request) {
+  const { email } = mockStudentOf(request);
+  const answeredAt = surveyResponses.get(email);
+  return { data: answeredAt ? { answered: true, answeredAt } : { answered: false } };
+}
+
+const SURVEY_FIELDS = ['confidence', 'overall', 'comment'];
+const surveyScore = (value: unknown) => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 5;
+
+/**
+ * `POST /students/me/survey` (3.10): 201 com `{answered: true, answeredAt}`,
+ * como a API: corpo fechado, notas inteiras de 1 a 5, comentário opcional de
+ * até 1000 caracteres (400 `VALIDATION_FAILED`); a segunda resposta dá 409
+ * `SURVEY_ALREADY_ANSWERED`.
+ */
+async function mockAnswerSurvey(request: Request) {
+  const { email } = mockStudentOf(request);
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  if (
+    !body ||
+    typeof body !== 'object' ||
+    Object.keys(body).some((key) => !SURVEY_FIELDS.includes(key)) ||
+    !surveyScore(body.confidence) ||
+    !surveyScore(body.overall) ||
+    (body.comment != null && (typeof body.comment !== 'string' || body.comment.trim().length > 1000))
+  ) {
+    throw new MockProblem(400, 'VALIDATION_FAILED');
+  }
+  if (surveyResponses.has(email)) throw new MockProblem(409, 'SURVEY_ALREADY_ANSWERED');
+  const answeredAt = new Date().toISOString();
+  surveyResponses.set(email, answeredAt);
+  return { data: { answered: true, answeredAt } };
+}
+
 /** Os Badges do Aluno da sessão do mock (3.9), na ordem da concessão; sem Badge, lista vazia. */
 function studentBadgeList(request: Request) {
   const { email } = mockStudentOf(request);
@@ -2049,7 +2089,10 @@ function studentBadgeList(request: Request) {
 }
 
 /** As rotas que só respondem `201 Created` no contrato (sem 200), por `MÉTODO caminho`. */
-export const MOCK_CREATED: ReadonlySet<string> = new Set(['POST /api/v1/auth/signup']);
+export const MOCK_CREATED: ReadonlySet<string> = new Set([
+  'POST /api/v1/auth/signup',
+  'POST /api/v1/students/me/survey',
+]);
 
 /** As rotas que respondem `204 No Content` no contrato (as outras sem corpo dão 202), por `MÉTODO caminho`. */
 export const MOCK_NO_CONTENT: ReadonlySet<string> = new Set([
@@ -2560,6 +2603,8 @@ async function mockDeleteAccount(request: Request): Promise<undefined> {
   for (const key of [...studentRecords.keys()]) if (key.startsWith(`${student.email}|`)) studentRecords.delete(key);
   unitCompletions.delete(student.email);
   studentBadges.delete(student.email);
+  // A resposta da pesquisa também (3.10).
+  surveyResponses.delete(student.email);
   mockSession = null;
   return undefined;
 }
@@ -2811,6 +2856,10 @@ export const mockRoutes: MockRoutes = {
   },
   '/api/v1/students/me/badges': {
     get: (request) => studentBadgeList(request),
+  },
+  '/api/v1/students/me/survey': {
+    get: (request) => mockSurveyStatus(request),
+    post: (request) => mockAnswerSurvey(request),
   },
   '/api/v1/students/me/email-confirmation': {
     post: (request) => mockResendConfirmation(request),

@@ -41,6 +41,8 @@ import {
 } from '../../src/player/studentProgress';
 import { useStudyClock } from '../../src/player/studyClock';
 import { UnitDone } from '../../src/player/UnitDone';
+import { SURVEY_PATH } from '../../src/survey/paths';
+import { useSurveyStatus } from '../../src/survey/survey';
 import { UNIT_KEY, useStage } from '../../src/player/useStage';
 import { ExpressionsProvider, renderPlain, toRenderContext } from '../../src/renderer';
 import { color, spacing, typography } from '../../src/ui/tokens';
@@ -504,11 +506,12 @@ export default function Player() {
     const cached = client.getQueryData<Dashboard>(DASHBOARD_QUERY_KEY);
     const order = cached?.units?.find((unit) => unit?.unitKey === unitSummary.unitKey)?.order;
     return (
-      <UnitDone
+      <UnitDoneWithSurvey
         summary={unitSummary}
         name={cached?.name ?? studentQuery.data?.name ?? null}
         unitOrder={order}
         onContinue={() => router.dismissTo('/')}
+        onSurvey={() => router.replace(SURVEY_PATH)}
       />
     );
   }
@@ -608,6 +611,19 @@ export default function Player() {
       </ExpressionsProvider>
     </PlayerSessionContext.Provider>
   );
+}
+
+/**
+ * A `UnitDone` com a entrada da pesquisa (3.10): o botão some só com a
+ * pesquisa respondida; enquanto lê, ou se a leitura falha, ele fica (o POST
+ * decide). A consulta só existe aqui, no modo Aluno: o Visitante nunca a faz.
+ */
+function UnitDoneWithSurvey({
+  onSurvey,
+  ...props
+}: Omit<Parameters<typeof UnitDone>[0], 'onSurvey'> & { onSurvey: () => void }) {
+  const survey = useSurveyStatus();
+  return <UnitDone {...props} onSurvey={survey.data?.answered === true ? undefined : onSurvey} />;
 }
 
 /** Carregando ou erro: o ✕ fica, o conteúdo no centro e, no erro, TENTAR DE NOVO no rodapé. */

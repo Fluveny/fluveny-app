@@ -146,6 +146,10 @@ No Guess Who (3.1), `image` leva a imagem da opção (`MediaImage` de `src/media
 
 A linha do V/F (3.1, UX-DR81): dois botões lado a lado, TRUE e FALSE, com face de 48 dp e os tons do cartão (`neutral`, `selected`, `wrong`, `right`, com ✓/✕ além da cor). `states` dá o estado de cada um (`true`, `false`), na mesma regra do `ChoiceCard`. O leitor ouve a afirmação, a escolha e o estado: "Alex is a freshman., TRUE, wrong". Depois de Verificar, os dois recebem `locked`.
 
+### `RatingScale`
+
+Escala de 1 a 5 da pesquisa de satisfação (3.10, UX-DR106): cinco botões de rádio lado a lado, com os cantos do chip (`rounded.chip`), os tons do cartão (`neutral`, `selected`) e escolha única. Cada ponto é um `radio` com o estado `checked` e o rótulo "Confidence: 4 of 5" (`name` é o nome curto da escala; a pergunta fica no texto da tela). As pontas opcionais (`low`, `high`, como DISAGREE e AGREE) aparecem abaixo, fora do leitor, e entram no rótulo do 1 e do 5 ("Confidence: 1 of 5, disagree"). Área de toque de 48 dp.
+
 ### `MatchCard`
 
 Cartão ligável do Associar (Match the Speech Bubbles, UX-DR76): o `Card` tocável com um selo à esquerda e o texto em `item`. O selo leva o número do par (`pair`: 1, 2, 3…, na ordem das falas), em `blue-dk` sobre `blue-lt` com borda `blue-md`; a fala e a resposta do mesmo par mostram o mesmo número, então o par não depende só de cor. Sem par, o selo fica vazio (branco com borda `line`). O leitor ouve o texto, o outro lado do par e o estado: "Where are you from?, ligada a I am from Brazil., certo". A seleção é anunciada pelo `accessibilityState`.

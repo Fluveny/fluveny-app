@@ -410,6 +410,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/students/me/survey": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Se o Aluno já respondeu a pesquisa de satisfação: {answered: false} ou {answered: true, answeredAt}. O App oferece a pesquisa só depois de concluir a Unidade e enquanto answered for false. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. */
+        get: operations["getMySurvey"];
+        put?: never;
+        /** @description Grava a resposta da pesquisa: confidence e overall de 1 a 5 e comment opcional (texto puro, até 1000 caracteres; os espaços das pontas saem e vazio vale como ausente). Responde 201 com {answered: true, answeredAt}. Publica o SURVEY_ANSWERED só com as duas notas, na mesma transação: uma falha responde 500 sem gravar nada, e o App pode repetir. Uma resposta por Aluno: a segunda (inclusive simultânea) dá 409 SURVEY_ALREADY_ANSWERED, sem gravar nem publicar: a resposta já está gravada, e o App trata como sucesso (por exemplo, ao repetir depois de perder o 201). Nota fora de 1 a 5 ou ausente, comentário longo demais ou campo desconhecido: 400 VALIDATION_FAILED. Não confere a conclusão da Unidade. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. */
+        post: operations["answerMySurvey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/students/me/swipe-choices": {
         parameters: {
             query?: never;
@@ -641,6 +659,10 @@ export interface components {
         };
         ApiResponseStudentUnitSummary: {
             data: components["schemas"]["StudentUnitSummary"];
+            message?: string;
+        };
+        ApiResponseSurveyStatus: {
+            data: components["schemas"]["SurveyStatus"];
             message?: string;
         };
         ApiResponseUnitStudentView: {
@@ -1594,6 +1616,22 @@ export interface components {
             /** Format: int64 */
             xpAwarded: number;
         };
+        SurveyAnswer: {
+            /** @description Texto puro, opcional. Os espaços das pontas saem; vazio vale como ausente. Nunca vai para os eventos. */
+            comment?: string;
+            /** Format: int32 */
+            confidence: number;
+            /** Format: int32 */
+            overall: number;
+        };
+        SurveyStatus: {
+            answered: boolean;
+            /**
+             * Format: date-time
+             * @description Quando a resposta foi gravada. Ausente sem resposta.
+             */
+            answeredAt?: string;
+        };
         SwipeActivity: {
             activityKey: string;
             instruction: components["schemas"]["ContentText"];
@@ -2287,6 +2325,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseStudentProgress"];
+                };
+            };
+        };
+    };
+    getMySurvey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseSurveyStatus"];
+                };
+            };
+        };
+    };
+    answerMySurvey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SurveyAnswer"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseSurveyStatus"];
                 };
             };
         };

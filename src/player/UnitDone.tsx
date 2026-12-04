@@ -8,6 +8,7 @@ import { Button, Card, Confetti } from '../ui';
 import { color, spacing, typography } from '../ui/tokens';
 import { minutesOf } from './stageStats';
 import type { StudentUnitSummary } from './studentProgress';
+import { TAKE_SURVEY } from '../survey/paths';
 
 // Copy da conclusão da Unidade (3.9, EXPERIENCE.md Voice and Tone, UX-DR105).
 /** O que a Unit 1 fez, depois do nome (EXPERIENCE.md, tabela de Voice and Tone). */
@@ -22,6 +23,8 @@ export const UNIT_DONE_SOON = 'Coming soon: new adventures with Alex.';
 /** O título sem o Badge na resposta (a gravação dele falhou). [ASSUMPTION: copy] */
 export const UNIT_DONE_FALLBACK_TITLE = 'Unit complete!';
 export const UNIT_DONE_CONTINUE = 'CONTINUE';
+/** A entrada da pesquisa de satisfação (3.10, EXPERIENCE.md). */
+export { TAKE_SURVEY };
 export const UNIT_XP_STAT = 'XP';
 export const UNIT_RESULT_STAT = 'Average result';
 export const UNIT_SKIPPED_STAT = 'Skipped';
@@ -48,11 +51,14 @@ type Props = {
   name?: string | null;
   /** O número da Unidade (o `order` do painel), para o anúncio ao leitor de tela. */
   unitOrder?: number;
-  /**
-   * CONTINUAR, que volta ao painel. A pesquisa de satisfação (3.10) entra aqui:
-   * o CONTINUAR passa a abri-la antes do painel.
-   */
+  /** CONTINUAR, que volta ao painel (a pesquisa fica no painel até ser respondida). */
   onContinue: () => void;
+  /**
+   * Abre a pesquisa de satisfação (3.10): com ela, o botão `reward` TAKE THE
+   * QUICK SURVEY aparece acima do CONTINUAR. Quem chama a omite quando a
+   * pesquisa já foi respondida.
+   */
+  onSurvey?: () => void;
 };
 
 /**
@@ -140,7 +146,7 @@ function Stat({ label, value, spoken }: { label: string; value: string; spoken: 
  * tela sai sem ele. Ao abrir, o leitor de tela ouve a Unidade concluída e o
  * Badge ("Unit 1 complete. Campus Explorer badge.").
  */
-export function UnitDone({ summary, name, unitOrder, onContinue }: Props) {
+export function UnitDone({ summary, name, unitOrder, onContinue, onSurvey }: Props) {
   const badge = summary.badge;
   const title = badge?.name || UNIT_DONE_FALLBACK_TITLE;
   const announcement = unitDoneAnnouncement(unitOrder, badge?.name);
@@ -192,6 +198,9 @@ export function UnitDone({ summary, name, unitOrder, onContinue }: Props) {
           </View>
           <Text style={styles.soon}>{UNIT_DONE_SOON}</Text>
           <View style={styles.grow} />
+          {onSurvey ? (
+            <Button label={TAKE_SURVEY} variant="reward" onPress={onSurvey} fullWidth testID="unit-done-survey" />
+          ) : null}
           <Button
             label={UNIT_DONE_CONTINUE}
             variant="ghost"
