@@ -103,6 +103,18 @@
 // também emite token para a equipe (`mockPasswordResetToken()`), e a redefinição
 // troca a senha e encerra a sessão dessa conta.
 //
+// Contas da equipe (4.3): `GET /team/accounts` lista a equipe do mock (com `id` e
+// `status`), na ordem de nome e e-mail; `POST /team/accounts` cria a conta
+// `INVITED` (201, `MOCK_CREATED`; e-mail de qualquer conta, 409 `EMAIL_TAKEN`) e
+// emite um token de definição de senha; `POST .../{id}/deactivate` e
+// `.../{id}/reactivate` respondem 204 (`MOCK_NO_CONTENT`), com `409
+// SELF_DEACTIVATION`, `409 LAST_ACTIVE_ADMIN` e `404` como na API. Todas só com
+// a sessão de um Administrador (401 sem sessão, 403 de outro papel). Com a conta
+// desativada (pela rota ou por `deactivateMockStaff`), a sessão dela passa a dar
+// 401 `ACCOUNT_DEACTIVATED` em `GET /staff/me` e nas rotas da equipe; reativada,
+// a sessão antiga não volta (401 `UNAUTHENTICATED`). O nome vale até 60
+// caracteres depois de aparar as pontas.
+//
 // Painel (2.5): `GET /students/me/dashboard` é calculado, a cada leitura, dos
 // registros do Aluno da sessão (401 sem ela): a `unit-1` com o `stage-1` e o
 // `choice-variants` (cada um `COMPLETED` com todas as Atividades registradas;
@@ -2374,6 +2386,7 @@ function studentBadgeList(request: Request) {
 export const MOCK_CREATED: ReadonlySet<string> = new Set([
   'POST /api/v1/auth/signup',
   'POST /api/v1/students/me/survey',
+  'POST /api/v1/team/accounts',
 ]);
 
 /** As rotas que respondem `204 No Content` no contrato (as outras sem corpo dão 202), por `MÉTODO caminho`. */
@@ -2387,6 +2400,8 @@ export const MOCK_NO_CONTENT: ReadonlySet<string> = new Set([
   'PUT /api/v1/students/me/avatar-choices',
   'PUT /api/v1/students/me/swipe-choices',
   'POST /api/v1/students/me/deletion',
+  'POST /api/v1/team/accounts/{id}/deactivate',
+  'POST /api/v1/team/accounts/{id}/reactivate',
 ]);
 
 type MockStudent = components['schemas']['StudentProfile'];
@@ -2395,14 +2410,16 @@ type MockStaff = components['schemas']['StaffProfile'];
 /** A senha falsa das contas da equipe do mock (4.2): só deste mock, para abrir o Painel à mão. */
 export const MOCK_STAFF_PASSWORD = 'painel1234';
 
-/** Uma conta da equipe do mock. */
-type MockStaffAccount = { password: string; staff: MockStaff; deactivated: boolean };
+/** Uma conta da equipe do mock; sem senha (`null`), a conta ainda é um convite (4.3). */
+type MockStaffAccount = { id: string; password: string | null; staff: MockStaff; deactivated: boolean };
+type MockTeamAccount = components['schemas']['TeamAccount'];
 
 function initialStaffAccounts(): [string, MockStaffAccount][] {
   return [
     [
       'admin@fluveny.local',
       {
+        id: '656e000000000000000000a1',
         password: MOCK_STAFF_PASSWORD,
         staff: { name: 'Coordenação', email: 'admin@fluveny.local', role: 'ADMIN' },
         deactivated: false,
@@ -2411,6 +2428,7 @@ function initialStaffAccounts(): [string, MockStaffAccount][] {
     [
       'criador@fluveny.local',
       {
+        id: '656e000000000000000000b1',
         password: MOCK_STAFF_PASSWORD,
         staff: { name: 'Letras', email: 'criador@fluveny.local', role: 'CONTENT_CREATOR' },
         deactivated: false,
@@ -2421,8 +2439,9 @@ function initialStaffAccounts(): [string, MockStaffAccount][] {
 
 /** As contas da equipe do mock, por e-mail em minúsculas. */
 const mockStaffAccounts = new Map<string, MockStaffAccount>(initialStaffAccounts());
+let staffAccountSeq = 0;
 /** A sessão da equipe do mock: a conta e, no Android, o token esperado no Bearer. */
-let mockStaffSession: { email: string; token: string | null } | null = null;
+let mockStaffSession: { email: string; token: string | null; revoked?: boolean } | null = null;
 
 /** Uma conta do mock: a senha (só na memória do mock), o perfil e se está desativada. */
 type MockAccount = { password: string; student: MockStudent; deactivated: boolean };
@@ -2469,6 +2488,7 @@ export function resetMockStudents() {
   mockStaffAccounts.clear();
   for (const [email, account] of initialStaffAccounts()) mockStaffAccounts.set(email, account);
   mockStaffSession = null;
+  staffAccountSeq = 0;
   confirmedEmails.clear();
   confirmationTokens.clear();
   lastConfirmationToken = null;
@@ -2558,10 +2578,37 @@ export function deactivateMockAccount(email: string) {
   if (account) account.deactivated = true;
 }
 
-/** Desativa a conta da equipe do mock (o login com a senha certa passa a dar 403). */
+/** Desativa a conta da equipe do mock (o login com a senha certa passa a dar 403) e encerra a sessão dela. */
 export function deactivateMockStaff(email: string) {
   const account = mockStaffAccounts.get(email.toLowerCase());
-  if (account) account.deactivated = true;
+  if (!account) return;
+  account.deactivated = true;
+  revokeMockStaffSession(account);
+}
+
+/** Reativa a conta da equipe do mock por fora (testes da 4.3): a sessão encerrada não volta. */
+export function reactivateMockStaff(email: string) {
+  const account = mockStaffAccounts.get(email.toLowerCase());
+  if (account) account.deactivated = false;
+}
+
+/** A desativação encerra a sessão da conta: nem a reativação a revive (4.3). */
+function revokeMockStaffSession(account: MockStaffAccount) {
+  if (mockStaffSession?.email === account.staff.email) mockStaffSession.revoked = true;
+}
+
+/** Cria uma conta da equipe ativa no mock, com a `MOCK_STAFF_PASSWORD` (testes da 4.3). */
+export function seedMockStaff(email: string, name: string, role: MockStaff['role']): string {
+  staffAccountSeq += 1;
+  const id = `656e0000000000000000${staffAccountSeq.toString(16).padStart(4, '0')}`;
+  const key = email.toLowerCase();
+  mockStaffAccounts.set(key, {
+    id,
+    password: MOCK_STAFF_PASSWORD,
+    staff: { name, email: key, role },
+    deactivated: false,
+  });
+  return id;
 }
 
 /** Encerra a sessão da equipe do mock por fora do App (as 12 horas que venceram no servidor). */
@@ -2778,21 +2825,127 @@ async function mockStaffLogin(request: Request) {
   if (!account || account.password !== password) throw new MockProblem(401, 'INVALID_CREDENTIALS');
   if (account.deactivated) throw new MockProblem(403, 'ACCOUNT_DEACTIVATED');
   const token = client === 'android' ? mockSessionToken() : null;
-  mockStaffSession = { email: account.staff.email, token };
+  mockStaffSession = { email: account.staff.email, token, revoked: false };
   if (client === 'web') mockSession = null;
   return { data: token ? { staff: account.staff, sessionToken: token } : { staff: account.staff } };
 }
 
-/** "Quem sou eu" da equipe (4.2): 401 sem a sessão da equipe; 403 com a do Aluno. */
-function mockStaffMe(request: Request) {
+/**
+ * A conta da equipe da sessão do mock: 401 sem ela (403 com a do Aluno); a
+ * sessão de uma conta desativada, 401 `ACCOUNT_DEACTIVATED` (4.3).
+ */
+function mockStaffOf(request: Request): MockStaffAccount {
   const bearer = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
   const session = mockStaffSession;
   const account = session ? mockStaffAccounts.get(session.email) : undefined;
-  if (session && account && !account.deactivated && (session.token === null || bearer === session.token)) {
-    return { data: account.staff };
+  if (session && account && (session.token === null || bearer === session.token)) {
+    if (account.deactivated) throw new MockProblem(401, 'ACCOUNT_DEACTIVATED');
+    // Encerrada pela desativação e a conta já reativada: só desconhecida, como na API.
+    if (session.revoked) throw new MockProblem(401, 'UNAUTHENTICATED');
+    return account;
   }
   if (mockSession) throw new MockProblem(403, 'ACCESS_DENIED');
   throw new MockProblem(401, 'UNAUTHENTICATED');
+}
+
+/** "Quem sou eu" da equipe (4.2): 401 sem a sessão da equipe; 403 com a do Aluno. */
+function mockStaffMe(request: Request) {
+  return { data: mockStaffOf(request).staff };
+}
+
+/** O Administrador da sessão (4.3): o de `mockStaffOf`, e 403 de outro papel. */
+function mockAdminOf(request: Request): MockStaffAccount {
+  const account = mockStaffOf(request);
+  if (account.staff.role !== 'ADMIN') throw new MockProblem(403, 'ACCESS_DENIED');
+  return account;
+}
+
+/** A conta da equipe como a lista a mostra (4.3). */
+function mockTeamAccount(account: MockStaffAccount): MockTeamAccount {
+  const status = account.deactivated ? 'DEACTIVATED' : account.password === null ? 'INVITED' : 'ACTIVE';
+  return {
+    id: account.id,
+    name: account.staff.name ?? null,
+    email: account.staff.email,
+    role: account.staff.role,
+    status,
+  };
+}
+
+/** As contas da equipe, por nome (sem caixa, sem nome por último) e depois e-mail, como a API. */
+function mockTeamAccounts(): MockTeamAccount[] {
+  return [...mockStaffAccounts.values()].map(mockTeamAccount).sort((a, b) => {
+    if (a.name && b.name) {
+      const byName = a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' });
+      if (byName !== 0) return byName;
+    } else if (a.name || b.name) return a.name ? -1 : 1;
+    return a.email < b.email ? -1 : a.email > b.email ? 1 : 0;
+  });
+}
+
+/** A conta da equipe pelo `id` do caminho (`/team/accounts/{id}/...`). */
+function mockStaffById(request: Request): MockStaffAccount | undefined {
+  const segments = new URL(request.url, 'http://mock').pathname.split('/');
+  const id = segments[segments.length - 2];
+  return [...mockStaffAccounts.values()].find((account) => account.id === id);
+}
+
+/** `POST /team/accounts` (4.3): a conta `INVITED` e o link de definição de senha. */
+async function mockCreateTeamAccount(request: Request) {
+  mockAdminOf(request);
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  if (
+    !body ||
+    typeof body !== 'object' ||
+    Object.keys(body).some((key) => key !== 'name' && key !== 'email' && key !== 'role') ||
+    typeof body.name !== 'string' ||
+    !body.name.trim() ||
+    body.name.trim().length > 60 ||
+    typeof body.email !== 'string' ||
+    !MOCK_EMAIL.test(body.email) ||
+    body.email.length > 254 ||
+    (body.role !== 'ADMIN' && body.role !== 'CONTENT_CREATOR')
+  ) {
+    throw new MockProblem(400, 'VALIDATION_FAILED');
+  }
+  const email = body.email.trim().toLowerCase();
+  if (mockAccounts.has(email) || mockStaffAccounts.has(email)) throw new MockProblem(409, 'EMAIL_TAKEN');
+  staffAccountSeq += 1;
+  const account: MockStaffAccount = {
+    id: `656e0000000000000000${staffAccountSeq.toString(16).padStart(4, '0')}`,
+    password: null,
+    staff: { name: body.name.trim(), email, role: body.role },
+    deactivated: false,
+  };
+  mockStaffAccounts.set(email, account);
+  seedMockAccountSetup();
+  return { data: mockTeamAccount(account) };
+}
+
+/** `POST /team/accounts/{id}/deactivate` (4.3): a própria conta e o último Administrador ativo, 409. */
+function mockDeactivateTeamAccount(request: Request): undefined {
+  const admin = mockAdminOf(request);
+  const account = mockStaffById(request);
+  if (!account || account.deactivated) throw new MockProblem(404, 'NOT_FOUND');
+  if (account === admin) throw new MockProblem(409, 'SELF_DEACTIVATION');
+  const active = (candidate: MockStaffAccount) =>
+    candidate.staff.role === 'ADMIN' && !candidate.deactivated && candidate.password !== null;
+  if (active(account) && [...mockStaffAccounts.values()].filter(active).length <= 1) {
+    throw new MockProblem(409, 'LAST_ACTIVE_ADMIN');
+  }
+  account.deactivated = true;
+  revokeMockStaffSession(account);
+  return undefined;
+}
+
+/** `POST /team/accounts/{id}/reactivate` (4.3): volta a `ACTIVE` ou, sem senha, a `INVITED` com link novo. */
+function mockReactivateTeamAccount(request: Request): undefined {
+  mockAdminOf(request);
+  const account = mockStaffById(request);
+  if (!account || !account.deactivated) throw new MockProblem(404, 'NOT_FOUND');
+  account.deactivated = false;
+  if (account.password === null) seedMockAccountSetup();
+  return undefined;
 }
 
 /** Sair: sempre 204; encerra a sessão do mock (do Aluno ou da equipe) se ela for a da requisição. */
@@ -3302,6 +3455,19 @@ export const mockRoutes: MockRoutes = {
   },
   '/api/v1/staff/me': {
     get: (request) => mockStaffMe(request),
+  },
+  '/api/v1/team/accounts': {
+    get: (request) => {
+      mockAdminOf(request);
+      return { data: mockTeamAccounts() };
+    },
+    post: (request) => mockCreateTeamAccount(request),
+  },
+  '/api/v1/team/accounts/{id}/deactivate': {
+    post: (request) => mockDeactivateTeamAccount(request),
+  },
+  '/api/v1/team/accounts/{id}/reactivate': {
+    post: (request) => mockReactivateTeamAccount(request),
   },
   '/api/v1/auth/password-recovery': {
     post: (request) => mockRequestPasswordRecovery(request),

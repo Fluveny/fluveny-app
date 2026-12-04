@@ -181,15 +181,17 @@ const SESSION_PATHS: ReadonlySet<string> = new Set([
   '/api/v1/auth/logout',
 ]);
 
-const unauthenticatedListeners = new Set<() => void>();
+const unauthenticatedListeners = new Set<(error: ApiError) => void>();
 
 /**
  * Inscreve quem reage a um 401 de sessão (código diferente de
  * `INVALID_CREDENTIALS`, fora do entrar e do sair). Desde a 4.2, mais de um ao
  * mesmo tempo: o do Aluno (pilha raiz) e o do Painel (só nas páginas logadas
- * do Painel); cada um decide se o 401 é com ele. Devolve a função que cancela.
+ * do Painel); cada um decide se o 401 é com ele. Recebe o `ApiError`: o
+ * `code` `ACCOUNT_DEACTIVATED` (4.3) diz que a conta foi desativada. Devolve a
+ * função que cancela.
  */
-export function onUnauthenticated(listener: () => void): () => void {
+export function onUnauthenticated(listener: (error: ApiError) => void): () => void {
   unauthenticatedListeners.add(listener);
   return () => {
     unauthenticatedListeners.delete(listener);
@@ -200,7 +202,7 @@ function notifyUnauthenticated(path: string, error: ApiError) {
   if (error.status !== 401 || error.code === INVALID_CREDENTIALS || SESSION_PATHS.has(path)) return;
   for (const listener of [...unauthenticatedListeners]) {
     try {
-      listener();
+      listener(error);
     } catch (failure) {
       captureError(failure);
     }
@@ -369,6 +371,19 @@ export function postNoContent<P extends NoContentPaths>(path: P, ...[body, init]
   if (body === undefined) return request<void>(path, { ...init, method: 'POST', headers }, readNothing);
   headers.set('Content-Type', 'application/json');
   return request<void>(path, { ...init, method: 'POST', headers, body: JSON.stringify(body) }, readNothing);
+}
+
+/**
+ * `POST` sem corpo de uma rota com parâmetros que responde `204` (desativar e
+ * reativar uma conta da equipe, 4.3):
+ * `postNoContentAt('/api/v1/team/accounts/{id}/deactivate', { id })`.
+ */
+export function postNoContentAt<P extends NoContentPaths>(
+  path: P,
+  params: PathParams<P>,
+  init?: RequestInit,
+): Promise<void> {
+  return request<void>(fillPath(path, params), { ...init, method: 'POST' }, readNothing);
 }
 
 /** `PATCH` tipado pelo contrato: manda `body` como JSON e devolve o `data` da resposta 200. */
