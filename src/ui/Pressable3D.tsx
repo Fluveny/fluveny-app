@@ -8,6 +8,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { focusRingProps } from './focusRing';
 import { size, solid, sunk, type SolidStyle } from './tokens';
 
 /**
@@ -55,7 +56,8 @@ export type Pressable3DProps = {
 
 /**
  * Base tocável do kit (UX-DR15/16): afunda exatamente a altura da sombra no
- * toque, sem mudar de cor; desabilitado não afunda nem dispara.
+ * toque, sem mudar de cor; desabilitado não afunda nem dispara. No web, o foco
+ * por teclado mostra o anel azul de 4 px (4.2, `focusRing.ts`).
  */
 export function Pressable3D({
   children,
@@ -80,6 +82,7 @@ export function Pressable3D({
   const down = flat || (pressed && !inert);
   return (
     <Pressable
+      {...focusRingProps()}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}

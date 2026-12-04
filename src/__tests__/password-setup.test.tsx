@@ -19,6 +19,7 @@ import SetUpPassword, {
   SETUP_ERRORS,
   SETUP_LABEL,
   SETUP_TITLE,
+  SIGN_IN_LABEL,
 } from '../../app/(public)/definir-senha.web';
 /* eslint-enable import/no-duplicates */
 import Root from '../../app/(public)/index';
@@ -166,6 +167,8 @@ describe('/definir-senha no web (4.1)', () => {
     expect(screen.getByText(DONE_BODY)).toBeTruthy();
     expect(setups().map((request) => request.body)).toEqual([{ token, password: PASSWORD }]);
     expect(screen.queryByRole('button', { name: SETUP_LABEL })).toBeNull();
+    // ENTRAR leva a Entrar no Painel (4.2, decisão de 04/12); a navegação está no staff-panel.test.
+    expect(button(SIGN_IN_LABEL)).toBeTruthy();
     // Sem token na URL, a memória já o esqueceu.
     await act(async () => router.replace('/definir-senha'));
     expect(await screen.findByRole('header', { name: INVALID_TITLE })).toBeTruthy();

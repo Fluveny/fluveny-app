@@ -1,0 +1,219 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { Redirect, useRouter } from 'expo-router';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { ApiError } from '../api/client';
+import { UNKNOWN_ERROR } from '../api/errors';
+import { captureError } from '../observability/sentry';
+import { Button, Logo } from '../ui';
+import { focusRingProps } from '../ui/focusRing';
+import { color, layout, rounded, size, spacing, typography } from '../ui/tokens';
+import { useDocumentLang } from '../ui/useDocumentLang';
+import { areaOf, areasFor, canSee, ROLE_LABELS, type PanelArea, type PanelAreaKey } from './areas';
+import { panelErrorFor } from './errors';
+import { PANEL_ROOT, PANEL_SIGN_IN } from './paths';
+import { signOutStaff, useStaff, useStaffSessionExpiry, type StaffProfile } from './staff';
+
+// Copy do layout do Painel (4.2, UX-DR152; revisão de UX de 04/12, UX-DR159).
+export const NAV_LABEL = 'Áreas do Painel';
+export const SIGN_OUT_LABEL = 'SAIR';
+export const COMING_SOON = 'Em breve.';
+export const LOADING_LABEL = 'Carregando o Painel';
+// [ASSUMPTION: copy] A falha ao ler a sessão.
+export const RETRY_LABEL = 'TENTAR DE NOVO';
+
+/**
+ * A guarda das páginas logadas do Painel (4.2): sem sessão, vai a Entrar; área
+ * fora do papel, à raiz do Painel (que abre a primeira área do papel). A
+ * autorização de verdade é da API. Também ouve o 401 de qualquer chamada do
+ * Painel (`useStaffSessionExpiry`).
+ */
+export function PanelShell({ area, children }: { area: PanelAreaKey; children?: ReactNode }) {
+  useDocumentLang('pt-BR');
+  useStaffSessionExpiry();
+  const staff = useStaff();
+
+  if (staff.data === null) return <Redirect href={PANEL_SIGN_IN} />;
+  if (staff.data === undefined) {
+    if (staff.isError) {
+      return (
+        <View style={styles.status} testID="panel-error">
+          <Text style={styles.statusText} accessibilityRole="alert">
+            {panelErrorFor(staff.error instanceof ApiError ? staff.error.code : UNKNOWN_ERROR)}
+          </Text>
+          <Button label={RETRY_LABEL} onPress={() => void staff.refetch()} small testID="panel-retry" />
+        </View>
+      );
+    }
+    return (
+      <View style={styles.status} testID="panel-loading">
+        <ActivityIndicator color={color.blue} accessibilityLabel={LOADING_LABEL} />
+      </View>
+    );
+  }
+  if (!canSee(staff.data.role, area)) return <Redirect href={PANEL_ROOT} />;
+  return (
+    <PanelLayout staff={staff.data} current={areaOf(area)}>
+      {children}
+    </PanelLayout>
+  );
+}
+
+/**
+ * O layout logado (UX-DR152): até 1200 px, a navegação lateral fixa de 240 px
+ * à esquerda (logo, as áreas do papel, o nome, o papel e SAIR) e o conteúdo
+ * com margens de 32 px. A área atual fica marcada (`aria-current`). Na ordem
+ * do Tab: a navegação, depois o conteúdo.
+ */
+function PanelLayout({ staff, current, children }: { staff: StaffProfile; current: PanelArea; children: ReactNode }) {
+  return (
+    <View style={styles.page} testID="panel-page">
+      <View style={styles.frame}>
+        <View style={styles.nav} accessibilityRole="navigation" accessibilityLabel={NAV_LABEL} testID="panel-nav">
+          <View style={styles.logo}>
+            <Logo width={140} />
+          </View>
+          <View style={styles.items}>
+            {areasFor(staff.role).map((area) => (
+              <NavItem key={area.key} area={area} current={area.key === current.key} />
+            ))}
+          </View>
+          <View style={styles.grow} />
+          <SignOut staff={staff} />
+        </View>
+        <ScrollView style={styles.content} contentContainerStyle={styles.contentInner} testID="panel-content">
+          <Text style={styles.title} accessibilityRole="header">
+            {current.title}
+          </Text>
+          {children ?? <Text style={styles.body}>{COMING_SOON}</Text>}
+        </ScrollView>
+      </View>
+    </View>
+  );
+}
+
+function NavItem({ area, current }: { area: PanelArea; current: boolean }) {
+  const router = useRouter();
+  // O `aria-current` vai direto ao DOM no react-native-web.
+  const currentProps: Record<string, unknown> = current ? { 'aria-current': 'page' } : {};
+  return (
+    <Pressable
+      {...focusRingProps()}
+      {...currentProps}
+      accessibilityRole="link"
+      accessibilityLabel={area.title}
+      accessibilityState={{ selected: current }}
+      onPress={() => {
+        if (!current) router.replace(area.path);
+      }}
+      style={[styles.item, current ? styles.itemCurrent : null]}
+      testID={`panel-nav-${area.key}`}
+    >
+      <Text style={[styles.itemText, current ? styles.itemTextCurrent : null]}>{area.title}</Text>
+    </Pressable>
+  );
+}
+
+function SignOut({ staff }: { staff: StaffProfile }) {
+  const client = useQueryClient();
+  const router = useRouter();
+  const [sending, setSending] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const inFlight = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const signOut = async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setSending(true);
+    setFailure(null);
+    try {
+      await signOutStaff(client);
+      router.replace(PANEL_SIGN_IN);
+    } catch (error) {
+      if (!(error instanceof ApiError)) captureError(error);
+      if (mounted.current) setFailure(error instanceof ApiError ? error.code : UNKNOWN_ERROR);
+    } finally {
+      inFlight.current = false;
+      if (mounted.current) setSending(false);
+    }
+  };
+
+  return (
+    <View style={styles.who} testID="panel-who">
+      {staff.name ? (
+        <Text style={styles.name} testID="panel-name">
+          {staff.name}
+        </Text>
+      ) : null}
+      <Text style={styles.role} testID="panel-role">
+        {ROLE_LABELS[staff.role]}
+      </Text>
+      {failure ? (
+        <Text style={styles.failure} accessibilityRole="alert" testID="panel-signout-failure">
+          {panelErrorFor(failure)}
+        </Text>
+      ) : null}
+      <Button
+        label={SIGN_OUT_LABEL}
+        variant="ghost"
+        small
+        fullWidth
+        busy={sending}
+        onPress={() => void signOut()}
+        testID="panel-signout"
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, alignItems: 'center', backgroundColor: color.canvas },
+  frame: { flex: 1, flexDirection: 'row', width: '100%', maxWidth: layout.panelMax },
+  nav: {
+    width: layout.panelNav,
+    flexShrink: 0,
+    backgroundColor: color.surface,
+    borderRightWidth: size.border,
+    borderRightColor: color.line,
+    paddingVertical: spacing[6],
+    paddingHorizontal: spacing[4],
+    gap: spacing[4],
+  },
+  logo: { alignItems: 'flex-start', paddingHorizontal: spacing[2], paddingBottom: spacing[2] },
+  items: { gap: spacing[1] },
+  item: {
+    minHeight: size.touchMin,
+    justifyContent: 'center',
+    paddingHorizontal: spacing[3],
+    borderRadius: rounded.sm,
+  },
+  itemCurrent: { backgroundColor: color.blueLt },
+  itemText: { ...typography.bodyStrong, color: color.ink },
+  itemTextCurrent: { color: color.blue },
+  grow: { flex: 1 },
+  who: { gap: spacing[2] },
+  name: { ...typography.item, color: color.ink },
+  role: { ...typography.meta, color: color.mutedStrong },
+  failure: { ...typography.caption, color: color.redDk },
+  content: { flex: 1 },
+  contentInner: { padding: layout.panelMargin, gap: spacing[4] },
+  title: { ...typography.h1, color: color.ink },
+  body: { ...typography.body, color: color.mutedStrong },
+  status: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing[4],
+    padding: layout.panelMargin,
+    backgroundColor: color.canvas,
+  },
+  statusText: { ...typography.bodyStrong, color: color.ink, textAlign: 'center' },
+});

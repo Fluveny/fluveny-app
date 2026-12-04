@@ -1,0 +1,7 @@
+// As telas do Painel (4.2), num ponto só: as rotas `app/(panel)` as carregam
+// por `import()` (`lazy.tsx`), e o Metro põe todo o código do Painel num chunk
+// próprio, fora da primeira tela do Aluno (`_layout`, `index` e o `__common`).
+export { PanelForgotPassword } from './PanelForgotPassword';
+export { PanelRoot } from './PanelRoot';
+export { PanelShell } from './PanelShell';
+export { PanelSignIn } from './PanelSignIn';
