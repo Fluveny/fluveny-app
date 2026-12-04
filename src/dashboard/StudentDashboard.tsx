@@ -13,6 +13,8 @@ import { OFFLINE_LABEL, OFFLINE_TEXT } from '../network/text';
 import { playerHref } from '../player/playerRoute';
 import { reportReadFailure } from '../player/studentProgress';
 import { renderPlain, useRenderVars, type RenderContext } from '../renderer';
+import { SURVEY_PATH, TAKE_SURVEY } from '../survey/paths';
+import { useSurveyStatus } from '../survey/survey';
 import { Button, Card, Icon, Pressable3D, ProgressBar, StatusBanner, XpChip } from '../ui';
 import { color, fontFamily, size, spacing, typography } from '../ui/tokens';
 import {
@@ -68,6 +70,8 @@ export const OPTIONAL_TRY = 'TRY IT';
 /** O que o leitor de tela ouve do TRY IT, para saber de qual Estágio é. */
 export const optionalLabel = (number: number, title: string) =>
   `Try the new optional activity in stage ${number}, ${title}`;
+/** A entrada da pesquisa de satisfação (3.10, EXPERIENCE.md), até ser respondida. */
+export { TAKE_SURVEY };
 
 /** O eyebrow do cartão da Unidade: "UNIT 1 · 0 OF 1 STAGES". */
 export const unitEyebrow = (unit: DashboardUnit) =>
@@ -208,6 +212,7 @@ function DashboardBody({
   return (
     <>
       <UnitCard unit={unit} online={online} context={context} open={open} />
+      <SurveyEntry completed={unitsOf(data).some((entry) => entry.completed === true)} online={online} />
       <View style={styles.stats}>
         <Stat label={STAT_XP} value={String(data.xpTotal)} spoken={spokenXp(data.xpTotal)} />
         <Stat label={STAT_BADGES} value={String(data.badgeCount)} spoken={spokenBadges(data.badgeCount)} />
@@ -270,6 +275,32 @@ function DashboardBody({
         );
       })}
     </>
+  );
+}
+
+/** As Unidades da resposta; fora do contrato, nenhuma. */
+function unitsOf(data: Dashboard): DashboardUnit[] {
+  return Array.isArray(data.units) ? data.units.filter(Boolean) : [];
+}
+
+/**
+ * TAKE THE QUICK SURVEY (3.10, UX-DR107): só com uma Unidade `completed` e a
+ * pesquisa com `answered: false` (sem resposta da leitura, o botão não
+ * aparece). A consulta só roda com Unidade concluída.
+ */
+function SurveyEntry({ completed, online }: { completed: boolean; online: boolean }) {
+  const router = useRouter();
+  const survey = useSurveyStatus(completed);
+  if (!completed || survey.data?.answered !== false) return null;
+  return (
+    <Button
+      label={online ? TAKE_SURVEY : OFFLINE_LABEL}
+      variant="reward"
+      disabled={!online}
+      onPress={() => router.navigate(SURVEY_PATH)}
+      fullWidth
+      testID="dashboard-survey"
+    />
   );
 }
 
