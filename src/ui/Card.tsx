@@ -96,7 +96,12 @@ export function Card(props: CardProps) {
     <Pressable3D
       accessibilityLabel={withState(props.accessibilityLabel, state)}
       accessibilityRole={props.accessibilityRole ?? 'button'}
-      accessibilityState={{ selected: tone === 'selected' }}
+      // No grupo de rádio, o marcado é `checked` (aria-checked no web); `selected` segue para os outros.
+      accessibilityState={
+        props.accessibilityRole === 'radio'
+          ? { selected: tone === 'selected', checked: tone === 'selected' }
+          : { selected: tone === 'selected' }
+      }
       disabled={props.disabled}
       onPress={props.onPress}
       edge={{ color: look.edge, height: edge.card }}

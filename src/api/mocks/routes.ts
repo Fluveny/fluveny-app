@@ -3322,6 +3322,251 @@ async function mockSaveSwipeChoices(request: Request): Promise<undefined> {
   return undefined;
 }
 
+// Prévia da equipe (4.4): uma Unidade com duas Versões, a publicada e uma
+// candidata mais nova (só listada com a flag da homologação, que o mock
+// sempre tem ligada). As Atividades vêm completas, com o gabarito (AD-6), e a
+// correção da prévia não grava nada: sem recibo, Progresso, XP nem Badge.
+type FullActivity = components['schemas']['Activity'];
+type FullChoice = components['schemas']['ChoiceActivity'];
+type FullGaps = components['schemas']['GapsActivity'];
+type PreviewVersionMock = components['schemas']['PreviewVersion'];
+
+export const MOCK_PREVIEW_PUBLISHED = VERSION_ID;
+export const MOCK_PREVIEW_CANDIDATE = 'sha256:00000000000000000000000000000000000000000000000000000000000000c4';
+
+function previewChoice(
+  activityKey: string,
+  title: ContentText,
+  items: { question: ContentText; options: [string, string][]; correct: string; justification: ContentText }[],
+): FullChoice {
+  return {
+    activityKey,
+    type: 'choice',
+    variant: 'qa',
+    title,
+    xp: 10,
+    items: items.map((item, index) => ({
+      itemKey: `${activityKey}-${index + 1}`,
+      question: item.question,
+      options: item.options.map(([optionKey, text]) => ({ optionKey, text })),
+      correctOptionKey: item.correct,
+      justification: item.justification,
+    })),
+  };
+}
+
+const previewGreeting = previewChoice('pv-greeting', 'Say hello', [
+  {
+    question: 'Alex says "Hi!". What do you say?',
+    options: [
+      ['hello', 'Hello!'],
+      ['bye', 'Goodbye!'],
+    ],
+    correct: 'hello',
+    justification: '"Hello!" answers a greeting.',
+  },
+]);
+
+const previewAboutYou = previewChoice('pv-about-you', 'About {name}', [
+  {
+    question: { he: 'Where is {name} from?', she: 'Where is {name} from?', they: 'Where is {name} from?' },
+    options: [
+      ['country', '{name} is from {country}.'],
+      ['moon', '{name} is from the Moon.'],
+    ],
+    correct: 'country',
+    justification: {
+      he: 'He told Alex he is from {country}.',
+      she: 'She told Alex she is from {country}.',
+      they: 'They told Alex they are from {country}.',
+    },
+  },
+]);
+
+const previewGaps: FullGaps = {
+  activityKey: 'pv-gaps',
+  type: 'gaps',
+  title: 'Complete',
+  mode: 'typed',
+  xp: 10,
+  lines: ['My name is ___.'],
+  items: [{ itemKey: 'pv-gaps-1', accepted: ['{name}'], justification: 'Your name goes in the gap.' }],
+};
+
+const previewBye = previewChoice('pv-bye', 'Say goodbye', [
+  {
+    question: 'Class is over. What do you say?',
+    options: [
+      ['bye', 'See you tomorrow!'],
+      ['hi', 'Nice to meet you!'],
+    ],
+    correct: 'bye',
+    justification: '"See you tomorrow!" closes the day.',
+  },
+]);
+
+function previewThanks(title: ContentText): FullChoice {
+  return previewChoice('pv-thanks', title, [
+    {
+      question: 'Alex helps you. What do you say?',
+      options: [
+        ['thanks', 'Thank you!'],
+        ['sorry', 'Excuse me!'],
+      ],
+      correct: 'thanks',
+      justification: '"Thank you!" answers a favor.',
+    },
+  ]);
+}
+
+/** A Escolha com a certa pelo gosto do Swipe (`personalized`): quem gosta de café escolhe café. */
+const previewDrink: FullChoice = previewChoice('pv-drink', 'Your drink', [
+  {
+    question: 'What do you want to drink?',
+    options: [
+      ['coffee', 'Coffee, please.'],
+      ['tea', 'Tea, please.'],
+    ],
+    correct: 'tea',
+    justification: 'Pick the drink you like.',
+  },
+]);
+previewDrink.items[0]!.personalized = [{ whenLikes: 'coffee', correctOptionKey: 'coffee' }];
+
+function previewVersion(
+  versionId: string,
+  createdAt: string,
+  published: boolean,
+  thanksTitle: string,
+): PreviewVersionMock {
+  return {
+    versionId,
+    unitKey: 'unit-1',
+    order: 1,
+    title: 'Unit 1',
+    createdAt,
+    published,
+    usefulExpressions,
+    stages: [
+      {
+        stageKey: 'meet-greet',
+        title: 'Meet & Greet',
+        activities: [MOCK_READING_DIARY as FullActivity, previewGreeting],
+      },
+      { stageKey: 'about-you', title: 'About you', activities: [previewAboutYou, previewGaps] },
+      { stageKey: 'see-you', title: 'See you', activities: [previewBye, previewThanks(thanksTitle)] },
+      // As escolhas do Diálogo, do Avatar e do Swipe ficam só na memória da prévia.
+      {
+        stageKey: 'your-choices',
+        title: 'Your choices',
+        activities: [meetAlex as FullActivity, MOCK_AVATAR as FullActivity, MOCK_SWIPE as FullActivity, previewDrink],
+      },
+    ],
+  };
+}
+
+const previewVersions: PreviewVersionMock[] = [
+  previewVersion(MOCK_PREVIEW_CANDIDATE, '2026-12-04T13:00:00Z', false, 'Say thanks (new)'),
+  previewVersion(MOCK_PREVIEW_PUBLISHED, '2026-12-01T12:00:00Z', true, 'Say thanks'),
+];
+
+function mockPreviewUnits(request: Request) {
+  mockStaffOf(request);
+  return {
+    data: [
+      {
+        unitKey: 'unit-1',
+        order: 1,
+        title: 'Unit 1',
+        versions: previewVersions.map(({ versionId, createdAt, published }) => ({ versionId, createdAt, published })),
+      },
+    ],
+  };
+}
+
+function mockPreviewVersionOf(request: Request): PreviewVersionMock {
+  mockStaffOf(request);
+  const id = decodeURIComponent(new URL(request.url).pathname.split('/')[6] ?? '');
+  const version = previewVersions.find((entry) => entry.versionId === id);
+  if (!version) throw new MockProblem(404, 'UNIT_VERSION_NOT_FOUND');
+  return version;
+}
+
+/** O texto aceito da variante do pronome, com os tokens (como o App manda a lacuna digitada). */
+const previewPronoun = (pronoun: unknown) => (pronoun === 'HE' ? 'he' : pronoun === 'SHE' ? 'she' : 'they');
+const previewForm = (text: ContentText, pronoun: unknown) =>
+  chooseVariant(text, previewPronoun(pronoun)).trim().toLowerCase();
+
+/**
+ * A correção da prévia no mock, como a rota da API: a Escolha e a Lacuna
+ * digitada da Versão; Tipo sem correção é `400 INVALID_ANSWER`. Sempre com o
+ * `expected` e as justificativas, e 0 XP.
+ */
+async function mockPreviewAttempt(request: Request): Promise<{ data: AttemptResult }> {
+  const version = mockPreviewVersionOf(request);
+  const body = (await request.json().catch(() => null)) as {
+    activityKey?: unknown;
+    answer?: { type?: unknown; items?: unknown };
+    vars?: Record<string, unknown>;
+    pronounSet?: unknown;
+  } | null;
+  const activity = version.stages
+    .flatMap((stage) => stage.activities)
+    .find((entry) => entry.activityKey === body?.activityKey);
+  if (!body || !activity) throw new MockProblem(404, 'NOT_FOUND');
+  const given = new Map<string, Record<string, unknown>>();
+  for (const item of Array.isArray(body.answer?.items) ? (body.answer.items as Record<string, unknown>[]) : []) {
+    if (typeof item?.itemKey === 'string') given.set(item.itemKey, item);
+  }
+  let items: { itemKey: string; correct: boolean; justification?: ContentText }[];
+  let expected: AttemptResult['expected'];
+  if (activity.type === 'choice' && body.answer?.type === 'choice') {
+    // A certa pelo gosto enviado (`likes.<item>` = like), como o `Grader` da API.
+    const right = (item: (typeof activity.items)[number]) =>
+      item.personalized?.find((entry) => body.vars?.[`likes.${entry.whenLikes}`] === 'like')?.correctOptionKey ??
+      item.correctOptionKey;
+    items = activity.items.map((item) => ({
+      itemKey: item.itemKey,
+      correct: given.get(item.itemKey)?.optionKey === right(item),
+      justification: item.justification,
+    }));
+    expected = {
+      type: 'choice',
+      items: activity.items.map((item) => ({ itemKey: item.itemKey, optionKey: right(item) })),
+    };
+  } else if (activity.type === 'gaps' && body.answer?.type === 'gaps') {
+    items = activity.items.map((item) => {
+      const value = given.get(item.itemKey)?.value;
+      return {
+        itemKey: item.itemKey,
+        correct:
+          typeof value === 'string' &&
+          item.accepted.some((text) => previewForm(text, body.pronounSet) === value.trim().toLowerCase()),
+        ...(item.justification === undefined ? {} : { justification: item.justification }),
+      };
+    });
+    expected = {
+      type: 'gaps',
+      items: activity.items.map((item) => ({
+        itemKey: item.itemKey,
+        value: chooseVariant(item.accepted[0]!, previewPronoun(body.pronounSet)),
+      })),
+    };
+  } else {
+    throw new MockProblem(400, 'INVALID_ANSWER');
+  }
+  const right = items.filter((item) => item.correct).length;
+  return {
+    data: {
+      outcome: 'GRADED',
+      resultPct: right === items.length ? 100 : Math.min(99, Math.round((100 * right) / items.length)),
+      xpAwarded: 0,
+      items,
+      expected,
+    },
+  };
+}
+
 export const mockRoutes: MockRoutes = {
   '/api/v1/meta': {
     get: () => ({ data: { minAppVersion: '0.0.0', activityTypes: [] } }),
@@ -3455,6 +3700,15 @@ export const mockRoutes: MockRoutes = {
   },
   '/api/v1/staff/me': {
     get: (request) => mockStaffMe(request),
+  },
+  '/api/v1/admin/preview/units': {
+    get: mockPreviewUnits,
+  },
+  '/api/v1/admin/preview/versions/{versionId}': {
+    get: (request) => ({ data: mockPreviewVersionOf(request) }),
+  },
+  '/api/v1/admin/preview/versions/{versionId}/attempts': {
+    post: mockPreviewAttempt,
   },
   '/api/v1/team/accounts': {
     get: (request) => {

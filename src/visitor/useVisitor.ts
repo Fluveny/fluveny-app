@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { captureError } from '../observability/sentry';
+import { useScopedStore } from './scopedStore';
 import { visitorStore } from './store';
 import { totalXp, type ProgressEntry, type VisitorStore } from './types';
 
@@ -43,10 +44,14 @@ export type VisitorState = {
 
 /**
  * O Visitante deste aparelho: garante o `deviceId` (gerado uma vez) e
- * acompanha o Progresso e as variáveis. Falha da loja vai ao Sentry, e a tela
+ * acompanha o Progresso e as variáveis. Dentro da prévia do Painel (4.4), a
+ * loja em memória dela (`ScopedStoreContext`). Falha da loja vai ao Sentry, e a tela
  * segue com o estado vazio.
  */
-export function useVisitor(store: VisitorStore = visitorStore): VisitorState {
+export function useVisitor(given?: VisitorStore): VisitorState {
+  // A loja da prévia do Painel (4.4), quando há uma em volta, vence a do aparelho.
+  const scoped = useScopedStore();
+  const store = given ?? scoped ?? visitorStore;
   const [state, setState] = useState<Snapshot>(() => cache.get(store) ?? EMPTY);
 
   useEffect(() => {
