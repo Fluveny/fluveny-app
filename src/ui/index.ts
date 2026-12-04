@@ -62,6 +62,7 @@ export { NoticeSheet, type NoticeSheetProps } from './NoticeSheet';
 export { motion, useReducedMotion } from './motion';
 export { edgeStyle, Pressable3D, touchSlop, type Pressable3DProps } from './Pressable3D';
 export { clampProgress, ProgressBar } from './ProgressBar';
+export { RATING_POINTS, RatingScale, ratingLabel, type RatingPoint, type RatingScaleProps } from './RatingScale';
 export { SheetModal, type SheetModalProps } from './SheetModal';
 export { SceneFrame, sceneHeight, type SceneFrameProps } from './SceneFrame';
 export { SpeechBubble, type SpeechBubbleProps, type SpeechBubbleTail } from './SpeechBubble';

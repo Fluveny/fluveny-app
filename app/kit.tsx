@@ -31,6 +31,7 @@ import {
   Checkbox,
   TextField,
   TextLink,
+  RatingScale,
   TrueFalseRow,
   WordChip,
   XpChip,
@@ -39,6 +40,7 @@ import {
   type CardTone,
   type ChoiceState,
   type MatchState,
+  type RatingPoint,
   type StatusBannerTone,
   type TrueFalseKey,
   type WordChipState,
@@ -91,6 +93,7 @@ function KitCatalog() {
   const [selected, setSelected] = useState<CardTone | null>(null);
   const [pick, setPick] = useState<number | null>(null);
   const [truth, setTruth] = useState<TrueFalseKey | null>(null);
+  const [rating, setRating] = useState<RatingPoint | null>(4);
   const [name, setName] = useState('');
   const [dictionary, setDictionary] = useState(false);
   const [listening, setListening] = useState(false);
@@ -266,6 +269,17 @@ function KitCatalog() {
             locked
             onChoose={() => {}}
             testID="kit-true-false-graded"
+          />
+        </Section>
+
+        <Section title="ESCALA 1–5">
+          <RatingScale
+            name="Confidence"
+            value={rating}
+            onChange={setRating}
+            low="DISAGREE"
+            high="AGREE"
+            testID="kit-rating"
           />
         </Section>
 
