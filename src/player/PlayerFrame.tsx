@@ -315,7 +315,7 @@ export function PlayerFrame({
               <RevealFieldContext.Provider value={reveal}>{children}</RevealFieldContext.Provider>
             </ScrollView>
             {overlay ? (
-              <View pointerEvents="box-none" style={styles.overlay} testID="player-overlay">
+              <View style={styles.overlay} testID="player-overlay">
                 {overlay}
               </View>
             ) : null}
@@ -360,7 +360,13 @@ const styles = StyleSheet.create({
   stage: { flexShrink: 1, color: color.blue },
   content: { flexGrow: 1, padding: spacing.screenX, gap: spacing[4] },
   bleed: { paddingHorizontal: 0 },
-  overlay: { position: 'absolute', left: spacing.screenX, right: spacing.screenX, bottom: spacing[3] },
+  overlay: {
+    pointerEvents: 'box-none',
+    position: 'absolute',
+    left: spacing.screenX,
+    right: spacing.screenX,
+    bottom: spacing[3],
+  },
   message: { ...typography.bodyStrong, color: color.red, paddingBottom: spacing[2] },
   footer: { paddingHorizontal: spacing.screenX, paddingTop: spacing[2], paddingBottom: spacing[4] },
 });

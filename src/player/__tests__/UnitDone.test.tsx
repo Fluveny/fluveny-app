@@ -112,4 +112,13 @@ describe('UnitDone (3.9)', () => {
     await show(SUMMARY, jest.fn(), [unitBadge]);
     expect(screen.queryByTestId('unit-done-also')).toBeNull();
   });
+
+  it('3.16: sem o Badge da Unidade na resposta, sem a linha "You also earned" (não se sabe qual é o do UNIT_COMPLETED)', async () => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    const { earnedAt: _earnedAt, ...unitBadge } = BADGE;
+    const { badge: _badge, ...without } = SUMMARY;
+    await show(without, jest.fn(), [unitBadge, SHARP_MIND]);
+    expect(screen.queryByTestId('unit-done-also')).toBeNull();
+    expect(screen.queryByText(UNIT_ALSO_EARNED)).toBeNull();
+  });
 });

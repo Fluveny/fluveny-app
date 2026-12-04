@@ -4,7 +4,8 @@
 // e Visitante); o teste troca a resposta quando precisa de outros Badges.
 import type { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { useEffect } from 'react';
+import { AccessibilityInfo, Platform, StyleSheet, Text } from 'react-native';
 
 import { RootStack } from '../../app/_layout';
 import Root from '../../app/(public)/index';
@@ -34,6 +35,8 @@ import { BADGES_RETRY, BADGES_TITLE, NO_BADGES } from '../badges/BadgesScreen';
 import { openBadgesLabel } from '../dashboard/StudentDashboard';
 import { DASHBOARD_QUERY_KEY } from '../dashboard/dashboard';
 import { PRIVACY_VERSION, TERMS_VERSION } from '../legal/versions';
+import { CLOSE_LABEL } from '../player/PlayerFrame';
+import { registry, type ActivityProps, type ActivityRegistry } from '../player/registry';
 import { INVITE_BADGE, INVITE_BADGES, INVITE_BODY } from '../player/StageInvite';
 import { SUMMARY_BADGES } from '../player/StageSummary';
 import { CHECK_LABEL, CONTINUE_LABEL } from '../player/useEvaluation';
@@ -53,6 +56,9 @@ const json = (body: unknown, status = 200) =>
 
 const BADGES = '/api/v1/students/me/badges';
 const STUDENT_ATTEMPTS = '/api/v1/students/me/attempts';
+const STUDENT_COMPLETIONS = '/api/v1/students/me/completions';
+/** O rodapé do Tipo de teste que conclui como vista. */
+const VIEWED_LABEL = 'SEEN';
 const VISITOR_ATTEMPTS = '/api/v1/visitor/attempts';
 const STAGE_PATH = '/api/v1/units/unit-1/stages/stage-1';
 
@@ -62,12 +68,15 @@ const CHOICES = MOCK_STAGE.activities.filter(
   (activity): activity is Extract<StageActivity, { type: 'choice' }> => activity.type === 'choice',
 );
 const CHOICE = CHOICES[0]!;
+const DIALOGUE = MOCK_STAGE.activities.find((activity) => activity.type === 'dialogue')!;
 
 let servedStage: typeof MOCK_STAGE = { ...MOCK_STAGE, activities: [CHOICE, CHOICES[1]!] };
 
 type Forced = (request: Request) => Response | Promise<Response>;
 let override: Partial<Record<string, Forced>> = {};
-const sent: { method: string; path: string }[] = [];
+const sent: { method: string; path: string; body: Record<string, unknown> | undefined }[] = [];
+const ofRoute = (method: string, path: string) =>
+  sent.filter((request) => request.method === method && request.path === path);
 
 const routes = mockRoutes as unknown as Record<string, Record<string, (request: Request) => unknown>>;
 
@@ -86,7 +95,7 @@ function apiResponds() {
     const url = String(input);
     const method = (init?.method ?? 'GET').toUpperCase();
     const path = new URL(url).pathname;
-    sent.push({ method, path });
+    sent.push({ method, path, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined });
     const request = new Request(url, init);
     const forced = override[`${method} ${path}`];
     if (forced) return forced(request);
@@ -184,6 +193,8 @@ beforeEach(() => {
   apiResponds();
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
   jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+  // O `announceForAccessibility` já é um `jest.fn` do setup: as chamadas do teste anterior ficariam.
+  announce().mockClear();
 });
 
 afterEach(() => {
@@ -207,11 +218,13 @@ describe('aviso "New badge!" no player (3.16)', () => {
     const toast = await screen.findByTestId('badge-toast');
     expect(screen.getByText(BADGE_TOAST_TITLE)).toBeTruthy();
     expect(screen.getByText(MOCK_CORRECT_BADGE.name)).toBeTruthy();
-    expect(announce()).toHaveBeenCalledWith(
-      badgeToastAnnouncement(MOCK_CORRECT_BADGE.name, MOCK_CORRECT_BADGE.criteria),
+    await waitFor(() =>
+      expect(announce()).toHaveBeenCalledWith(
+        badgeToastAnnouncement(MOCK_CORRECT_BADGE.name, MOCK_CORRECT_BADGE.criteria),
+      ),
     );
-    expect(toast.props.pointerEvents).toBe('none');
-    expect(screen.getByTestId('player-overlay').props.pointerEvents).toBe('box-none');
+    expect(StyleSheet.flatten(toast.props.style).pointerEvents).toBe('none');
+    expect(StyleSheet.flatten(screen.getByTestId('player-overlay').props.style).pointerEvents).toBe('box-none');
     // O toque passa: a Atividade seguinte responde com o aviso na tela.
     const next = CHOICES[1]!;
     await fireEvent.press(screen.getByTestId(`choice-${next.items[0]!.itemKey}-A`));
@@ -260,10 +273,69 @@ describe('aviso "New badge!" no player (3.16)', () => {
     expect(screen.queryByTestId('badge-toast')).toBeNull();
     await fireEvent.press(button(CONTINUE_LABEL));
     expect(await screen.findByTestId('badge-toast')).toBeTruthy();
-    expect(announce()).toHaveBeenCalledWith(
+    await waitFor(() =>
+      expect(announce()).toHaveBeenCalledWith(
+        badgeToastAnnouncement(MOCK_CORRECT_BADGE.name, MOCK_CORRECT_BADGE.criteria),
+      ),
+    );
+    // O corpo da Tentativa do Visitante não mudou: nada de Badge vai à API.
+    const bodies = sent.filter((request) => request.path === VISITOR_ATTEMPTS).map((request) => request.body);
+    expect(bodies.length).toBeGreaterThan(0);
+    for (const body of bodies) {
+      expect(Object.keys(body ?? {}).sort()).toEqual(
+        ['activityKey', 'answer', 'attemptId', 'deviceId', 'studyTimeMs', 'type', 'versionId'].sort(),
+      );
+    }
+  });
+
+  it('Badge pela conclusão (vista) chega ao aviso; o mesmo badgeKey de novo não repete aviso nem entrada no Resumo', async () => {
+    servedStage = { ...MOCK_STAGE, activities: [DIALOGUE, CHOICE] };
+    override[`POST ${STUDENT_COMPLETIONS}`] = attemptsWith([MOCK_STAGE_BADGE]);
+    override[`POST ${STUDENT_ATTEMPTS}`] = attemptsWith([MOCK_STAGE_BADGE, MOCK_CORRECT_BADGE]);
+    const student = await signedUp();
+    const types = registry as ActivityRegistry;
+    const previous = types.dialogue;
+    types.dialogue = function Viewed({ activity, setFooter, advance }: ActivityProps) {
+      useEffect(() => {
+        setFooter({ label: VIEWED_LABEL, onPress: () => void advance({ outcome: 'viewed', xp: 0 }) });
+      }, [setFooter, advance]);
+      return <Text>{activity.activityKey}</Text>;
+    };
+    try {
+      await openApp('/player', student);
+      await fireEvent.press(await screen.findByRole('button', { name: VIEWED_LABEL }));
+      expect(await screen.findByText(MOCK_STAGE_BADGE.name)).toBeTruthy();
+      expect(ofRoute('POST', STUDENT_COMPLETIONS)).toHaveLength(1);
+      await answerChoice();
+      await fireEvent.press(button(CONTINUE_LABEL));
+      expect(await screen.findByTestId('stage-summary')).toBeTruthy();
+      expect(screen.getAllByTestId('stage-badge-meet-and-greet')).toHaveLength(1);
+      expect(screen.getByTestId('stage-badge-sharp-mind')).toBeTruthy();
+      const announced = announce().mock.calls.filter(
+        ([text]) => text === badgeToastAnnouncement(MOCK_STAGE_BADGE.name, MOCK_STAGE_BADGE.criteria),
+      );
+      expect(announced.length).toBeLessThanOrEqual(1);
+    } finally {
+      types.dialogue = previous!;
+    }
+  });
+
+  it('fechar o player com o aviso na tela: os relógios dele são limpos, sem anúncio depois', async () => {
+    const errors = jest.spyOn(console, 'error').mockImplementation(() => {});
+    await openApp('/player');
+    await answerChoice();
+    jest.useFakeTimers();
+    await fireEvent.press(button(CONTINUE_LABEL));
+    expect(await screen.findByTestId('badge-toast')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: CLOSE_LABEL }));
+    await act(async () => {
+      jest.advanceTimersByTime(BADGE_TOAST_MS * 2);
+    });
+    expect(screen.queryByTestId('badge-toast')).toBeNull();
+    expect(announce()).not.toHaveBeenCalledWith(
       badgeToastAnnouncement(MOCK_CORRECT_BADGE.name, MOCK_CORRECT_BADGE.criteria),
     );
-    expect(sent.some((request) => request.path === VISITOR_ATTEMPTS)).toBe(true);
+    expect(errors).not.toHaveBeenCalled();
   });
 
   it('Visitante com Badge no fim do Estágio 1: o Resumo lista o Badge e o convite diz que ele só fica salvo com a conta', async () => {
@@ -312,7 +384,7 @@ const CATALOG = [
 ];
 
 describe('tela Badges (3.16)', () => {
-  it('catálogo com 1 ganho e 2 não: arte e badgeLabel no ganho; cadeado e "Locked: <critério>" nos outros', async () => {
+  it('catálogo com 1 ganho e 2 não: arte e badgeLabel no ganho; cadeado e "Locked: <nome>. <critério>" nos outros', async () => {
     override[`GET ${BADGES}`] = () => json({ data: { badges: [], catalog: CATALOG } });
     const student = await signedUp();
     await openApp('/badges', student);
@@ -321,7 +393,9 @@ describe('tela Badges (3.16)', () => {
     expect(screen.getByRole('image', { name: lockedBadgeLabel(MOCK_SPEECH_BADGE) }).props.testID).toBe(
       'badge-locked-first-words',
     );
-    expect(screen.getByRole('image', { name: `Locked: ${MOCK_CORRECT_BADGE.criteria}` })).toBeTruthy();
+    expect(
+      screen.getByRole('image', { name: `Locked: ${MOCK_CORRECT_BADGE.name}. ${MOCK_CORRECT_BADGE.criteria}` }),
+    ).toBeTruthy();
     // Nome e critério visíveis em todos, na ordem da API.
     const names = CATALOG.map((entry) => screen.getByText(entry.name, { includeHiddenElements: true }));
     expect(names).toHaveLength(3);

@@ -201,7 +201,7 @@ Confete do Resumo do Estágio (UX-DR104, UX-DR132; história 1.20): 18 papéis c
 
 ### `BadgeToast`
 
-Aviso "New badge!" (3.16, UX-DR160): o `Card` `reward` com a arte do Badge em 44 dp (`art`, o `MediaImage` do registro), o título e o nome. Sobe e aparece em `motion.activityMs`; com "remover animações", aparece direto. Fica `BADGE_TOAST_MS` (3 s) e chama `onHide`. Não bloqueia: `pointerEvents="none"`, sem foco; o leitor de tela ouve "New badge! <nome>. <critério>" ao aparecer, e o aviso é um elemento só com o mesmo rótulo. Sem som nem confete. Quem mostra decide onde e a fila: no player, um por vez, por cima do fim do conteúdo (`overlay` do `PlayerFrame`). As artes dos Badges (`src/ui/art/badgeSvg.ts`, `badge-<badgeKey>` no registro) e a silhueta travada (`LockedBadgeArt`) seguem a forma da 3.9 `[ASSUMPTION]`.
+Aviso "New badge!" (3.16, UX-DR160): o `Card` `reward` com a arte do Badge em 44 dp (`art`, o `MediaImage` do registro), o título e o nome. Sobe e aparece em `motion.activityMs`; com "remover animações", aparece direto. Fica `BADGE_TOAST_MS` (3 s) e chama `onHide`. Não bloqueia: `pointerEvents: 'none'` no estilo, sem foco; o leitor de tela ouve "New badge! <nome>. <critério>" `BADGE_TOAST_ANNOUNCE_DELAY_MS` (500 ms) depois de aparecer, para não cortar o anúncio da Atividade que entra junto, e o aviso é um elemento só com o mesmo rótulo. Sem som nem confete. Quem mostra decide onde e a fila: no player, um por vez, por cima do fim do conteúdo (`overlay` do `PlayerFrame`). As artes dos Badges (`src/ui/art/badgeSvg.ts`, `badge-<badgeKey>` no registro) e a silhueta travada (`LockedBadgeArt`) seguem a forma da 3.9 `[ASSUMPTION]`.
 
 ### `StatusBanner`
 

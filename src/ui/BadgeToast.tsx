@@ -9,6 +9,11 @@ import { color, spacing, typography } from './tokens';
 export const BADGE_TOAST_TITLE = 'New badge!';
 /** Quanto o aviso fica na tela antes de sumir sozinho (UX-DR160). */
 export const BADGE_TOAST_MS = 3000;
+/**
+ * Espera antes de anunciar: a Atividade seguinte anuncia a própria entrada no
+ * mesmo commit, e o leitor de tela cortaria um dos dois. [ASSUMPTION: 500 ms]
+ */
+export const BADGE_TOAST_ANNOUNCE_DELAY_MS = 500;
 /** O lado do Badge no aviso (DESIGN.md, Badge: 44 px no aviso). */
 export const BADGE_TOAST_ART = 44;
 /** Quanto o aviso sobe ao entrar (dp). [ASSUMPTION: o DESIGN.md não fixa] */
@@ -33,9 +38,9 @@ export type BadgeToastProps = {
 /**
  * Aviso "New badge!" (história 3.16, UX-DR160): o `Card` `reward` com o Badge
  * de 44 dp, o título e o nome. Sobe e aparece, fica {@link BADGE_TOAST_MS} ms e
- * some sozinho. Não bloqueia: o toque passa por ele (`pointerEvents="none"`) e
+ * some sozinho. Não bloqueia: o toque passa por ele (`pointerEvents: 'none'`) e
  * o foco não vai para ele; o leitor de tela ouve "New badge! <nome>. <critério>"
- * ao aparecer (e o mesmo texto, num elemento só, se o aluno o encontrar). Sem som nem confete. Com "remover animações", aparece direto,
+ * logo depois de aparecer ({@link BADGE_TOAST_ANNOUNCE_DELAY_MS}) (e o mesmo texto, num elemento só, se o aluno o encontrar). Sem som nem confete. Com "remover animações", aparece direto,
  * sem subir. Quem mostra decide onde (no player, por cima do fim do conteúdo).
  */
 export function BadgeToast({ name, criteria, art, onHide, testID = 'badge-toast' }: BadgeToastProps) {
@@ -48,9 +53,15 @@ export function BadgeToast({ name, criteria, art, onHide, testID = 'badge-toast'
 
   // O anúncio e o relógio, uma vez por aviso (quem mostra outro Badge monta outro aviso).
   useEffect(() => {
-    AccessibilityInfo.announceForAccessibility(badgeToastAnnouncement(name, criteria));
+    const announce = setTimeout(
+      () => AccessibilityInfo.announceForAccessibility(badgeToastAnnouncement(name, criteria)),
+      BADGE_TOAST_ANNOUNCE_DELAY_MS,
+    );
     const timer = setTimeout(() => hide.current(), BADGE_TOAST_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(announce);
+      clearTimeout(timer);
+    };
   }, [name, criteria]);
 
   useEffect(() => {
@@ -69,19 +80,16 @@ export function BadgeToast({ name, criteria, art, onHide, testID = 'badge-toast'
   }, [reduced, shown]);
 
   const style = reduced
-    ? null
-    : {
-        opacity: shown,
-        transform: [{ translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [RISE, 0] }) }],
-      };
+    ? styles.through
+    : [
+        styles.through,
+        {
+          opacity: shown,
+          transform: [{ translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [RISE, 0] }) }],
+        },
+      ];
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={style}
-      testID={testID}
-      accessible
-      accessibilityLabel={badgeToastAnnouncement(name, criteria)}
-    >
+    <Animated.View style={style} testID={testID} accessible accessibilityLabel={badgeToastAnnouncement(name, criteria)}>
       <Card tone="reward">
         <View style={styles.row}>
           <View style={styles.art}>{art}</View>
@@ -96,6 +104,7 @@ export function BadgeToast({ name, criteria, art, onHide, testID = 'badge-toast'
 }
 
 const styles = StyleSheet.create({
+  through: { pointerEvents: 'none' },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   art: { width: BADGE_TOAST_ART, height: BADGE_TOAST_ART },
   text: { flex: 1, gap: spacing[1] },

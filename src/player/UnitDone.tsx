@@ -157,7 +157,8 @@ function Stat({ label, value, spoken }: { label: string; value: string; spoken: 
  */
 export function UnitDone({ summary, name, unitOrder, onContinue, onSurvey, alsoEarned = [] }: Props) {
   const badge = summary.badge;
-  const others = alsoEarned.filter((entry) => entry.badgeKey !== badge?.badgeKey);
+  // Sem o Badge da Unidade na resposta, não se sabe qual dos novos é ele: a linha não aparece.
+  const others = badge ? alsoEarned.filter((entry) => entry.badgeKey !== badge.badgeKey) : [];
   const title = badge?.name || UNIT_DONE_FALLBACK_TITLE;
   const announcement = unitDoneAnnouncement(unitOrder, badge?.name);
   const announced = useRef(false);
@@ -218,7 +219,11 @@ export function UnitDone({ summary, name, unitOrder, onContinue, onSurvey, alsoE
                       size={UNIT_ALSO_BADGE_SIZE}
                       testID={`unit-done-also-${entry.badgeKey}`}
                     />
-                    <Text style={styles.alsoName} accessibilityElementsHidden importantForAccessibility="no">
+                    <Text
+                      style={styles.alsoName}
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                    >
                       {entry.name}
                     </Text>
                   </View>

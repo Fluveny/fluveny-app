@@ -33,7 +33,7 @@ function catalogOf(data: { catalog?: unknown } | undefined): BadgeCatalogEntry[]
  * A tela Badges (3.16, FR-12, UX-DR161): o `catalog` de `GET
  * /students/me/badges` em grade, na ordem da API. Ganho: a arte de 72 dp, o
  * nome e o critério, lido como "<nome> badge. <critério>". Por ganhar: a
- * silhueta com cadeado, nome e critério em `muted`, lido "Locked: <critério>"
+ * silhueta com cadeado, nome e critério em `muted`, lido "Locked: <nome>. <critério>"
  * (o estado nunca só pela cor). Carregando, falha (`messageFor` e TRY AGAIN;
  * vai ao Sentry, menos sem rede e o 401) e catálogo vazio. Voltar sai da tela.
  */

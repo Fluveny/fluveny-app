@@ -32,8 +32,12 @@ export function newBadgesOf(result: { newBadges?: unknown } | null | undefined):
 export const badgeLabel = (badge: Pick<StudentBadge, 'name' | 'criteria'>) =>
   `${badge.name} badge. ${badge.criteria}`.trim();
 
-/** O rótulo do Badge ainda não ganho na tela Badges (3.16, UX-DR161): "Locked: Finish stage 2.". */
-export const lockedBadgeLabel = (badge: Pick<BadgeCatalogEntry, 'criteria'>) => `Locked: ${badge.criteria}`.trim();
+/**
+ * O rótulo do Badge ainda não ganho na tela Badges (3.16, UX-DR161): "Locked: Who Are You?. Finish stage 2.".
+ * [ASSUMPTION: copy; o nome entra depois do "Locked:"]
+ */
+export const lockedBadgeLabel = (badge: Pick<BadgeCatalogEntry, 'name' | 'criteria'>) =>
+  `Locked: ${badge.name}. ${badge.criteria}`.trim();
 
 /** Os Badges do Aluno da sessão (a Conta e a tela Badges). Sem `retry`: a falha só esconde a lista. */
 export function useBadges() {

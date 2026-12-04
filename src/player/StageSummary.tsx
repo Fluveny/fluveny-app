@@ -137,7 +137,11 @@ export function StageSummary({
                       size={SUMMARY_BADGE_SIZE}
                       testID={`stage-badge-${badge.badgeKey}`}
                     />
-                    <Text style={styles.badgeName} accessibilityElementsHidden importantForAccessibility="no">
+                    <Text
+                      style={styles.badgeName}
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                    >
                       {badge.name}
                     </Text>
                   </View>
