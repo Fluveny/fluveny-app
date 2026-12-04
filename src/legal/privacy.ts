@@ -1,7 +1,8 @@
 // Política de privacidade provisória (1.21). Descreve só o que o código faz hoje:
 // o modo Visitante (Épico 1), o cadastro do Aluno adulto (2.1), o Progresso do
 // Aluno salvo na conta (2.4), a Conta (2.9, 2.10) e a conclusão da Unidade com
-// o Badge (3.9) e a pesquisa de satisfação (3.10). Mudou o que o
+// o Badge (3.9), a pesquisa de satisfação (3.10) e o avatar
+// desenhado no aparelho (3.12). Mudou o que o
 // App, a API ou o Worker tratam: mude este texto, a versão (`versions.ts`) e a
 // data no mesmo PR.
 import type { LegalDocument } from './types';
@@ -48,7 +49,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'A conta também guarda a versão destes termos e da Política de privacidade que você aceitou e a data do aceite.',
         'Para você continuar conectado, o servidor cria uma sessão, que vale 30 dias e se renova enquanto você usa o Fluveny. No site, ela fica num cookie que o próprio navegador guarda e que o código do site não consegue ler (HttpOnly). No App Android, ela fica no armazenamento seguro do aparelho. O servidor guarda só um resumo (hash) da sessão, que ele apaga quando ela vence.',
         'Quando a conta é criada, o servidor registra esse fato para a equipe medir o uso, com a hora do servidor e um identificador aleatório da conta, sem e-mail, nome, data de nascimento ou qualquer outro dado pessoal.',
-        'O nome e o pronome da conta aparecem nas Atividades no lugar dos do modo Visitante. Com conta, o nome e o país que você digita no Diálogo, as escolhas do avatar (tom de pele, altura, cabelo e olhos) e os itens que você marca como gosto ou não gosto na Atividade Swipe vão para a sua conta, no nosso servidor, e aparecem nas Atividades. As escolhas do avatar e do Swipe feitas no modo Visitante não vão para a conta: no cadastro, elas são apagadas do aparelho, como os outros dados do modo Visitante.',
+        'O nome e o pronome da conta aparecem nas Atividades no lugar dos do modo Visitante. Com conta, o nome e o país que você digita no Diálogo, as escolhas do avatar (tom de pele, altura, cabelo e olhos) e os itens que você marca como gosto ou não gosto na Atividade Swipe vão para a sua conta, no nosso servidor, e aparecem nas Atividades. As escolhas do avatar e do Swipe feitas no modo Visitante não vão para a conta: no cadastro, elas são apagadas do aparelho, como os outros dados do modo Visitante. A imagem do avatar, na Atividade e no seu perfil na tela Conta, é desenhada no próprio aparelho a partir dessas escolhas: nenhuma imagem é gravada nem enviada.',
         'Com conta, o seu Progresso fica na conta, no nosso servidor: a primeira resposta de cada Atividade, com o resultado, o XP e o tempo de estudo (sem a resposta), e o XP total. Ele fica guardado enquanto a conta existir. Com conta, o App não manda o deviceId nem guarda recibos.',
         'Nas Atividades avaliadas, a sua resposta vai ao servidor para ser corrigida, com o nome e o país trocados por marcadores, como no modo Visitante, e não é guardada. O texto que você escreve na Resposta Livre continua sem sair do aparelho.',
         'Para a equipe medir o uso do Fluveny, o App avisa o servidor quando você abre cada Atividade, e o servidor registra cada Atividade concluída (qual foi, o resultado, o XP e o tempo de estudo). Esses avisos são gravados com a hora do servidor e um identificador aleatório da conta, sem e-mail, nome, respostas ou qualquer outro dado pessoal.',
