@@ -1,16 +1,28 @@
 // Matriz da 3.11 (Diagrama de Venn no App): o Venn real dentro da moldura, com
 // a API respondendo pelo corretor do mock. Fora do player, vale o Visitante,
-// que não tem gostos: a área certa é a de Alex (coffee e cake) ou fora.
+// que não tem gostos: a área certa é a de Alex (coffee e cake) ou fora. Com
+// `student()`, o player fica em modo Aluno, com os gostos gravados no mock.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { mockResponse } from '../../api/mocks/handlers';
-import { MOCK_VENN, mockRoutes, resetMockVisitorRecords } from '../../api/mocks/routes';
+import {
+  MOCK_SWIPE,
+  MOCK_VENN,
+  mockRoutes,
+  resetMockStudentRecords,
+  resetMockStudents,
+  resetMockVisitorRecords,
+} from '../../api/mocks/routes';
+import { STUDENT_QUERY_KEY, type StudentProfile } from '../../auth/student';
+import { captureError } from '../../observability/sentry';
 import { EXPECTED_LABEL, FEEDBACK_TITLES } from '../../ui';
 import { clearVisitorCache } from '../../visitor/useVisitor';
 import { PlayerFrame } from '../PlayerFrame';
+import { PlayerSessionContext, VISITOR_SESSION } from '../playerSession';
 import { registry, type ActivityResult, type ActivityView, type FooterAction, type SheetSpec } from '../registry';
 import {
   areaLabel,
@@ -20,7 +32,14 @@ import {
   VennActivity,
   type VennArea,
 } from '../types/VennActivity';
-import { CHECK_LABEL, CONTINUE_LABEL, RETRY_LABEL, REVEAL_LABEL } from '../useEvaluation';
+import {
+  CHECK_LABEL,
+  CONTINUE_LABEL,
+  RETRY_LABEL,
+  REVEAL_LABEL,
+  STUDENT_ATTEMPT_PATH,
+  STUDENT_REVEAL_PATH,
+} from '../useEvaluation';
 
 jest.mock('../../observability/sentry', () => {
   const actual = jest.requireActual('../../observability/sentry');
@@ -34,22 +53,73 @@ const TEA = 's3-cmp-tea';
 const CAKE = 's3-cmp-cake';
 const SUB = 's3-cmp-sub';
 
+const VERSION_ID = mockRoutes['/api/v1/units/{unitKey}/stages/{stageKey}'].get(new Request('http://mock')).data
+  .versionId;
+
 const bodies: Record<string, unknown>[] = [];
+/** Com um cliente, o perfil do Aluno fica no cache (pronome e gostos da conta). */
+let studentClient: QueryClient | null = null;
+/** O player em modo Aluno: a Tentativa vai às rotas `/students/me/*` do mock. */
+let studentMode = false;
+/** Troca o `expected` do Resultado (o servidor mandando um `expected` malformado). */
+let rewriteExpected: ((expected: unknown) => unknown) | null = null;
 
 function api() {
   bodies.length = 0;
   global.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     bodies.push(JSON.parse(String(init?.body)));
-    const route = url.endsWith('/reveal') ? '/api/v1/visitor/attempts/reveal' : ATTEMPT;
-    return mockResponse(mockRoutes[route].post, new Request(url, init));
+    const path = new URL(url).pathname;
+    const route =
+      path === STUDENT_ATTEMPT_PATH || path === STUDENT_REVEAL_PATH
+        ? path
+        : url.endsWith('/reveal')
+          ? '/api/v1/visitor/attempts/reveal'
+          : ATTEMPT;
+    const response = await mockResponse(mockRoutes[route].post, new Request(url, init));
+    if (!rewriteExpected) return response;
+    const envelope = await response.json();
+    const data = { ...envelope.data, expected: rewriteExpected(envelope.data.expected) };
+    return new Response(JSON.stringify({ ...envelope, data }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
   }) as jest.Mock;
+}
+
+/** Aluno do mock com coffee e tea `like` (o resto, `dislike`), pronome SHE; o mesmo perfil no cache do App. */
+async function student() {
+  const { data } = await mockRoutes['/api/v1/auth/signup'].post(
+    new Request('http://mock/api/v1/auth/signup', {
+      method: 'POST',
+      headers: { 'X-Fluveny-Client': 'web' },
+      body: JSON.stringify({
+        email: 'bia@exemplo.test',
+        password: 'segredo123',
+        birthDate: '1990-05-20',
+        name: 'Bia',
+        acceptedTermsVersion: '0.2',
+        acceptedPrivacyVersion: '0.3',
+      }),
+    }),
+  );
+  const likes = { coffee: 'like', tea: 'like', cake: 'dislike', orangeJuice: 'dislike', sandwich: 'dislike' } as const;
+  await mockRoutes['/api/v1/students/me/swipe-choices'].put(
+    new Request('http://mock', {
+      method: 'PUT',
+      body: JSON.stringify({ versionId: VERSION_ID, activityKey: MOCK_SWIPE.activityKey, choices: likes }),
+    }),
+  );
+  const profile: StudentProfile = { ...data.student, emailConfirmed: true, pronounSet: 'SHE', likes };
+  studentClient = new QueryClient();
+  studentClient.setQueryData(STUDENT_QUERY_KEY, profile);
+  studentMode = true;
 }
 
 function Harness({ activity, advance }: { activity: ActivityView; advance: jest.Mock }) {
   const [footer, setFooter] = useState<FooterAction | null>(null);
   const [sheet, setSheet] = useState<SheetSpec | null>(null);
-  return (
+  const frame = (
     <SafeAreaProvider initialMetrics={METRICS}>
       <PlayerFrame
         stageNumber={3}
@@ -67,6 +137,14 @@ function Harness({ activity, advance }: { activity: ActivityView; advance: jest.
       </PlayerFrame>
     </SafeAreaProvider>
   );
+  const session = studentMode ? (
+    <PlayerSessionContext.Provider value={{ ...VISITOR_SESSION, mode: 'student' }}>
+      {frame}
+    </PlayerSessionContext.Provider>
+  ) : (
+    frame
+  );
+  return studentClient ? <QueryClientProvider client={studentClient}>{session}</QueryClientProvider> : session;
 }
 
 async function open(activity: ActivityView = MOCK_VENN) {
@@ -94,12 +172,21 @@ beforeEach(() => {
   global.__resetSqlite();
   clearVisitorCache();
   resetMockVisitorRecords();
+  resetMockStudents();
+  resetMockStudentRecords();
+  studentClient = null;
+  studentMode = false;
+  rewriteExpected = null;
+  jest.mocked(captureError).mockClear();
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
   jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
   api();
 });
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => {
+  studentClient?.clear();
+  jest.restoreAllMocks();
+});
 
 describe('areaLabel', () => {
   it('o nome da área e a contagem', () => {
@@ -236,5 +323,96 @@ describe('Diagrama de Venn', () => {
       expect(screen.getAllByText(sentence)).toHaveLength(2);
     }
     expect(screen.getByTestId('venn-comparison')).toBeTruthy();
+  });
+});
+
+describe('Diagrama de Venn: Aluno com gostos', () => {
+  it('coffee em both, tea em student, cake em alex: 100% e as frases both, student, alex e neither', async () => {
+    await student();
+    await open();
+    await put(COFFEE, 'both');
+    await put(TEA, 'student');
+    await put(CAKE, 'alex');
+    await fireEvent.press(button(CHECK_LABEL));
+    expect(await screen.findByText(FEEDBACK_TITLES.correct)).toBeTruthy();
+    expect((global.fetch as jest.Mock).mock.calls[0]![0]).toMatch(new RegExp(`${STUDENT_ATTEMPT_PATH}$`));
+    expect(screen.getByTestId(`venn-sentence-${COFFEE}`)).toHaveTextContent('We both like coffee.');
+    expect(screen.getByTestId(`venn-sentence-${TEA}`)).toHaveTextContent("I like tea, but Alex doesn't.");
+    expect(screen.getByTestId(`venn-sentence-${CAKE}`)).toHaveTextContent("Alex likes cake, but I don't.");
+    expect(screen.getByTestId(`venn-sentence-${SUB}`)).toHaveTextContent(
+      "I don't like sandwiches, and Alex doesn't either.",
+    );
+  });
+
+  it('frase com variantes de pronome: sai a do pronome do Aluno (SHE) no "Your comparison"', async () => {
+    await student();
+    const withVariants = {
+      ...MOCK_VENN,
+      items: MOCK_VENN.items.map((entry) =>
+        entry.itemKey === COFFEE
+          ? {
+              ...entry,
+              sentences: {
+                ...entry.sentences,
+                both: {
+                  he: 'HE: we both like coffee.',
+                  she: 'SHE: we both like coffee.',
+                  they: 'THEY: we both like coffee.',
+                },
+              },
+            }
+          : entry,
+      ),
+    } as ActivityView;
+    await open(withVariants);
+    await put(COFFEE, 'both');
+    await put(TEA, 'student');
+    await put(CAKE, 'alex');
+    await fireEvent.press(button(CHECK_LABEL));
+    await screen.findByText(FEEDBACK_TITLES.correct);
+    expect(screen.getByTestId(`venn-sentence-${COFFEE}`)).toHaveTextContent('SHE: we both like coffee.');
+    expect(screen.queryByText(/^(HE|THEY): we both/)).toBeNull();
+  });
+
+  it('reveal do Aluno: a EXPECTED ANSWER traz a frase both do coffee', async () => {
+    await student();
+    await open();
+    await put(COFFEE, 'student');
+    await fireEvent.press(button(CHECK_LABEL));
+    await screen.findByText(FEEDBACK_TITLES.wrong);
+    await fireEvent.press(button(REVEAL_LABEL));
+    expect(await screen.findByText(FEEDBACK_TITLES.review)).toBeTruthy();
+    expect(screen.getByTestId('feedback-expected')).toHaveTextContent(
+      /We both like coffee\..*I like tea, but Alex doesn't\./,
+    );
+  });
+});
+
+describe('Diagrama de Venn: expected malformado', () => {
+  it.each([
+    ['sem placements', () => ({ type: 'venn' })],
+    ['área desconhecida', () => ({ type: 'venn', placements: [{ itemKey: COFFEE, area: 'neither' }] })],
+  ])('%s: sem "Your comparison" nem frases na EXPECTED ANSWER; a falha vai ao Sentry', async (_, bad) => {
+    rewriteExpected = bad;
+    await open();
+    await put(COFFEE, 'alex');
+    await put(CAKE, 'alex');
+    await fireEvent.press(button(CHECK_LABEL));
+    expect(await screen.findByText(FEEDBACK_TITLES.correct)).toBeTruthy();
+    expect(screen.queryByTestId('venn-comparison')).toBeNull();
+    expect(captureError).toHaveBeenCalled();
+  });
+
+  it('reveal com expected malformado: a EXPECTED ANSWER fica sem frases', async () => {
+    rewriteExpected = () => ({ type: 'venn' });
+    await open();
+    await put(TEA, 'student');
+    await fireEvent.press(button(CHECK_LABEL));
+    await screen.findByText(FEEDBACK_TITLES.wrong);
+    await fireEvent.press(button(REVEAL_LABEL));
+    expect(await screen.findByText(FEEDBACK_TITLES.review)).toBeTruthy();
+    expect(screen.queryByText("I don't like tea, and Alex doesn't either.")).toBeNull();
+    expect(screen.queryByTestId('venn-comparison')).toBeNull();
+    expect(captureError).toHaveBeenCalled();
   });
 });
