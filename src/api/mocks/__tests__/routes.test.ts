@@ -30,6 +30,7 @@ import {
   resetMockStudents,
   resetMockVisitorRecords,
   seedMockStudentRecord,
+  seedMockVisitorRecord,
 } from '../routes';
 
 type Schema = {
@@ -2114,5 +2115,75 @@ describe('mock do Diagrama de Venn (3.11)', () => {
     const result = await studentCheck();
     expect(result.items).toHaveLength(4);
     expect(result.items.map((entry) => entry.correct)).toEqual([false, true, false, true]);
+  });
+});
+
+describe('Badges no mock (3.15, 3.16)', () => {
+  const speak = (ids: { attemptId?: string; deviceId?: string | null } = {}) => ({
+    attemptId: ids.attemptId ?? randomUUID(),
+    ...(ids.deviceId === null ? {} : { deviceId: ids.deviceId ?? DEVICE }),
+    versionId: STAGE.versionId,
+    activityKey: SPEECH.activityKey,
+    type: 'speech',
+    answer: { type: 'speech', transcript: "hi alex i'm {name}" },
+    studyTimeMs: 1000,
+  });
+  const keysOfBadges = (result: { newBadges?: { badgeKey: string }[] }) =>
+    result.newBadges?.map((badge) => badge.badgeKey);
+
+  beforeEach(() => {
+    resetMockStudents();
+    resetMockStudentRecords();
+  });
+
+  it('Visitante: a primeira Fala certa dá first-words e sharp-mind, na ordem do catálogo; o reenvio, nada', async () => {
+    const body = speak();
+    expect(keysOfBadges(await send('/api/v1/visitor/attempts', body))).toEqual(['first-words', 'sharp-mind']);
+    expect(await send('/api/v1/visitor/attempts', body)).not.toHaveProperty('newBadges');
+    expect(await send('/api/v1/visitor/attempts', speak())).not.toHaveProperty('newBadges');
+  });
+
+  it('Visitante sem deviceId: sem newBadges', async () => {
+    expect(await send('/api/v1/visitor/attempts', speak({ deviceId: null }))).not.toHaveProperty('newBadges');
+  });
+
+  it('Visitante fecha o Estágio 1 pulando a Fala: meet-and-greet, sem first-words e nunca campus-explorer', async () => {
+    for (const activity of STAGE.activities) {
+      if (activity !== SPEECH) seedMockVisitorRecord(DEVICE, activity.activityKey, 0, 50);
+    }
+    const done = await complete({
+      attemptId: randomUUID(),
+      deviceId: DEVICE,
+      versionId: STAGE.versionId,
+      activityKey: SPEECH.activityKey,
+      outcome: 'SKIPPED',
+      studyTimeMs: 1000,
+    });
+    expect(keysOfBadges(done)).toEqual(['meet-and-greet']);
+  });
+
+  it('Aluno: catalog com o estado de cada Badge, na ordem do catálogo', async () => {
+    await signupMock(ADULT);
+    const result = await Promise.resolve(
+      mockRoutes['/api/v1/students/me/attempts'].post(
+        new Request('http://mock/api/v1/students/me/attempts', {
+          method: 'POST',
+          headers: { 'X-Fluveny-Client': 'web' },
+          body: JSON.stringify((({ deviceId: _deviceId, ...rest }) => rest)(speak())),
+        }),
+      ),
+    );
+    expect(keysOfBadges(result.data)).toEqual(['first-words', 'sharp-mind']);
+    const { badges, catalog } = mockRoutes['/api/v1/students/me/badges'].get(
+      new Request('http://mock/api/v1/students/me/badges'),
+    ).data;
+    expect(badges.map((badge) => badge.badgeKey)).toEqual(['first-words', 'sharp-mind']);
+    expect(catalog.map(({ badgeKey, earned }) => [badgeKey, earned])).toEqual([
+      ['campus-explorer', false],
+      ['meet-and-greet', false],
+      ['first-words', true],
+      ['sharp-mind', true],
+    ]);
+    expect(catalog[2]!.earnedAt).toEqual(expect.any(String));
   });
 });

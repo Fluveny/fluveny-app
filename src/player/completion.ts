@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ApiError, post, type PostBody, type PostData } from '../api/client';
 import { UNKNOWN_ERROR } from '../api/errors';
+import { newBadgesOf, type NewBadge } from '../badges/badges';
 import { captureError } from '../observability/sentry';
 import type { Outcome, VisitorStore } from '../visitor/types';
 import { isStageLocked, type PlayerMode } from './playerSession';
@@ -112,6 +113,8 @@ export type CompletionSession = {
   onStageLocked?: () => void;
   /** O refazer (2.7), como o `PlayerSession.claimReplay`; sem ele, nunca `replay`. */
   claimReplay?: (activityKey: string, attemptId: string) => boolean;
+  /** Os Badges novos da conclusão (3.16), como o `PlayerSession.onBadges`. */
+  onBadges?: (badges: NewBadge[]) => void;
 };
 
 /**
@@ -133,6 +136,7 @@ export function useCompletion(
   const onSaved = session?.onSaved ?? noop;
   const onStageLocked = session?.onStageLocked ?? noop;
   const claimReplay = session?.claimReplay;
+  const onBadges = session?.onBadges ?? noop;
   const [completing, setCompleting] = useState(false);
   const [failure, setFailure] = useState<{ activityKey: string; code: string; retryable: boolean } | null>(null);
   const running = useRef(false);
@@ -183,10 +187,13 @@ export function useCompletion(
       }
       // O Aluno: o servidor gravou, e o XP é relido (também com o player já fechado).
       if (mode === 'student') onSaved();
+      // Badges novos (3.16), também com a Atividade já fora da tela: o Resumo os lista.
+      const badges = newBadgesOf(result);
+      if (badges.length > 0) onBadges(badges);
       // Saiu durante o envio: o recibo ficou, o Progresso não (como o ✕ depois do Resultado).
       return alive.current ? { status: 'done', result } : { status: 'gone' };
     },
-    [store, activityKey, versionId, mode, clock, onSaved, onStageLocked, claimReplay],
+    [store, activityKey, versionId, mode, clock, onSaved, onStageLocked, claimReplay, onBadges],
   );
 
   /** Esquece a falha (a Resposta Livre trocou pelo Extra Help, 1.18: a mensagem do ENVIAR não vale mais). */

@@ -69,6 +69,8 @@ export function RootStack() {
         <Stack.Screen name="(student)/conta" />
         {/* A pesquisa de satisfação (3.10), logada. */}
         <Stack.Screen name="(student)/pesquisa" />
+        {/* A tela Badges (3.16), logada. */}
+        <Stack.Screen name="(student)/badges" />
         <Stack.Screen name="(public)/confirmar-novo-email" />
         {/* Catálogo do kit (1.8): só abre com __DEV__; no release, redireciona para /. */}
         <Stack.Screen name="kit" />

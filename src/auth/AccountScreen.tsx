@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '../api/client';
 import { messageFor, NETWORK_ERROR } from '../api/errors';
 import { badgeLabel, useBadges } from '../badges/badges';
+import { BADGES_ROUTE } from '../badges/paths';
 import { MediaImage } from '../media/registry';
 import countries from '../player/countries.json';
 import { reportReadFailure } from '../player/studentProgress';
@@ -64,6 +66,8 @@ export const emailRequested = (email: string) => `We sent a link to ${email}.`;
 export const PROFILE_SECTION = 'Your profile';
 export const DEFAULT_AVATAR_LABEL = 'Default avatar';
 export const NO_BADGE_YET = 'Finish Unit 1 to earn your first badge.';
+/** Abre a tela Badges (3.16), com os ganhos e os por ganhar. [ASSUMPTION: copy] */
+export const SEE_ALL_BADGES = 'SEE ALL BADGES';
 /** O avatar padrão e o Badge na Conta (DESIGN.md: 72 px na lista de Badges). */
 const AVATAR_SIZE = 72;
 const AVATAR_ICON = 40;
@@ -168,6 +172,7 @@ function Feedback({ text, tone, testID }: { text: string | null; tone: 'error' |
  * (Sentry, menos sem rede e o 401) só esconde a lista: o resto da Conta fica.
  */
 function ProfileSection() {
+  const router = useRouter();
   const { data, error } = useBadges();
   useEffect(() => {
     if (error) reportReadFailure(error);
@@ -206,6 +211,13 @@ function ProfileSection() {
           {NO_BADGE_YET}
         </Text>
       ) : null}
+      <Button
+        label={SEE_ALL_BADGES}
+        variant="ghost"
+        onPress={() => router.navigate(BADGES_ROUTE)}
+        fullWidth
+        testID="account-see-badges"
+      />
     </Section>
   );
 }

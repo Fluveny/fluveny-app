@@ -247,7 +247,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Os Badges do Aluno da sessão, pela ordem da concessão (história 3.9): badgeKey, unitKey, nome, mediaKey e critério copiados do catálogo na concessão, e earnedAt. Nenhum Badge é revogado. Sem Badge, lista vazia. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. */
+        /** @description Os Badges do Aluno da sessão (histórias 3.9 e 3.15). badges: os ganhos, pela ordem da concessão, com badgeKey, unitKey, nome, mediaKey e critério copiados do catálogo na concessão, e earnedAt. catalog: o catálogo das Unidades publicadas, na ordem das Unidades e do catálogo, com earned e earnedAt (ganho) ou earned false (por ganhar); no fim, os ganhos que saíram do catálogo. Reconcilia antes, como o painel. Nenhum Badge é revogado. Sem sessão, com sessão vencida ou de conta fora de ACTIVE: 401 com WWW-Authenticate. */
         get: operations["getMyBadges"];
         put?: never;
         post?: never;
@@ -701,6 +701,8 @@ export interface components {
             /** @description true nas Tentativas da Resposta Livre (free), que são sempre do Extra Help; ausente nos outros Tipos. */
             extraHelp?: boolean;
             items: components["schemas"]["ItemResult"][];
+            /** @description Os Badges que esta Tentativa concedeu ao Aluno (só a primeira grava) ou, no Visitante, os que a primeira do aparelho cumpriu e que só ficam salvos com a conta (a migração concede); ausente sem Badge novo, no reenvio, sem deviceId e no Ver resposta. */
+            newBadges?: components["schemas"]["NewBadge"][];
             /** @enum {string} */
             outcome: "GRADED" | "SKIPPED" | "VIEWED";
             receipt?: string;
@@ -752,6 +754,16 @@ export interface components {
         AvatarParagraph: {
             text: components["schemas"]["ContentText"];
             title: components["schemas"]["ContentText"];
+        };
+        BadgeCatalogEntry: {
+            badgeKey: string;
+            criteria: string;
+            earned: boolean;
+            /** Format: date-time */
+            earnedAt?: string;
+            mediaKey: string;
+            name: string;
+            unitKey: string;
         };
         BuildActivity: {
             /** @description As formas aceitas da frase; a primeira vai no expected. */
@@ -926,6 +938,8 @@ export interface components {
         CompletionResult: {
             /** @description A resposta-modelo da Resposta Livre, crua (pode ter {name}). Só na conclusão VIEWED de um free, também na repetição. */
             modelAnswer?: components["schemas"]["ContentText"];
+            /** @description Os Badges que esta conclusão concedeu ao Aluno (só a primeira grava) ou, no Visitante, os que a primeira do aparelho cumpriu e que só ficam salvos com a conta (a migração concede); ausente sem Badge novo e no reenvio. */
+            newBadges?: components["schemas"]["NewBadge"][];
             /** @enum {string} */
             outcome: "GRADED" | "SKIPPED" | "VIEWED";
             receipt?: string;
@@ -1260,6 +1274,13 @@ export interface components {
             activityTypes: components["schemas"]["ActivityTypeSupport"][];
             minAppVersion: string;
         };
+        NewBadge: {
+            badgeKey: string;
+            criteria: string;
+            mediaKey: string;
+            name: string;
+            unitKey: string;
+        };
         PasswordRecoveryRequest: {
             /** Format: email */
             email: string;
@@ -1481,6 +1502,7 @@ export interface components {
         };
         StudentBadges: {
             badges: components["schemas"]["StudentBadge"][];
+            catalog: components["schemas"]["BadgeCatalogEntry"][];
         };
         StudentCompletion: {
             activityKey: string;

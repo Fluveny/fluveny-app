@@ -4,6 +4,8 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
+  BADGE_TOAST_ART,
+  BadgeToast,
   Confetti,
   Alex,
   ALEX_POSES,
@@ -45,7 +47,7 @@ import {
   type TrueFalseKey,
   type WordChipState,
 } from '../src/ui';
-import { MEDIA, MediaImage } from '../src/media/registry';
+import { LockedBadgeArt, MEDIA, MediaImage } from '../src/media/registry';
 import { privacyText } from '../src/player/speechPrivacy';
 import { color, size, spacing, typography } from '../src/ui/tokens';
 
@@ -99,6 +101,7 @@ function KitCatalog() {
   const [listening, setListening] = useState(false);
   const [notice, setNotice] = useState(false);
   const [confetti, setConfetti] = useState(0);
+  const [toast, setToast] = useState(0);
   const [accepted, setAccepted] = useState(false);
   const progress = PROGRESS_STEPS[step % PROGRESS_STEPS.length] ?? 0;
 
@@ -393,6 +396,25 @@ function KitCatalog() {
             />
           ))}
           <StatusBanner tone="notice" text="Faixa sem ação" testID="status-banner-plain" />
+        </Section>
+
+        <Section title="BADGES">
+          <View style={styles.row}>
+            <View accessible accessibilityRole="image" accessibilityLabel="Badge travado" testID="kit-badge-locked">
+              <LockedBadgeArt size={72} />
+            </View>
+          </View>
+          {toast > 0 ? (
+            <BadgeToast
+              key={toast}
+              name="Sharp Mind"
+              criteria="Get 10 activities right on the first try."
+              art={<MediaImage mediaKey="badge-sharp-mind" alt="Sharp Mind" size={BADGE_TOAST_ART} />}
+              onHide={() => setToast(0)}
+              testID="kit-badge-toast"
+            />
+          ) : null}
+          <Button label="Mostrar aviso" small variant="ghost" onPress={() => setToast((n) => n + 1)} />
         </Section>
 
         <Section title="CONFETE">

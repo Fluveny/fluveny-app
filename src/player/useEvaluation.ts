@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ApiError, post, type PostBody, type PostData } from '../api/client';
 import { messageFor, UNKNOWN_ERROR } from '../api/errors';
+import { newBadgesOf } from '../badges/badges';
 import { captureError } from '../observability/sentry';
 import type { ContentText } from '../renderer';
 import { resultLine } from '../ui';
@@ -169,7 +170,7 @@ export function useEvaluation({
   const session = usePlayerSession();
   const [ownClock] = useState(() => createStudyClock());
   const clock = session.clock ?? ownClock;
-  const { mode, onSaved, onStageLocked, claimReplay } = session;
+  const { mode, onSaved, onStageLocked, claimReplay, onBadges } = session;
   const alive = useRef(true);
   const finished = useRef(false);
   useEffect(() => {
@@ -225,6 +226,9 @@ export function useEvaluation({
         // gravado antes da folha, e mesmo se o aluno já saiu: o ✕ não o perde.
         if (mode === 'student') onSaved();
         else await keepReceipt(store, activity.activityKey, result.receipt);
+        // Badges novos (3.16): o player mostra o aviso depois do CONTINUAR e os lista no Resumo.
+        const badges = newBadgesOf(result);
+        if (badges.length > 0) onBadges(badges);
         if (!alive.current) return;
         setState((s) => ({
           ...s,
@@ -247,7 +251,7 @@ export function useEvaluation({
         setState((s) => ({ ...s, phase: 'answering', error: codeOf(error) }));
       }
     },
-    [answer, send, store, activity.activityKey, mode, onSaved, onStageLocked],
+    [answer, send, store, activity.activityKey, mode, onSaved, onStageLocked, onBadges],
   );
 
   const reveal = useCallback(async () => {
