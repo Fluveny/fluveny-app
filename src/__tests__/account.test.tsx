@@ -3,11 +3,12 @@ import { act, fireEvent, screen, waitFor } from 'expo-router/testing-library';
 import { AccessibilityInfo, Platform } from 'react-native';
 
 import { messageFor, NETWORK_ERROR } from '../api/errors';
-import { forceMockAccount, resetMockStudents, seedMockAccount } from '../api/mocks/routes';
+import { forceMockAccount, MOCK_AVATAR, mockRoutes, resetMockStudents, seedMockAccount } from '../api/mocks/routes';
 import {
   CHANGE_EMAIL_LABEL,
   CURRENT_PASSWORD_FIELD,
   DATA_SAVED,
+  DEFAULT_AVATAR_LABEL,
   emailRequested,
   NAME_FIELD,
   NAME_PROBLEM,
@@ -352,5 +353,41 @@ describe('Conta (2.9)', () => {
       await visitorStore.variables(),
     ]);
     for (const secret of secrets) expect(outside).not.toContain(secret);
+  });
+});
+
+describe('Avatar no perfil (3.12)', () => {
+  const CHOSEN = { skinTone: 'light brown', height: 'tall', hair: 'short and black', eyes: 'blue' };
+
+  /** Grava as escolhas do avatar pela rota do mock, como o DONE do Aluno. */
+  async function chooseAvatar() {
+    const versionId = mockRoutes['/api/v1/units/{unitKey}/stages/{stageKey}'].get(new Request('http://mock')).data
+      .versionId;
+    await mockRoutes['/api/v1/students/me/avatar-choices'].put(
+      new Request('http://mock', {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${global.__secureStore.get('fluveny.session')}` },
+        body: JSON.stringify({ versionId, activityKey: MOCK_AVATAR.activityKey, ...CHOSEN }),
+      }),
+    );
+  }
+
+  it('sem escolhas: o avatar neutro, com o rótulo Default avatar', async () => {
+    await openAccount();
+    const avatar = screen.getByTestId('account-avatar');
+    expect(avatar).toBe(screen.getByRole('image', { name: DEFAULT_AVATAR_LABEL }));
+  });
+
+  it('com escolhas: o avatar do GET /students/me, com o rótulo "Avatar: …"; o desenho fica oculto do leitor', async () => {
+    await mockAccount();
+    await chooseAvatar();
+    // Sem perfil no cache: a Conta lê o avatar do GET /students/me do mock.
+    await openApp('/conta');
+    await screen.findByTestId('account-screen');
+    const avatar = await screen.findByRole('image', {
+      name: 'Avatar: short and black hair, blue eyes, light brown skin, tall',
+    });
+    expect(avatar.props.testID).toBe('account-avatar');
+    expect(screen.queryByRole('image', { name: DEFAULT_AVATAR_LABEL })).toBeNull();
   });
 });

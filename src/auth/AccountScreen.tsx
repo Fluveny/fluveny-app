@@ -11,8 +11,8 @@ import { BADGES_ROUTE } from '../badges/paths';
 import { MediaImage } from '../media/registry';
 import countries from '../player/countries.json';
 import { reportReadFailure } from '../player/studentProgress';
-import { Button, Card, Icon, StatusBanner, TextField, TextLink, WordChip } from '../ui';
-import { color, rounded, spacing, typography } from '../ui/tokens';
+import { AvatarPortrait, Button, Card, StatusBanner, TextField, TextLink, WordChip } from '../ui';
+import { color, spacing, typography } from '../ui/tokens';
 import {
   accountNameOk,
   changePassword,
@@ -62,15 +62,15 @@ export const SAME_PASSWORD = 'Your new password needs to be different from the c
 export const SAME_EMAIL = 'This is already your email.';
 export const PENDING_SAME_EMAIL = 'We already asked to change to this email. Use "Send again".';
 export const emailRequested = (email: string) => `We sent a link to ${email}.`;
-// Perfil (3.9, UX-DR109): avatar padrão e Badges. [ASSUMPTION: copy do título da seção]
+// Perfil (3.9, UX-DR109): avatar e Badges. [ASSUMPTION: copy do título da seção]
 export const PROFILE_SECTION = 'Your profile';
-export const DEFAULT_AVATAR_LABEL = 'Default avatar';
+/** O rótulo do avatar sem escolhas; o padrão vem do kit (`avatarLabel`, 3.12). */
+export { DEFAULT_AVATAR_LABEL } from '../ui';
 export const NO_BADGE_YET = 'Finish Unit 1 to earn your first badge.';
 /** Abre a tela Badges (3.16), com os ganhos e os por ganhar. [ASSUMPTION: copy] */
 export const SEE_ALL_BADGES = 'SEE ALL BADGES';
-/** O avatar padrão e o Badge na Conta (DESIGN.md: 72 px na lista de Badges). */
+/** O avatar e o Badge na Conta (DESIGN.md: 72 px na lista de Badges). */
 const AVATAR_SIZE = 72;
-const AVATAR_ICON = 40;
 export const PROFILE_BADGE_SIZE = 72;
 
 /** Os países, como no Diálogo (a `countries.json` da API). */
@@ -110,7 +110,7 @@ function useOnce() {
 
 /**
  * A Conta do Aluno (2.9, FR-5, UX-DR108): tela rolável em `canvas`, com o
- * perfil no topo (3.9: avatar padrão e Badges), as seções Seus dados, Pronomes, E-mail e Senha, o Sair (2.3) e a exclusão
+ * perfil no topo (3.9 e 3.12: o avatar e os Badges), as seções Seus dados, Pronomes, E-mail e Senha, o Sair (2.3) e a exclusão
  * da conta (2.10). Senha e e-mail digitados ficam só no estado da tela.
  */
 export function AccountScreen({ student }: { student: StudentProfile }) {
@@ -125,7 +125,7 @@ export function AccountScreen({ student }: { student: StudentProfile }) {
           <Text style={styles.title} accessibilityRole="header">
             {ACCOUNT_TITLE}
           </Text>
-          <ProfileSection />
+          <ProfileSection avatar={student.avatar} />
           <DataSection student={student} />
           <PronounSection student={student} />
           <EmailSection student={student} />
@@ -166,12 +166,13 @@ function Feedback({ text, tone, testID }: { text: string | null; tone: 'error' |
 }
 
 /**
- * O perfil (3.9, FR-12, UX-DR109): o avatar padrão (o avatar do Aluno é da
- * 3.12) e os Badges de `GET /students/me/badges`, cada um com nome e critério
+ * O perfil (3.9, FR-12, UX-DR109): o avatar montado das escolhas do Aluno
+ * (3.12, o `avatar` do `GET /students/me`; sem escolhas, o neutro com `Default
+ * avatar`) e os Badges de `GET /students/me/badges`, cada um com nome e critério
  * no rótulo. Sem Badge, a linha de como ganhar o primeiro. A leitura que falha
  * (Sentry, menos sem rede e o 401) só esconde a lista: o resto da Conta fica.
  */
-function ProfileSection() {
+function ProfileSection({ avatar }: { avatar: StudentProfile['avatar'] }) {
   const router = useRouter();
   const { data, error } = useBadges();
   useEffect(() => {
@@ -181,15 +182,7 @@ function ProfileSection() {
   return (
     <Section title={PROFILE_SECTION} testID="account-profile">
       <View style={styles.profileRow}>
-        <View
-          style={styles.avatar}
-          accessible
-          accessibilityRole="image"
-          accessibilityLabel={DEFAULT_AVATAR_LABEL}
-          testID="account-avatar"
-        >
-          <Icon name="user" size={AVATAR_ICON} color={color.blue} />
-        </View>
+        <AvatarPortrait look={avatar} size={AVATAR_SIZE} testID="account-avatar" />
         {badges && badges.length > 0
           ? badges.map((badge) => (
               <View key={badge.badgeKey} style={styles.badge}>
@@ -546,14 +539,6 @@ const styles = StyleSheet.create({
   optionLabel: { ...typography.item, color: color.ink },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
   profileRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: spacing[3] },
-  avatar: {
-    width: AVATAR_SIZE,
-    height: AVATAR_SIZE,
-    borderRadius: rounded.full,
-    backgroundColor: color.blueLt,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   badge: { width: PROFILE_BADGE_SIZE + spacing[4], alignItems: 'center', gap: spacing[1] },
   badgeName: { ...typography.caption, color: color.ink, textAlign: 'center' },
   error: { ...typography.bodyStrong, color: color.redDk },

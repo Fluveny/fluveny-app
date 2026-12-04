@@ -118,6 +118,12 @@ Alex e as cenas são **decorativos** e ficam ocultos do leitor de tela. Passe `a
 
 Os desenhos ficam em `art/` (`alexSvg.ts`, `roomSvg.ts`, `sceneSvg.ts` com office, cafe e board, e `personSvg.ts` com os retratos e cartazes do registro `MEDIA`; o único lugar, além dos tokens, com hex): chapados, sem contorno (traço só em linha, com `fill="none"`), sem imagem nem gradiente, com as cores da marca vindas dos tokens. O `SceneFrame` escolhe o cenário pela prop `scene` (ausente ou desconhecida: o quarto). O campus chega depois.
 
+### `AvatarPortrait`
+
+O avatar do Aluno (3.12), desenhado no aparelho a partir das escolhas da Atividade Avatar (3.2). `look` aceita o `StudentAvatar` do perfil ou as Variáveis do aparelho: `{skinTone?, height?, hair?, eyes?}`, cada um texto, `null` ou ausente. Cada valor vira uma peça por palavra-chave (`avatarParts`, em `art/avatarSvg.ts`) e nunca entra no SVG; ausente ou desconhecido cai na peça neutra (pele cinza-clara, sem cabelo, olhos em tinta, figura média) ou na padrão (cabelo curto). Tamanhos: 120 dp na prévia da Atividade e 72 dp no perfil da Conta; o recorte é um círculo.
+
+É uma imagem: o rótulo sai de `avatarLabel(look)`, "Avatar: <cabelo> hair, <olhos> eyes, <pele> skin, <altura>", só com os escolhidos e o valor cru; sem escolha, `Default avatar`. O desenho fica oculto do leitor. `[ASSUMPTION]` A arte (altura como escala, rosto neutro sem tom escolhido) aguarda o design.
+
 ### `TextField`
 
 Campo de texto (`text-field`): face mínima de 54 dp, borda de 2 em `line`, cantos de 16, texto `item` em `ink`, placeholder em `muted`. Com foco, borda `blue` e anel de 4 dp azul a 14% (`FOCUS_RING`). `label` é obrigatório: aparece acima do campo e é o rótulo do leitor de tela. Aceita as props do `TextInput` (`value`, `onChangeText`, `multiline`, `autoCapitalize`…), menos `style`. Use `multiline` na Resposta Livre ("Type your answer…").

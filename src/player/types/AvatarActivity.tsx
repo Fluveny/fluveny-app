@@ -8,7 +8,7 @@ import { messageFor, UNKNOWN_ERROR } from '../../api/errors';
 import { STUDENT_QUERY_KEY, useCachedStudent, type StudentProfile } from '../../auth/student';
 import { captureError } from '../../observability/sentry';
 import { RenderedText, renderLabel, useRenderVars, type ContentText, type RenderContext } from '../../renderer';
-import { Card, ModeTag, WordChip } from '../../ui';
+import { AvatarPortrait, Card, ModeTag, WordChip } from '../../ui';
 import { color, spacing, typography } from '../../ui/tokens';
 import { useVisitor } from '../../visitor/useVisitor';
 import { usePlayerSession } from '../playerSession';
@@ -23,6 +23,8 @@ export const DONE_LABEL = 'DONE';
 export const CONTINUE_LABEL = 'CONTINUE';
 /** A origem do parágrafo (UX-DR125). */
 export const BUILT_FROM_CHOICES = 'Built from your choices.';
+/** O lado da prévia do avatar, em dp (3.12). */
+export const AVATAR_PREVIEW_SIZE = 120;
 
 /** A Variável do Aluno de um campo do avatar (`{avatar.<campo>}`, AD-8). */
 export const avatarVariable = (field: AvatarField) => `avatar.${field}` as const;
@@ -55,7 +57,8 @@ function offered(feature: AvatarFeature, value: string | null | undefined): stri
  * Visitante grava só no aparelho, sem rede; o Aluno grava no perfil (`PUT
  * /students/me/avatar-choices`) e, no 204, atualiza o perfil em cache. A
  * pré-seleção vem da conta (Aluno) ou do aparelho (Visitante), só quando o
- * valor é uma opção da feature. Sem imagem do avatar (3.12).
+ * valor é uma opção da feature. Desde a 3.12, a prévia do avatar fica logo
+ * abaixo do título e se redesenha a cada escolha da tela, com o rótulo dela.
  */
 export function AvatarActivity({ activity, versionId, setFooter, advance }: ActivityProps) {
   const context = useRenderVars();
@@ -167,6 +170,9 @@ export function AvatarActivity({ activity, versionId, setFooter, advance }: Acti
         vars={shown.vars}
         pronoun={shown.pronoun}
       />
+      <View style={styles.preview}>
+        <AvatarPortrait look={choices} size={AVATAR_PREVIEW_SIZE} testID="avatar-preview" />
+      </View>
       {features.map((feature) => {
         const label = plain(feature.label, shown);
         const chosen = choices[feature.field];
@@ -232,6 +238,7 @@ export function AvatarActivity({ activity, versionId, setFooter, advance }: Acti
 const styles = StyleSheet.create({
   body: { gap: spacing[4] },
   title: { ...typography.title, color: color.ink },
+  preview: { alignItems: 'center' },
   feature: { gap: spacing[2] },
   label: { ...typography.bodyStrong, color: color.ink },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },

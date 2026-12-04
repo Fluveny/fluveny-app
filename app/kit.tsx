@@ -10,6 +10,7 @@ import {
   Alex,
   ALEX_POSES,
   AlexAvatar,
+  AvatarPortrait,
   Button,
   Card,
   ChoiceCard,
@@ -189,6 +190,17 @@ function KitCatalog() {
             {ALEX_POSES.map((pose) => (
               <AlexAvatar key={pose} pose={pose} testID={`alex-avatar-${pose}`} />
             ))}
+          </View>
+        </Section>
+
+        <Section title="AVATAR DO ALUNO">
+          <View style={styles.row}>
+            <AvatarPortrait look={null} size={72} testID="kit-avatar-default" />
+            <AvatarPortrait look={{ hair: 'curly', eyes: 'green' }} size={72} />
+            <AvatarPortrait
+              look={{ skinTone: 'light brown', height: 'tall', hair: 'short and black', eyes: 'blue' }}
+              size={120}
+            />
           </View>
         </Section>
 

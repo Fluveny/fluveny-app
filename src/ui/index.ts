@@ -3,6 +3,8 @@ export { STATE_LABEL, withState } from './a11y';
 export { AlexAvatar, type AlexAvatarProps } from './AlexAvatar';
 export { Alex, AlexWave, type AlexProps } from './art/Alex';
 export { ALEX_POSES, type AlexPose } from './art/alexSvg';
+export { avatarLabel, AvatarPortrait, DEFAULT_AVATAR_LABEL, type AvatarPortraitProps } from './art/AvatarPortrait';
+export { avatarParts, avatarXml, type AvatarLook, type AvatarParts } from './art/avatarSvg';
 export { Backdrop, SCENES, sceneOf, type SceneKey } from './art/Backdrop';
 export {
   BADGE_TOAST_ART,
