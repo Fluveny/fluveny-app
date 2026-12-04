@@ -14,6 +14,7 @@ import {
   MOCK_GAPS_PROFILE,
   MOCK_SWIPE,
   MOCK_SPEECH_COFFEE,
+  MOCK_VENN,
   MOCK_SPEECH_RECEPTIONIST,
   MOCK_CREATED,
   MOCK_READING_DIARY,
@@ -1961,5 +1962,157 @@ describe('mock do perfil acadêmico final (3.7)', () => {
     expect(tea.expected).toEqual({ type: 'free', items: [{ itemKey: helpKey, value: 'tea' }] });
     // "coffee" é a reserva, que não vale com uma entrada aplicável.
     expect((await help('coffee')).resultPct).toBe(0);
+  });
+});
+
+describe('mock do Diagrama de Venn (3.11)', () => {
+  const COFFEE = 's3-cmp-coffee';
+  const TEA = 's3-cmp-tea';
+  const CAKE = 's3-cmp-cake';
+  const SUB = 's3-cmp-sub';
+  type Placement = { itemKey: string; area: string };
+  const answer = (...placements: Placement[]) => ({ type: 'venn', placements });
+  const attemptBody = (placements: Placement[]) => ({
+    attemptId: randomUUID(),
+    versionId: MOCK_VERSION_ID,
+    activityKey: MOCK_VENN.activityKey,
+    type: 'venn',
+    answer: answer(...placements),
+    studyTimeMs: 1000,
+  });
+  const studentRoute = (route: '/api/v1/students/me/attempts' | '/api/v1/students/me/attempts/reveal', body: unknown) =>
+    Promise.resolve()
+      .then(() =>
+        mockRoutes[route].post(
+          new Request(`http://mock${route}`, {
+            method: 'POST',
+            headers: { 'X-Fluveny-Client': 'web' },
+            body: JSON.stringify(body),
+          }),
+        ),
+      )
+      .then((response) => response.data);
+  const studentCheck = (...placements: Placement[]) =>
+    studentRoute('/api/v1/students/me/attempts', attemptBody(placements));
+  const studentReveal = (...placements: Placement[]) =>
+    studentRoute('/api/v1/students/me/attempts/reveal', attemptBody(placements));
+  const likes = (choices: Record<string, 'like' | 'dislike'>) =>
+    Promise.resolve().then(() =>
+      mockRoutes['/api/v1/students/me/swipe-choices'].put(
+        new Request('http://mock', {
+          method: 'PUT',
+          body: JSON.stringify({ versionId: MOCK_VERSION_ID, activityKey: MOCK_SWIPE.activityKey, choices }),
+        }),
+      ),
+    );
+  /** coffee e tea, like; cake, sandwich e o resto, dislike. */
+  const MATRIX = { coffee: 'like', tea: 'like', cake: 'dislike', orangeJuice: 'dislike', sandwich: 'dislike' } as const;
+
+  beforeEach(() => {
+    resetMockStudents();
+    resetMockStudentRecords();
+    resetMockVisitorRecords();
+  });
+
+  it('o Estágio choice-variants traz o Venn depois do Build, com itens do Swipe e sem alexLikes na visão', async () => {
+    const variants = mockRoutes['/api/v1/units/{unitKey}/stages/{stageKey}'].get(
+      new Request(`http://mock/api/v1/units/unit-1/stages/${CHOICE_VARIANTS_STAGE_KEY}`),
+    ).data;
+    const keys = variants.activities.map((activity) => activity.activityKey);
+    expect(keys.indexOf(MOCK_VENN.activityKey)).toBe(keys.indexOf('coffee-break-build') + 1);
+    expect(JSON.stringify(MOCK_VENN)).not.toMatch(/alexLikes|justification/);
+    const swipeKeys = new Set(MOCK_SWIPE.items.map((entry) => entry.itemKey));
+    for (const entry of MOCK_VENN.items) expect(swipeKeys).toContain(entry.swipeItemKey);
+    // Sem conclusão: o venn só termina corrigido.
+    await expect(
+      complete({
+        attemptId: randomUUID(),
+        deviceId: DEVICE,
+        versionId: variants.versionId,
+        activityKey: MOCK_VENN.activityKey,
+        outcome: 'VIEWED',
+        studyTimeMs: 0,
+      }),
+    ).rejects.toMatchObject({ status: 409, code: 'COMPLETION_NOT_ALLOWED' });
+  });
+
+  it('acerto: coffee em both, tea em student, cake em alex e sandwich fora; o expected é a resposta', async () => {
+    await signupMock(ADULT);
+    await likes(MATRIX);
+    const given = [
+      { itemKey: COFFEE, area: 'both' },
+      { itemKey: TEA, area: 'student' },
+      { itemKey: CAKE, area: 'alex' },
+    ];
+    const result = await studentCheck(...given);
+    expect(result.resultPct).toBe(100);
+    expect(result.xpAwarded).toBe(MOCK_VENN.xp);
+    expect(result.items.map((entry) => [entry.itemKey, entry.correct])).toEqual([
+      [COFFEE, true],
+      [TEA, true],
+      [CAKE, true],
+      [SUB, true],
+    ]);
+    expect(result.items[0]!.justification).toBe('Alex said: "I like coffee."');
+    expect(result.expected).toEqual(answer(...given));
+  });
+
+  it('erro parcial: coffee em student com Alex gostando; o reveal traz coffee em both', async () => {
+    await signupMock(ADULT);
+    await likes(MATRIX);
+    const result = await studentCheck(
+      { itemKey: COFFEE, area: 'student' },
+      { itemKey: TEA, area: 'student' },
+      { itemKey: CAKE, area: 'alex' },
+    );
+    expect(result.items.map((entry) => entry.correct)).toEqual([false, true, true, true]);
+    expect(result.resultPct).toBe(75);
+    expect(result.expected).toBeUndefined();
+    const revealed = await studentReveal({ itemKey: COFFEE, area: 'student' });
+    expect(revealed.expected).toEqual(
+      answer({ itemKey: COFFEE, area: 'both' }, { itemKey: TEA, area: 'student' }, { itemKey: CAKE, area: 'alex' }),
+    );
+  });
+
+  it('sem gosto gravado: tea em student erra (conta como não gosta); o certo é fora', async () => {
+    await signupMock(ADULT);
+    const result = await studentCheck({ itemKey: TEA, area: 'student' });
+    expect(result.items.find((entry) => entry.itemKey === TEA)).toMatchObject({ correct: false });
+    const right = await studentCheck({ itemKey: COFFEE, area: 'alex' }, { itemKey: CAKE, area: 'alex' });
+    expect(right.resultPct).toBe(100);
+    expect(right.expected).toEqual(answer({ itemKey: COFFEE, area: 'alex' }, { itemKey: CAKE, area: 'alex' }));
+  });
+
+  it('Visitante: sem gostos, só as áreas de Alex', async () => {
+    const result = await send('/api/v1/visitor/attempts', {
+      ...attemptBody([
+        { itemKey: COFFEE, area: 'alex' },
+        { itemKey: CAKE, area: 'alex' },
+      ]),
+      deviceId: DEVICE,
+    });
+    expect(result.resultPct).toBe(100);
+  });
+
+  it.each([
+    ['item desconhecido', [{ itemKey: 'pizza', area: 'both' }]],
+    [
+      'item repetido',
+      [
+        { itemKey: COFFEE, area: 'both' },
+        { itemKey: COFFEE, area: 'alex' },
+      ],
+    ],
+    ['área fora do enum', [{ itemKey: COFFEE, area: 'neither' }]],
+  ])('%s: 400 INVALID_ANSWER', async (_, placements) => {
+    await signupMock(ADULT);
+    expect(await problemOf(studentCheck(...placements))).toBe('400 INVALID_ANSWER');
+  });
+
+  it('lista vazia vale: todos fora', async () => {
+    await signupMock(ADULT);
+    const result = await studentCheck();
+    expect(result.items).toHaveLength(4);
+    expect(result.items.map((entry) => entry.correct)).toEqual([false, true, false, true]);
   });
 });

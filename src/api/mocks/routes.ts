@@ -139,6 +139,16 @@
 // Item, com a `activityKey`; o `expected` é uma montagem da primeira forma
 // aceita. Sem conclusão: o `build` só termina corrigido.
 //
+// Diagrama de Venn (3.11): o `MOCK_VENN` (coffee, tea, cake e sandwich, os
+// itens do `MOCK_SWIPE`; Alex gosta de coffee e cake) fica depois do
+// `MOCK_BUILD` no Estágio `choice-variants`. O corretor segue o `Grader.venn`
+// da API: um Item por item, na ordem do conteúdo; a área certa sai do gosto de
+// Alex e do `likes.<swipeItemKey>` do Aluno (só `like` conta; `dislike`, sem
+// valor e o Visitante contam como não gosta); item fora das áreas é "nenhum
+// dos dois". Item desconhecido ou repetido e área fora do `enum` dão `400
+// INVALID_ANSWER`; lista vazia vale. O `expected` traz as áreas certas, sem os
+// itens fora. Sem conclusão: o `venn` só termina corrigido.
+//
 // Falas com escolhas (3.6): o Estágio `choice-variants` termina com a Fala da
 // recepcionista (`MOCK_SPEECH_RECEPTIONIST`, `{avatar.hair}`) e a da cafeteria
 // (`MOCK_SPEECH_COFFEE`, `whenLikes` coffee/tea, `listener: barista` e
@@ -244,6 +254,8 @@ type AvatarView = components['schemas']['AvatarActivityStudentView'];
 type ReadingView = components['schemas']['ReadingActivityStudentView'];
 type SwipeView = components['schemas']['SwipeActivityStudentView'];
 type BuildView = components['schemas']['BuildActivityStudentView'];
+type VennView = components['schemas']['VennActivityStudentView'];
+type VennArea = components['schemas']['VennPlacement']['area'];
 type ActivityView =
   | ChoiceView
   | DialogueView
@@ -257,7 +269,8 @@ type ActivityView =
   | AvatarView
   | ReadingView
   | SwipeView
-  | BuildView;
+  | BuildView
+  | VennView;
 type UsefulExpression = components['schemas']['UsefulExpressionStudentView'];
 type AttemptResult = components['schemas']['AttemptResult'];
 type CompletionResult = components['schemas']['CompletionResult'];
@@ -964,6 +977,61 @@ export const MOCK_BUILD = build(
   "We use **don't** before the verb: **I don't like** cake.",
 );
 
+/** Gabarito do Diagrama de Venn no mock (3.11), privado a este módulo: o gosto de Alex e a justificativa por item. */
+const vennKey = new Map<
+  string,
+  { xp: number; items: Map<string, { swipeItemKey: string; alexLikes: boolean; justification?: ContentText }> }
+>();
+
+/** Um item do Venn do mock: as quatro frases de comparação, no molde da fixture da API. */
+type MockVennItem = { itemKey: string; swipeItemKey: string; label: string; plural?: string; alexLikes: boolean };
+
+function venn(activityKey: string, title: string, prompt: string, items: MockVennItem[]): VennView {
+  const xp = 20;
+  vennKey.set(activityKey, {
+    xp,
+    items: new Map(
+      items.map(({ itemKey, swipeItemKey, label, plural, alexLikes }) => [
+        itemKey,
+        {
+          swipeItemKey,
+          alexLikes,
+          justification: `Alex said: "I ${alexLikes ? 'like' : "don't like"} ${plural ?? label}."`,
+        },
+      ]),
+    ),
+  });
+  return {
+    activityKey,
+    type: 'venn',
+    title,
+    prompt,
+    items: items.map(({ itemKey, swipeItemKey, label, plural }) => {
+      const thing = plural ?? label;
+      return {
+        itemKey,
+        swipeItemKey,
+        label,
+        sentences: {
+          both: `We both like ${thing}.`,
+          student: `I like ${thing}, but Alex doesn't.`,
+          alex: `Alex likes ${thing}, but I don't.`,
+          neither: `I don't like ${thing}, and Alex doesn't either.`,
+        },
+      };
+    }),
+    xp,
+  };
+}
+
+/** O Diagrama de Venn (3.11), como a fixture `venn-activity-full` da API: Alex gosta de coffee e cake. */
+export const MOCK_VENN = venn('s3-compare', 'Alex and you', 'Tap an item, then tap the area where it goes.', [
+  { itemKey: 's3-cmp-coffee', swipeItemKey: 'coffee', label: 'coffee', alexLikes: true },
+  { itemKey: 's3-cmp-tea', swipeItemKey: 'tea', label: 'tea', alexLikes: false },
+  { itemKey: 's3-cmp-cake', swipeItemKey: 'cake', label: 'cake', alexLikes: true },
+  { itemKey: 's3-cmp-sub', swipeItemKey: 'sandwich', label: 'sandwich', plural: 'sandwiches', alexLikes: false },
+]);
+
 /**
  * A Fala da recepcionista (3.6): a frase montada com o cabelo do Avatar e a
  * reserva sem escolha, para quem não tem a Variável.
@@ -1159,6 +1227,7 @@ const choiceVariantActivities: ActivityView[] = [
   MOCK_AVATAR,
   MOCK_SWIPE,
   MOCK_BUILD,
+  MOCK_VENN,
   MOCK_SPEECH_RECEPTIONIST,
   MOCK_SPEECH_COFFEE,
   MOCK_FREE_LIKES,
@@ -1386,7 +1455,7 @@ async function gradeAttempt(
     deviceId?: unknown;
     activityKey?: unknown;
     type?: unknown;
-    answer?: { type?: unknown; items?: unknown; transcript?: unknown; blocks?: unknown };
+    answer?: { type?: unknown; items?: unknown; transcript?: unknown; blocks?: unknown; placements?: unknown };
   } | null;
   const who: Respondent =
     as === 'student'
@@ -1411,6 +1480,8 @@ async function gradeAttempt(
   if (pairs) return gradeMatch(body, who, pairs, reveal);
   const sentence = buildKey.get(body.activityKey);
   if (sentence) return gradeBuild(body, who, sentence, reveal);
+  const compared = vennKey.get(body.activityKey);
+  if (compared) return gradeVenn(body, who, compared, reveal, who.kind === 'student' ? mockStudentOf(request) : null);
   if (!key) throw new MockProblem(404, 'NOT_FOUND');
   const answers = body.answer?.items;
   if (body.type !== 'choice' || body.answer?.type !== 'choice' || !Array.isArray(answers)) {
@@ -1614,6 +1685,59 @@ function gradeBuild(
     },
   ];
   const expected = { type: 'build' as const, blocks: assemble(gapWords(key.accepted[0]!), key.blocks) };
+  return gradedResult(body, who, reveal, key.xp, items, expected);
+}
+
+const VENN_AREAS: ReadonlySet<unknown> = new Set<VennArea>(['student', 'both', 'alex']);
+
+/**
+ * O Diagrama de Venn no corretor do mock, como o `Grader.venn` da API: cada
+ * item posto uma vez, com chave conhecida e área do `enum`; fora disso, `400
+ * INVALID_ANSWER` (lista vazia vale: todos fora). A área certa: os dois gostam,
+ * `both`; só o Aluno, `student`; só Alex, `alex`; nenhum, fora. O Aluno gosta
+ * quando `likes.<swipeItemKey>` é `like` (o Visitante não tem gostos). Um Item
+ * por item, na ordem do conteúdo; o `expected` omite os itens fora.
+ */
+function gradeVenn(
+  body: {
+    attemptId?: unknown;
+    activityKey?: unknown;
+    type?: unknown;
+    answer?: { type?: unknown; placements?: unknown };
+  },
+  who: Respondent,
+  key: { xp: number; items: Map<string, { swipeItemKey: string; alexLikes: boolean; justification?: ContentText }> },
+  reveal: boolean,
+  student: MockStudent | null,
+): { data: AttemptResult } {
+  const given = body.answer?.placements;
+  if (body.type !== 'venn' || body.answer?.type !== 'venn' || !Array.isArray(given)) {
+    throw new MockProblem(400, 'INVALID_ANSWER');
+  }
+  const chosen = new Map<string, VennArea>();
+  for (const placement of given as { itemKey?: unknown; area?: unknown }[]) {
+    const itemKey = placement?.itemKey;
+    if (typeof itemKey !== 'string' || !key.items.has(itemKey) || chosen.has(itemKey)) {
+      throw new MockProblem(400, 'INVALID_ANSWER');
+    }
+    if (!VENN_AREAS.has(placement.area)) throw new MockProblem(400, 'INVALID_ANSWER');
+    chosen.set(itemKey, placement.area as VennArea);
+  }
+  const vars = studentVars(student);
+  const right = new Map<string, VennArea | undefined>();
+  for (const [itemKey, { swipeItemKey, alexLikes }] of key.items) {
+    const studentLikes = vars[`likes.${swipeItemKey}`] === 'like';
+    right.set(itemKey, studentLikes && alexLikes ? 'both' : studentLikes ? 'student' : alexLikes ? 'alex' : undefined);
+  }
+  const items = [...key.items].map(([itemKey, { justification }]) => ({
+    itemKey,
+    correct: chosen.get(itemKey) === right.get(itemKey),
+    ...(justification === undefined ? {} : { justification }),
+  }));
+  const expected = {
+    type: 'venn' as const,
+    placements: [...right].flatMap(([itemKey, area]) => (area ? [{ itemKey, area }] : [])),
+  };
   return gradedResult(body, who, reveal, key.xp, items, expected);
 }
 

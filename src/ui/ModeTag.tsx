@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { color, edge, fontFamily, rounded, size, solid, typography } from './tokens';
 
-/** As tags de modo do Lançamento 1 (UX-DR37), em inglês. */
+/** As tags de modo do Lançamento 1 (UX-DR37), em inglês; VENN DIAGRAM desde a 3.11 (UX-DR92). */
 export const MODE_TAGS = [
   'GAME TIME',
   'GRAMMAR TIME',
@@ -15,6 +15,7 @@ export const MODE_TAGS = [
   'VIDEO',
   'EXTRA HELP',
   'FINAL CHALLENGE',
+  'VENN DIAGRAM',
 ] as const;
 
 export type ModeTagLabel = (typeof MODE_TAGS)[number];
