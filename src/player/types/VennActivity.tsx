@@ -41,16 +41,26 @@ export function areaLabel(area: VennArea, count: number): string {
   return `${AREA_NAME[area]}, ${items}`;
 }
 
-/** As áreas certas do `expected` (os itens fora ficam sem área); o `expected` de outro Tipo não tem. */
-function expectedAreas(expected: Answer | undefined): Map<string, VennArea> {
-  const areas = new Map<string, VennArea>();
-  if (!expected || expected.type !== 'venn' || !('placements' in expected) || !Array.isArray(expected.placements)) {
-    return areas;
+/**
+ * As áreas certas do `expected` (os itens fora ficam sem área). Sem um
+ * `placements` válido (outro Tipo, lista ausente ou entrada malformada), `null`:
+ * a tela não mostra frase nenhuma, e a falha vai ao Sentry.
+ */
+function expectedAreas(expected: Answer | undefined): Map<string, VennArea> | null {
+  const placements =
+    expected && expected.type === 'venn' && 'placements' in expected ? (expected.placements as unknown) : undefined;
+  if (!Array.isArray(placements)) {
+    captureError(new Error('expected do venn sem placements'));
+    return null;
   }
-  for (const placement of expected.placements) {
-    if (typeof placement?.itemKey === 'string' && placement.area in AREA_NAME) {
-      areas.set(placement.itemKey, placement.area);
+  const areas = new Map<string, VennArea>();
+  for (const placement of placements as { itemKey?: unknown; area?: unknown }[]) {
+    const area = placement?.area;
+    if (typeof placement?.itemKey !== 'string' || typeof area !== 'string' || !(area in AREA_NAME)) {
+      captureError(new Error('expected do venn com placement inválido'));
+      return null;
     }
+    areas.set(placement.itemKey, area as VennArea);
   }
   return areas;
 }
@@ -113,6 +123,7 @@ export function VennActivity({ activity, versionId, setFooter, setSheet, advance
   const expectedLines = useCallback(
     (expected: Answer): ContentText[] => {
       const areas = expectedAreas(expected);
+      if (!areas) return [];
       return items.flatMap((item) => {
         const sentence = comparisonOf(item, areas.get(item.itemKey));
         return sentence === undefined ? [] : [sentence];
@@ -138,8 +149,10 @@ export function VennActivity({ activity, versionId, setFooter, setSheet, advance
     const item = (Array.isArray(result.items) ? result.items : []).find((entry) => entry.itemKey === itemKey);
     return item ? (item.correct ? 'right' : 'wrong') : null;
   };
-  const showComparison = (phase === 'correct' || phase === 'revealed') && result?.expected?.type === 'venn';
-  const areas = showComparison ? expectedAreas(result?.expected) : null;
+  const showComparison = phase === 'correct' || phase === 'revealed';
+  const shownExpected = showComparison ? result?.expected : undefined;
+  // Só com um `placements` válido; o `useMemo` manda a falha ao Sentry uma vez por Resultado.
+  const areas = useMemo(() => (shownExpected ? expectedAreas(shownExpected) : null), [shownExpected]);
 
   const select = (itemKey: string) => setSelected((previous) => (previous === itemKey ? null : itemKey));
   const putIn = (area: VennArea) => {
