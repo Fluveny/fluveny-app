@@ -7,6 +7,7 @@ import { ApiError } from '../api/client';
 import { messageFor } from '../api/errors';
 import { ACCOUNT_PATH } from '../auth/accountPaths';
 import { ConfirmationBanner, studentGreeting } from '../auth/StudentHome';
+import { BADGES_ROUTE } from '../badges/paths';
 import type { StudentProfile } from '../auth/student';
 import { useOnline } from '../network/useOnline';
 import { OFFLINE_LABEL, OFFLINE_TEXT } from '../network/text';
@@ -60,6 +61,8 @@ export const comingSoonLabel = (title: string, unit: Pick<DashboardUnit, 'order'
 /** O que o leitor de tela diz de cada número e da barra da Unidade. [ASSUMPTION: copy] */
 export const spokenXp = (xp: number) => `Total XP: ${xp}`;
 export const spokenBadges = (count: number) => `Badges: ${count}`;
+/** O stat BADGES é o botão que abre a tela Badges (3.16): "Badges: 2. Open badges.". [ASSUMPTION: copy] */
+export const openBadgesLabel = (count: number) => `${spokenBadges(count)}. Open badges.`;
 export const spokenStages = (done: number, total: number) => `Stages: ${done} of ${total}`;
 export const spokenResult = (pct: number) => `Average result: ${pct}%`;
 export const UNIT_PROGRESS_LABEL = 'Stages completed';
@@ -206,6 +209,7 @@ function DashboardBody({
   context: RenderContext;
   open: (href: ReturnType<typeof playerHref>) => void;
 }) {
+  const router = useRouter();
   const soon = comingSoonUnits(data);
   const stages = unit && Array.isArray(unit.stages) ? unit.stages : [];
   const average = unit?.averageResultPct;
@@ -215,7 +219,13 @@ function DashboardBody({
       <SurveyEntry completed={unitsOf(data).some((entry) => entry.completed === true)} online={online} />
       <View style={styles.stats}>
         <Stat label={STAT_XP} value={String(data.xpTotal)} spoken={spokenXp(data.xpTotal)} />
-        <Stat label={STAT_BADGES} value={String(data.badgeCount)} spoken={spokenBadges(data.badgeCount)} />
+        <Stat
+          label={STAT_BADGES}
+          value={String(data.badgeCount)}
+          spoken={openBadgesLabel(data.badgeCount)}
+          onPress={() => router.navigate(BADGES_ROUTE)}
+          testID="dashboard-badges"
+        />
         <Stat
           label={STAT_STAGES}
           value={unit ? `${unit.stagesCompleted}/${unit.stagesTotal}` : '0/0'}
@@ -350,13 +360,38 @@ function UnitCard({
 }
 
 /** Um número do painel, lido como um todo pelo leitor de tela. */
-function Stat({ label, value, spoken }: { label: string; value: string; spoken: string }) {
+/** Um número da grade, lido como um todo; com `onPress` (o BADGES, 3.16), o cartão é um botão. */
+function Stat({
+  label,
+  value,
+  spoken,
+  onPress,
+  testID,
+}: {
+  label: string;
+  value: string;
+  spoken: string;
+  onPress?: () => void;
+  testID?: string;
+}) {
+  const content = (
+    <>
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.eyebrow}>{label}</Text>
+    </>
+  );
+  if (onPress) {
+    return (
+      <View style={styles.stat}>
+        <Card onPress={onPress} accessibilityLabel={spoken} testID={testID}>
+          {content}
+        </Card>
+      </View>
+    );
+  }
   return (
-    <View style={styles.stat} accessible accessibilityLabel={spoken}>
-      <Card>
-        <Text style={styles.statValue}>{value}</Text>
-        <Text style={styles.eyebrow}>{label}</Text>
-      </Card>
+    <View style={styles.stat} accessible accessibilityLabel={spoken} testID={testID}>
+      <Card>{content}</Card>
     </View>
   );
 }

@@ -18,16 +18,29 @@ const UNIT_1_KEYS = [
   'badge-campus-explorer',
 ];
 
+/** As nove chaves novas da tabela de Badges da 3.15, com a arte da 3.16. */
+const BADGE_KEYS = [
+  'badge-meet-and-greet',
+  'badge-who-are-you',
+  'badge-coffee-break',
+  'badge-bulletin-board',
+  'badge-first-words',
+  'badge-sharp-mind',
+  'badge-flawless',
+  'badge-speaker',
+  'badge-help-seeker',
+];
+
 describe('registro de mídia (3.1)', () => {
   it('a arte de teste está no registro', () => {
     expect(Object.keys(MEDIA)).toContain('test-person');
   });
 
-  it('3.8 e 3.9: as personagens do Guess Who, os cartazes do mural e o Badge estão no registro, e só eles além da de teste', () => {
-    expect(Object.keys(MEDIA).sort()).toEqual(['test-person', ...UNIT_1_KEYS].sort());
+  it('3.8, 3.9 e 3.16: as personagens do Guess Who, os cartazes do mural e os Badges estão no registro, e só eles além da de teste', () => {
+    expect(Object.keys(MEDIA).sort()).toEqual(['test-person', ...UNIT_1_KEYS, ...BADGE_KEYS].sort());
   });
 
-  it.each(UNIT_1_KEYS)('3.8: %s desenha a imagem com o alt do conteúdo', async (key) => {
+  it.each([...UNIT_1_KEYS, ...BADGE_KEYS])('3.8: %s desenha a imagem com o alt do conteúdo', async (key) => {
     await render(<MediaImage mediaKey={key} alt="Someone on campus." />);
     expect(screen.getByRole('image', { name: 'Someone on campus.' }).props.testID).toBe(`media-${key}`);
     expect(screen.queryByTestId(`media-${key}-missing`)).toBeNull();

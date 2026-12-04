@@ -59,6 +59,7 @@ import {
   NO_UNIT,
   OPTIONAL_LINE,
   OPTIONAL_TRY,
+  openBadgesLabel,
   optionalLabel,
   TAKE_SURVEY,
   UNLOCKED_SOON,
@@ -266,7 +267,7 @@ describe('painel do Aluno (2.5)', () => {
     expect(button(DASHBOARD_START)).toBeTruthy();
     expect(screen.getByLabelText('0 XP')).toBeTruthy();
     expect(screen.getByLabelText('Total XP: 0')).toBeTruthy();
-    expect(screen.getByLabelText('Badges: 0')).toBeTruthy();
+    expect(screen.getByLabelText(openBadgesLabel(0))).toBeTruthy();
     expect(screen.getByLabelText('Stages: 0 of 2')).toBeTruthy();
     expect(screen.getByLabelText(NO_RESULT_LABEL)).toBeTruthy();
     expect(screen.getByText('UNIT 1 · 0 OF 2 STAGES')).toBeTruthy();
@@ -618,7 +619,7 @@ describe('Unidade concluída e Unit 2 (3.9)', () => {
     expect(within(soon).queryByTestId('icon-lock', { includeHiddenElements: true })).toBeNull();
     expect(within(soon).getByTestId('icon-star', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.queryByText('Finish Unit 1 to unlock')).toBeNull();
-    expect(screen.getByLabelText('Badges: 1')).toBeTruthy();
+    expect(screen.getByLabelText(openBadgesLabel(1))).toBeTruthy();
     expect(screen.getByText(ALL_DONE)).toBeTruthy();
     expect(screen.getByText(OPTIONAL_LINE)).toBeTruthy();
     expect(screen.getByRole('button', { name: optionalLabel(1, 'Meet & Greet') })).toBeTruthy();
@@ -641,7 +642,7 @@ describe('Unidade concluída e Unit 2 (3.9)', () => {
     }
     await openApp('/', student);
     expect(await screen.findByText(UNLOCKED_SOON)).toBeTruthy();
-    expect(screen.getByLabelText('Badges: 1')).toBeTruthy();
+    expect(screen.getByLabelText(openBadgesLabel(1))).toBeTruthy();
     expect(screen.getByLabelText('Stages: 2 of 2')).toBeTruthy();
   });
 });

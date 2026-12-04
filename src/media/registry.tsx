@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
+import { BADGE_XML, LOCKED_BADGE_XML } from '../ui/art/badgeSvg';
 import { CampusExplorerBadge } from '../ui/art/CampusExplorerBadge';
 import { PERSON_XML, TEST_PERSON_XML } from '../ui/art/personSvg';
 import { color, rounded, size, spacing, typography } from '../ui/tokens';
@@ -20,14 +21,19 @@ function svgArt(xml: string): ComponentType<ArtProps> {
  * O registro local `mediaKey → arte` (história 3.1): a imagem de uma opção vem
  * do App (`source: bundled` no `media.json` da API), nunca de emoji (NFR23) nem
  * da rede. A chave é a do `media.json` da API: as personagens do Guess Who e os
- * cartazes do mural chegaram na 3.8, e o Badge "Campus Explorer" na 3.9;
+ * cartazes do mural chegaram na 3.8, o Badge "Campus Explorer" na 3.9 e os
+ * outros Badges do catálogo proposto da Unit 1 na 3.16 (`badge-<badgeKey>`);
  * `test-person` fica para os mocks e testes.
  */
 export const MEDIA: Readonly<Record<string, ComponentType<ArtProps>>> = {
   'test-person': svgArt(TEST_PERSON_XML),
   ...Object.fromEntries(Object.entries(PERSON_XML).map(([key, xml]) => [key, svgArt(xml)])),
   'badge-campus-explorer': CampusExplorerBadge,
+  ...Object.fromEntries(Object.entries(BADGE_XML).map(([key, xml]) => [`badge-${key}`, svgArt(xml)])),
 };
+
+/** A silhueta do Badge ainda não ganho (3.16), em `size` dp; decorativa (o rótulo fica com quem a mostra). */
+export const LockedBadgeArt = svgArt(LOCKED_BADGE_XML);
 
 export type MediaImageProps = {
   mediaKey: string;

@@ -191,6 +191,11 @@ export type PlayerFrameProps = {
    * num campo do kit dentro dela.
    */
   onInteraction?: () => void;
+  /**
+   * Por cima do fim do conteúdo, acima do rodapé, sem tomar o toque (o aviso
+   * "New badge!", 3.16): o toque passa para a Atividade embaixo.
+   */
+  overlay?: ReactNode;
   children: ReactNode;
 };
 
@@ -219,6 +224,7 @@ export function PlayerFrame({
   contentKey,
   bleed = false,
   onInteraction = noInteraction,
+  overlay = null,
   children,
 }: PlayerFrameProps) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -293,20 +299,27 @@ export function PlayerFrame({
           enabled={KEYBOARD_AVOIDING}
           testID="player-keyboard"
         >
-          <ScrollView
-            key={contentKey}
-            ref={scroll}
-            testID="player-content"
-            style={styles.grow}
-            contentContainerStyle={[styles.content, bleed ? styles.bleed : null]}
-            keyboardShouldPersistTaps="handled"
-            onScroll={(event) => {
-              offset.current = event.nativeEvent.contentOffset.y;
-            }}
-            scrollEventThrottle={16}
-          >
-            <RevealFieldContext.Provider value={reveal}>{children}</RevealFieldContext.Provider>
-          </ScrollView>
+          <View style={styles.grow}>
+            <ScrollView
+              key={contentKey}
+              ref={scroll}
+              testID="player-content"
+              style={styles.grow}
+              contentContainerStyle={[styles.content, bleed ? styles.bleed : null]}
+              keyboardShouldPersistTaps="handled"
+              onScroll={(event) => {
+                offset.current = event.nativeEvent.contentOffset.y;
+              }}
+              scrollEventThrottle={16}
+            >
+              <RevealFieldContext.Provider value={reveal}>{children}</RevealFieldContext.Provider>
+            </ScrollView>
+            {overlay ? (
+              <View style={styles.overlay} testID="player-overlay">
+                {overlay}
+              </View>
+            ) : null}
+          </View>
           {sheet ? (
             <PlayerSheet sheet={sheet} online={online} offlineLabel={OFFLINE_LABEL} />
           ) : (
@@ -347,6 +360,13 @@ const styles = StyleSheet.create({
   stage: { flexShrink: 1, color: color.blue },
   content: { flexGrow: 1, padding: spacing.screenX, gap: spacing[4] },
   bleed: { paddingHorizontal: 0 },
+  overlay: {
+    pointerEvents: 'box-none',
+    position: 'absolute',
+    left: spacing.screenX,
+    right: spacing.screenX,
+    bottom: spacing[3],
+  },
   message: { ...typography.bodyStrong, color: color.red, paddingBottom: spacing[2] },
   footer: { paddingHorizontal: spacing.screenX, paddingTop: spacing[2], paddingBottom: spacing[4] },
 });
