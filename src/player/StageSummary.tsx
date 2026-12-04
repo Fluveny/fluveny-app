@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { badgeLabel, type NewBadge } from '../badges/badges';
+import { MediaImage } from '../media/registry';
 import { RenderedText, useRenderVars, type ContentText } from '../renderer';
 import { Alex, Button, Card, Confetti } from '../ui';
 import { color, size, spacing, typography } from '../ui/tokens';
@@ -18,6 +20,10 @@ export const RESULT_STAT = 'Result';
 export const MINUTES_STAT = 'Minutes';
 /** A ação do Aluno com conta no fim do Estágio (2.1), no lugar do convite. */
 export const SUMMARY_CONTINUE = 'CONTINUE';
+/** O título da linha dos Badges ganhos no Estágio (3.16). [ASSUMPTION: copy] */
+export const SUMMARY_BADGES = 'You earned';
+/** O Badge no Resumo do Estágio (DESIGN.md, Badge: 96 px no Resumo). */
+export const SUMMARY_BADGE_SIZE = 96;
 
 type Props = {
   stageNumber: number;
@@ -31,6 +37,8 @@ type Props = {
   onSignUp: () => void;
   /** Aluno com conta (2.1): CONTINUAR primário no lugar do convite ao cadastro. */
   onContinue?: () => void;
+  /** Os Badges ganhos no Estágio nesta sessão do player (3.16), na ordem recebida. */
+  badges?: readonly NewBadge[];
 };
 
 function Stat({ label, value, spoken, tone }: { label: string; value: string; spoken: string; tone: string }) {
@@ -62,6 +70,7 @@ export function StageSummary({
   onClose,
   onSignUp,
   onContinue,
+  badges = [],
 }: Props) {
   const { vars, pronoun } = useRenderVars();
   const skipped = skippedLine(summary.skipped);
@@ -116,6 +125,26 @@ export function StageSummary({
               />
             )}
           </View>
+          {badges.length > 0 ? (
+            <View style={styles.badges} testID="stage-badges">
+              <Text style={styles.eyebrow}>{SUMMARY_BADGES}</Text>
+              <View style={styles.badgeRow}>
+                {badges.map((badge) => (
+                  <View key={badge.badgeKey} style={styles.badge}>
+                    <MediaImage
+                      mediaKey={badge.mediaKey}
+                      alt={badgeLabel(badge)}
+                      size={SUMMARY_BADGE_SIZE}
+                      testID={`stage-badge-${badge.badgeKey}`}
+                    />
+                    <Text style={styles.badgeName} accessibilityElementsHidden importantForAccessibility="no">
+                      {badge.name}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          ) : null}
           {skipped ? (
             <Text style={styles.skipped} testID="stage-skipped">
               {skipped}
@@ -125,7 +154,7 @@ export function StageSummary({
           {onContinue ? (
             <Button label={SUMMARY_CONTINUE} onPress={onContinue} fullWidth testID="stage-summary-continue" />
           ) : (
-            <StageInvite onSignUp={onSignUp} />
+            <StageInvite onSignUp={onSignUp} badgeCount={badges.length} />
           )}
         </ScrollView>
         {/* Depois da rolagem: o confete cai por cima dos cartões. */}
@@ -151,4 +180,8 @@ const styles = StyleSheet.create({
   statLabel: { ...typography.caption, color: color.mutedStrong },
   skipped: { ...typography.caption, color: color.mutedStrong, textAlign: 'center' },
   grow: { flexGrow: 1 },
+  badges: { alignItems: 'center', gap: spacing[2] },
+  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing[3] },
+  badge: { width: SUMMARY_BADGE_SIZE + spacing[4], alignItems: 'center', gap: spacing[1] },
+  badgeName: { ...typography.caption, color: color.ink, textAlign: 'center' },
 });

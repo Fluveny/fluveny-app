@@ -12,6 +12,7 @@ import { createContext, useContext } from 'react';
 
 import { ApiError } from '../api/client';
 import { STAGE_LOCKED } from '../api/errors';
+import type { NewBadge } from '../badges/badges';
 
 import type { StudyClock } from './studyClock';
 
@@ -32,6 +33,11 @@ export type PlayerSession = {
    * fixa o id; as outras respostas (Tentar de novo) e o Visitante dão `false`.
    */
   claimReplay: (activityKey: string, attemptId: string) => boolean;
+  /**
+   * A Tentativa ou a conclusão trouxe Badges novos (`newBadges`, 3.16), nos dois
+   * modos: o player os guarda para o aviso depois do CONTINUAR e para o Resumo.
+   */
+  onBadges: (badges: NewBadge[]) => void;
 };
 
 const noop = () => {};
@@ -43,6 +49,7 @@ export const VISITOR_SESSION: PlayerSession = {
   onSaved: noop,
   onStageLocked: noop,
   claimReplay: () => false,
+  onBadges: noop,
 };
 
 export const PlayerSessionContext = createContext<PlayerSession>(VISITOR_SESSION);

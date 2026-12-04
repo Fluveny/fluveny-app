@@ -4,6 +4,14 @@ export { AlexAvatar, type AlexAvatarProps } from './AlexAvatar';
 export { Alex, AlexWave, type AlexProps } from './art/Alex';
 export { ALEX_POSES, type AlexPose } from './art/alexSvg';
 export { Backdrop, SCENES, sceneOf, type SceneKey } from './art/Backdrop';
+export {
+  BADGE_TOAST_ART,
+  BADGE_TOAST_MS,
+  BADGE_TOAST_TITLE,
+  BadgeToast,
+  badgeToastAnnouncement,
+  type BadgeToastProps,
+} from './BadgeToast';
 export { Room } from './art/Room';
 export { Button, BUTTON_VARIANTS, type ButtonProps, type ButtonVariant } from './Button';
 export { Card, CARD_TONES, type CardProps, type CardTone } from './Card';

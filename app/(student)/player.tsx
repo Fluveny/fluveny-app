@@ -7,13 +7,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '../../src/api/client';
 import { mayHaveSession, useStudent, type StudentProfile } from '../../src/auth/student';
 import { messageFor, STAGE_LOCKED } from '../../src/api/errors';
-import { invalidateBadges } from '../../src/badges/badges';
+import { badgeLabel, invalidateBadges, type NewBadge } from '../../src/badges/badges';
 import {
   DASHBOARD_QUERY_KEY,
   dashboardQuery,
   invalidateDashboard,
   type Dashboard,
 } from '../../src/dashboard/dashboard';
+import { MediaImage } from '../../src/media/registry';
 import { useOnline } from '../../src/network/useOnline';
 import { captureError } from '../../src/observability/sentry';
 import { ActivityTransition } from '../../src/player/ActivityTransition';
@@ -45,6 +46,7 @@ import { SURVEY_PATH } from '../../src/survey/paths';
 import { useSurveyStatus } from '../../src/survey/survey';
 import { UNIT_KEY, useStage } from '../../src/player/useStage';
 import { ExpressionsProvider, renderPlain, toRenderContext } from '../../src/renderer';
+import { BADGE_TOAST_ART, BadgeToast } from '../../src/ui';
 import { color, spacing, typography } from '../../src/ui/tokens';
 import { sendVisitorEvent } from '../../src/visitor/events';
 import type { ProgressEntry } from '../../src/visitor/types';
@@ -138,6 +140,13 @@ function useLeave() {
  * Resumo do Estágio, com o resumo de `GET /students/me/units/{unitKey}/summary`.
  * Se a rota falhar (409 `UNIT_NOT_COMPLETED`, como numa versão sem catálogo,
  * rede ou 5xx), segue o Resumo do Estágio. CONTINUAR volta ao painel.
+ *
+ * Badges (3.16): os `newBadges` da Tentativa, da conclusão e da Resposta Livre
+ * (nos dois modos) ficam guardados até o CONTINUAR da Atividade que os deu. Se
+ * ela não é a última do Estágio, sobe o aviso "New badge!" (um por vez, na
+ * ordem recebida); se é, o Resumo do Estágio os lista (e a `UnitDone`, em "You
+ * also earned"). Os Badges do Estágio são os desta sessão do player, sem
+ * repetir `badgeKey`. Badge novo invalida os Badges e o painel.
  */
 export default function Player() {
   const router = useRouter();
@@ -195,6 +204,12 @@ export default function Player() {
   const [sheet, setSheet] = useState<SheetSpec | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [unitSummary, setUnitSummary] = useState<StudentUnitSummary | null>(null);
+  // Os Badges novos desta sessão do player (3.16): os do Estágio (o Resumo), os que esperam o CONTINUAR da
+  // Atividade que os deu e a fila dos avisos.
+  const [stageBadges, setStageBadges] = useState<NewBadge[]>([]);
+  const seenBadges = useRef(new Set<string>());
+  const heldBadges = useRef<NewBadge[]>([]);
+  const [toasts, setToasts] = useState<NewBadge[]>([]);
   const { store } = visitor;
 
   // A rede de agora, para o ACTIVITY_STARTED (sem rede, o evento é descartado); antes do efeito que a lê.
@@ -285,9 +300,23 @@ export default function Player() {
     },
     [mode, replayOf],
   );
+  // Badges novos (3.16): cada `badgeKey` uma vez por sessão do player; o aviso espera o CONTINUAR.
+  const onBadges = useCallback(
+    (badges: NewBadge[]) => {
+      const fresh = badges.filter((badge) => !seenBadges.current.has(badge.badgeKey));
+      if (fresh.length === 0) return;
+      for (const badge of fresh) seenBadges.current.add(badge.badgeKey);
+      heldBadges.current = [...heldBadges.current, ...fresh];
+      setStageBadges((list) => [...list, ...fresh]);
+      invalidateBadges(client);
+      invalidateDashboard(client);
+    },
+    [client],
+  );
+  const hideToast = useCallback(() => setToasts((queue) => queue.slice(1)), []);
   const session = useMemo<PlayerSession>(
-    () => ({ mode: mode ?? 'visitor', clock, onSaved, onStageLocked, claimReplay }),
-    [mode, clock, onSaved, onStageLocked, claimReplay],
+    () => ({ mode: mode ?? 'visitor', clock, onSaved, onStageLocked, claimReplay, onBadges }),
+    [mode, clock, onSaved, onStageLocked, claimReplay, onBadges],
   );
 
   const {
@@ -302,6 +331,7 @@ export default function Player() {
     onSaved,
     onStageLocked,
     claimReplay,
+    onBadges,
   });
 
   // Uma abertura por Atividade que aparece na tela (também ao refazer: cada abertura do player é outra).
@@ -422,8 +452,13 @@ export default function Player() {
       }
       setFooter(null);
       setSheet(null);
-      if (position + 1 < total) setIndex(position + 1);
-      else await finishStage(recorded);
+      // Os Badges da Atividade que terminou: o aviso, se ainda há Atividade; senão, só o Resumo.
+      const held = heldBadges.current;
+      heldBadges.current = [];
+      if (position + 1 < total) {
+        if (held.length > 0) setToasts((queue) => [...queue, ...held]);
+        setIndex(position + 1);
+      } else await finishStage(recorded);
     },
     [activity, position, total, store, complete, clock, mode, finishStage],
   );
@@ -512,6 +547,7 @@ export default function Player() {
         unitOrder={order}
         onContinue={() => router.dismissTo('/')}
         onSurvey={() => router.replace(SURVEY_PATH)}
+        alsoEarned={stageBadges}
       />
     );
   }
@@ -527,6 +563,7 @@ export default function Player() {
         onClose={leave}
         onSignUp={() => router.navigate(SIGN_UP_PATH)}
         onContinue={student ? () => router.dismissTo('/') : undefined}
+        badges={stageBadges}
       />
     );
   }
@@ -593,6 +630,17 @@ export default function Player() {
           contentKey={current.activityKey}
           bleed={Activity.bleed === true}
           onInteraction={clock.touch}
+          overlay={
+            toasts[0] ? (
+              <BadgeToast
+                key={toasts[0].badgeKey}
+                name={toasts[0].name}
+                criteria={toasts[0].criteria}
+                art={<MediaImage mediaKey={toasts[0].mediaKey} alt={badgeLabel(toasts[0])} size={BADGE_TOAST_ART} />}
+                onHide={hideToast}
+              />
+            ) : null
+          }
         >
           <ActivityTransition id={current.activityKey}>
             {/* O componente vem do registro: um Tipo sem componente cai em "Atividade em preparação". */}

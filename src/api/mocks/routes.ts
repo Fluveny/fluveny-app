@@ -96,7 +96,10 @@
 // Explorer"): `completed: true`, `badgeCount: 1` e a `unit-2` com `locked:
 // false`. `GET /students/me/units/{unitKey}/summary` dá o resumo (409
 // `UNIT_NOT_COMPLETED` antes; 404 fora da `unit-1` e da `unit-2`), e `GET
-// /students/me/badges`, os Badges. A pesquisa (3.10): `GET` e `POST
+// /students/me/badges`, os Badges e o `catalog`. Badges (3.15, 3.16): o
+// catálogo `MOCK_BADGE_CATALOG` (Unidade, `stage-1`, primeira Fala e um Acerto
+// na primeira) é avaliado na primeira gravação da Tentativa ou da conclusão, e
+// os novos vêm em `newBadges` (o Visitante também, sem gravar nada). A pesquisa (3.10): `GET` e `POST
 // /students/me/survey`, uma resposta por conta (409 `SURVEY_ALREADY_ANSWERED`). A exclusão da conta apaga os três. `forceMockStageLocked(true)` faz a Tentativa, o
 // reveal e a conclusão do Aluno responderem `409 STAGE_LOCKED`, sem gravar nada.
 // `addMockOptionalActivity(activityKey)` (3.8) faz de conta que essa Atividade
@@ -273,6 +276,7 @@ type ActivityView =
   | VennView;
 type UsefulExpression = components['schemas']['UsefulExpressionStudentView'];
 type AttemptResult = components['schemas']['AttemptResult'];
+type NewBadge = components['schemas']['NewBadge'];
 type CompletionResult = components['schemas']['CompletionResult'];
 
 /** Uma alternativa com imagem (Guess Who, 3.1): a chave do registro local e o texto alternativo. */
@@ -1341,10 +1345,12 @@ function settle(
   outcome: StudentRecord['outcome'],
   resultPct: number | undefined,
   xp: number,
-): { receipt?: string; xpAwarded: number } {
+): { receipt?: string; xpAwarded: number; newBadges?: NewBadge[] } {
+  const first = !hasRecord(who, activityKey);
   if (who.kind === 'visitor') {
     const receipt = receiptFor(who.deviceId, activityKey, attemptId, outcome, resultPct ?? 0, xp);
-    return { ...(receipt ? { receipt } : {}), xpAwarded: xp };
+    const newBadges = first ? mockNewBadges(who, activityKey) : [];
+    return { ...(receipt ? { receipt } : {}), xpAwarded: xp, ...(newBadges.length ? { newBadges } : {}) };
   }
   const key = `${who.email}|${activityKey}`;
   const saved = studentRecords.get(key);
@@ -1357,7 +1363,8 @@ function settle(
       xpAwarded: xp,
       studyTimeMs: who.studyTimeMs,
     });
-    return { xpAwarded: xp };
+    const newBadges = first ? mockNewBadges(who, activityKey) : [];
+    return { xpAwarded: xp, ...(newBadges.length ? { newBadges } : {}) };
   }
   const same = saved.attemptId === attemptId && saved.outcome === outcome && saved.resultPct === resultPct;
   return { xpAwarded: same ? saved.xpAwarded : 0 };
@@ -1525,12 +1532,13 @@ function gradedResult(
   const open = reveal || resultPct === 100;
   // O reveal exige uma Tentativa de quem responde na Atividade e não gera recibo nem XP.
   if (reveal && !hasRecord(who, activityKey)) throw new MockProblem(409, 'ATTEMPT_REQUIRED');
-  const { receipt, xpAwarded } = reveal
-    ? { receipt: undefined, xpAwarded: 0 }
+  const { receipt, xpAwarded, newBadges } = reveal
+    ? { receipt: undefined, xpAwarded: 0, newBadges: undefined }
     : settle(who, activityKey, body.attemptId, 'GRADED', resultPct, Math.round((xp * resultPct) / 100));
   return {
     data: {
       ...(receipt ? { receipt } : {}),
+      ...(newBadges ? { newBadges } : {}),
       outcome: 'GRADED',
       resultPct,
       xpAwarded,
@@ -1811,12 +1819,13 @@ function gradeSpeech(
   const pronoun = student ? pronounOf(student) : null;
   const chosen = chooseVariant(chooseSpeechTarget(key, vars, pronoun).text, pronoun);
   const resultPct = right ? 100 : 0;
-  const { receipt, xpAwarded } = reveal
-    ? { receipt: undefined, xpAwarded: 0 }
+  const { receipt, xpAwarded, newBadges } = reveal
+    ? { receipt: undefined, xpAwarded: 0, newBadges: undefined }
     : settle(who, activityKey, body.attemptId, 'GRADED', resultPct, right ? key.xp : 0);
   return {
     data: {
       ...(receipt ? { receipt } : {}),
+      ...(newBadges ? { newBadges } : {}),
       outcome: 'GRADED',
       resultPct,
       xpAwarded,
@@ -1853,7 +1862,7 @@ async function complete(request: Request, as: 'visitor' | 'student' = 'visitor')
   const activity = findMockActivity(activityKey);
   if (!activity) throw new MockProblem(404, 'NOT_FOUND');
   if (ALLOWED_COMPLETION[activity.type] !== body.outcome) throw new MockProblem(409, 'COMPLETION_NOT_ALLOWED');
-  const { receipt } = settle(who, activityKey, body.attemptId, body.outcome, undefined, 0);
+  const { receipt, newBadges } = settle(who, activityKey, body.attemptId, body.outcome, undefined, 0);
   // A Resposta Livre: a resposta-modelo vem na conclusão, também na repetição.
   const model = freeKey.get(activityKey)?.modelAnswer;
   return {
@@ -1861,6 +1870,7 @@ async function complete(request: Request, as: 'visitor' | 'student' = 'visitor')
       outcome: body.outcome,
       xpAwarded: 0,
       ...(receipt ? { receipt } : {}),
+      ...(newBadges ? { newBadges } : {}),
       ...(model === undefined ? {} : { modelAnswer: model }),
     },
   };
@@ -1996,6 +2006,117 @@ export const MOCK_UNIT_BADGE = {
   mediaKey: 'badge-campus-explorer',
   criteria: 'Finish every stage of Unit 1.',
 } as const;
+
+/** O Badge `STAGE_COMPLETED{stage-1}` do catálogo proposto da Unit 1 (3.15). */
+export const MOCK_STAGE_BADGE = {
+  badgeKey: 'meet-and-greet',
+  unitKey: 'unit-1',
+  name: 'Meet & Greet',
+  mediaKey: 'badge-meet-and-greet',
+  criteria: 'Finish stage 1.',
+} as const;
+
+/** O Badge `SPEECH_ANSWERED_COUNT{1}` do catálogo proposto (3.15). */
+export const MOCK_SPEECH_BADGE = {
+  badgeKey: 'first-words',
+  unitKey: 'unit-1',
+  name: 'First Words',
+  mediaKey: 'badge-first-words',
+  criteria: 'Answer your first speaking activity.',
+} as const;
+
+/**
+ * O Badge `FIRST_TRY_CORRECT_COUNT` do catálogo proposto (3.15), com `n` 1 no
+ * mock (o proposto é 10): assim o aviso do meio do Estágio aparece no primeiro Acerto.
+ */
+export const MOCK_CORRECT_BADGE = {
+  badgeKey: 'sharp-mind',
+  unitKey: 'unit-1',
+  name: 'Sharp Mind',
+  mediaKey: 'badge-sharp-mind',
+  criteria: 'Get an activity right on the first try.',
+} as const;
+
+type MockBadgeRule =
+  | { type: 'UNIT_COMPLETED' }
+  | { type: 'STAGE_COMPLETED'; stageKey: string }
+  | { type: 'SPEECH_ANSWERED_COUNT'; n: number }
+  | { type: 'FIRST_TRY_CORRECT_COUNT'; n: number };
+
+/** O catálogo `badges[]` da `unit-1` do mock (3.15, 3.16), na ordem do `unit.json`. */
+export const MOCK_BADGE_CATALOG: readonly { badge: NewBadge; rule: MockBadgeRule }[] = [
+  { badge: MOCK_UNIT_BADGE, rule: { type: 'UNIT_COMPLETED' } },
+  { badge: MOCK_STAGE_BADGE, rule: { type: 'STAGE_COMPLETED', stageKey: 'stage-1' } },
+  { badge: MOCK_SPEECH_BADGE, rule: { type: 'SPEECH_ANSWERED_COUNT', n: 1 } },
+  { badge: MOCK_CORRECT_BADGE, rule: { type: 'FIRST_TRY_CORRECT_COUNT', n: 1 } },
+];
+
+/** Uma primeira resposta, para as regras: a Atividade, o `outcome` e o Resultado. */
+type MockFirst = { activityKey: string; outcome: string; resultPct?: number };
+
+/** As primeiras de quem responde: as do aparelho (Visitante) ou as da conta (Aluno). */
+function firstsOf(who: Respondent): MockFirst[] {
+  if (who.kind === 'student') return recordsOf(who.email);
+  if (!who.deviceId) return [];
+  const prefix = `${who.deviceId}|`;
+  return [...firstRecords.entries()]
+    .filter(([key]) => key.startsWith(prefix))
+    .map(([key, record]) => ({ activityKey: key.slice(prefix.length), outcome: record.outcome, resultPct: record.resultPct }));
+}
+
+/** A regra (fora a de Unidade) cumprida pelas primeiras, como o `BadgeRules` da API. */
+function mockRuleMet(rule: MockBadgeRule, firsts: readonly MockFirst[]): boolean {
+  switch (rule.type) {
+    case 'STAGE_COMPLETED': {
+      const stage = mockUnitStages().find((entry) => entry.stageKey === rule.stageKey);
+      return !!stage && stageCovered(stage.activities, new Set(firsts.map((first) => first.activityKey)));
+    }
+    case 'SPEECH_ANSWERED_COUNT':
+      return (
+        firsts.filter((first) => first.outcome === 'GRADED' && findMockActivity(first.activityKey)?.type === 'speech')
+          .length >= rule.n
+      );
+    case 'FIRST_TRY_CORRECT_COUNT':
+      return firsts.filter((first) => first.outcome === 'GRADED' && first.resultPct === 100).length >= rule.n;
+    default:
+      return false;
+  }
+}
+
+/**
+ * Os Badges que a primeira gravação de `activityKey` deu, na ordem do catálogo
+ * (3.15, 3.16). O Aluno: cada regra cumprida e ainda não ganha é gravada, e o
+ * de Unidade sai quando esta gravação concluiu a Unidade. O Visitante: as
+ * regras cumpridas depois desta gravação e não antes, nunca a de Unidade, sem
+ * gravar nada (a migração concede na conta). O mock só concede na gravação,
+ * não na leitura do painel.
+ */
+function mockNewBadges(who: Respondent, activityKey: string): NewBadge[] {
+  if (!hasRecord(who, activityKey)) return [];
+  const firsts = firstsOf(who);
+  if (who.kind === 'visitor') {
+    const before = firsts.filter((first) => first.activityKey !== activityKey);
+    return MOCK_BADGE_CATALOG.filter(
+      ({ rule }) => rule.type !== 'UNIT_COMPLETED' && mockRuleMet(rule, firsts) && !mockRuleMet(rule, before),
+    ).map(({ badge }) => ({ ...badge }));
+  }
+  const { email } = who;
+  const unitWasDone = unitCompletions.has(email);
+  const unitNow = reconcileMockUnit(email) !== undefined;
+  const earnedAt = new Date().toISOString();
+  const granted: NewBadge[] = [];
+  for (const { badge, rule } of MOCK_BADGE_CATALOG) {
+    if (rule.type === 'UNIT_COMPLETED') {
+      if (!unitWasDone && unitNow) granted.push({ ...badge });
+      continue;
+    }
+    const earned = studentBadges.get(email) ?? [];
+    if (earned.some((entry) => entry.badgeKey === badge.badgeKey) || !mockRuleMet(rule, firsts)) continue;
+    studentBadges.set(email, [...earned, { ...badge, earnedAt }]);
+    granted.push({ ...badge });
+  }
+  return granted;
+}
 
 /** A conclusão da Unidade de cada Aluno do mock (3.9), gravada uma vez e nunca revogada: chave, o e-mail. */
 type UnitCompletion = { completedAt: string; skippedCount: number };
@@ -2206,10 +2327,24 @@ async function mockAnswerSurvey(request: Request) {
   return { data: { answered: true, answeredAt } };
 }
 
-/** Os Badges do Aluno da sessão do mock (3.9), na ordem da concessão; sem Badge, lista vazia. */
+/**
+ * Os Badges do Aluno da sessão do mock (3.9), na ordem da concessão; sem Badge,
+ * lista vazia. O `catalog` (3.15): o catálogo da `unit-1` com `earned` e
+ * `earnedAt`, e no fim os ganhos que saíram dele.
+ */
 function studentBadgeList(request: Request) {
   const { email } = mockStudentOf(request);
-  return { data: { badges: [...(studentBadges.get(email) ?? [])] } };
+  const badges = [...(studentBadges.get(email) ?? [])];
+  const byKey = new Map(badges.map((badge) => [badge.badgeKey, badge]));
+  const inCatalog = new Set(MOCK_BADGE_CATALOG.map(({ badge }) => badge.badgeKey));
+  const catalog = [
+    ...MOCK_BADGE_CATALOG.map(({ badge }) => {
+      const got = byKey.get(badge.badgeKey);
+      return got ? { ...badge, earned: true, earnedAt: got.earnedAt } : { ...badge, earned: false };
+    }),
+    ...badges.filter((badge) => !inCatalog.has(badge.badgeKey)).map((badge) => ({ ...badge, earned: true })),
+  ];
+  return { data: { badges, catalog } };
 }
 
 /** As rotas que só respondem `201 Created` no contrato (sem 200), por `MÉTODO caminho`. */

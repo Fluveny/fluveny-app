@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { badgeLabel } from '../badges/badges';
+import { badgeLabel, type NewBadge } from '../badges/badges';
 import { MediaImage } from '../media/registry';
 import { Button, Card, Confetti } from '../ui';
 import { color, spacing, typography } from '../ui/tokens';
@@ -42,6 +42,10 @@ export const unitDoneAnnouncement = (unitOrder: number | undefined, badgeName: s
   ]
     .filter(Boolean)
     .join(' ');
+/** Os outros Badges do último Estágio (3.16), além do de Unidade. [ASSUMPTION: copy] */
+export const UNIT_ALSO_EARNED = 'You also earned';
+/** O Badge da linha "You also earned" [ASSUMPTION: 72, como na tela Badges]. */
+export const UNIT_ALSO_BADGE_SIZE = 72;
 /** Uma volta do Badge [ASSUMPTION: 4 s; o DESIGN.md não fixa]. */
 export const UNIT_BADGE_TURN_MS = 4000;
 
@@ -59,6 +63,11 @@ type Props = {
    * pesquisa já foi respondida.
    */
   onSurvey?: () => void;
+  /**
+   * Os Badges ganhos no último Estágio nesta sessão do player (3.16): os que não
+   * são o Badge da Unidade aparecem na linha "You also earned".
+   */
+  alsoEarned?: readonly NewBadge[];
 };
 
 /**
@@ -146,8 +155,9 @@ function Stat({ label, value, spoken }: { label: string; value: string; spoken: 
  * tela sai sem ele. Ao abrir, o leitor de tela ouve a Unidade concluída e o
  * Badge ("Unit 1 complete. Campus Explorer badge.").
  */
-export function UnitDone({ summary, name, unitOrder, onContinue, onSurvey }: Props) {
+export function UnitDone({ summary, name, unitOrder, onContinue, onSurvey, alsoEarned = [] }: Props) {
   const badge = summary.badge;
+  const others = alsoEarned.filter((entry) => entry.badgeKey !== badge?.badgeKey);
   const title = badge?.name || UNIT_DONE_FALLBACK_TITLE;
   const announcement = unitDoneAnnouncement(unitOrder, badge?.name);
   const announced = useRef(false);
@@ -196,6 +206,26 @@ export function UnitDone({ summary, name, unitOrder, onContinue, onSurvey }: Pro
               spoken={`${UNIT_TIME_STAT}: ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`}
             />
           </View>
+          {others.length > 0 ? (
+            <View style={styles.also} testID="unit-done-also">
+              <Text style={styles.alsoTitle}>{UNIT_ALSO_EARNED}</Text>
+              <View style={styles.alsoRow}>
+                {others.map((entry) => (
+                  <View key={entry.badgeKey} style={styles.alsoBadge}>
+                    <MediaImage
+                      mediaKey={entry.mediaKey}
+                      alt={badgeLabel(entry)}
+                      size={UNIT_ALSO_BADGE_SIZE}
+                      testID={`unit-done-also-${entry.badgeKey}`}
+                    />
+                    <Text style={styles.alsoName} accessibilityElementsHidden importantForAccessibility="no">
+                      {entry.name}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          ) : null}
           <Text style={styles.soon}>{UNIT_DONE_SOON}</Text>
           <View style={styles.grow} />
           {onSurvey ? (
@@ -236,5 +266,10 @@ const styles = StyleSheet.create({
   statValue: { ...typography.title, color: color.ink },
   statLabel: { ...typography.caption, color: color.mutedStrong },
   soon: { ...typography.bodyStrong, color: color.surface, textAlign: 'center' },
+  also: { alignItems: 'center', gap: spacing[2] },
+  alsoTitle: { ...typography.eyebrow, color: color.surface, textTransform: 'uppercase', textAlign: 'center' },
+  alsoRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing[3] },
+  alsoBadge: { width: UNIT_ALSO_BADGE_SIZE + spacing[4], alignItems: 'center', gap: spacing[1] },
+  alsoName: { ...typography.caption, color: color.surface, textAlign: 'center' },
   grow: { flexGrow: 1 },
 });
