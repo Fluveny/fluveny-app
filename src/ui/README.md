@@ -199,6 +199,10 @@ Peças da Fala (1.15).
 
 Confete do Resumo do Estágio (UX-DR104, UX-DR132; história 1.20): 18 papéis chapados de 10 × 16 dp (cantos de 3) nas cores da marca (`red`, `gold`, `blue`, `teal`) caem uma vez do topo da caixa, giram e somem: cada papel cai em 1,8 a 3 s (`motion.confettiMs`, `confettiStepMs`) e começa com até 680 ms de atraso (`confettiStaggerMs`, 40 ms por papel), e a chuva toda dura até cerca de 3,7 s. Fica por cima (`position: absolute`), sem toque e oculto do leitor de tela. `height` é quanto cai (padrão `size.confettiFall`, 420). Com "remover animações" (ou `prefers-reduced-motion` no web), e enquanto essa configuração não foi lida, não desenha nada (UX-DR143). É a exceção ao `useReducedMotion()`: ele começa em `false` antes de ler a preferência, e o confete cairia por um instante para quem pediu sem animações; por isso o `Confetti` lê o `AccessibilityInfo` e ouve a mudança por conta própria, começando em "não sei". Medidas e tempos `[ASSUMPTION]`, como no protótipo.
 
+### `BadgeToast`
+
+Aviso "New badge!" (3.16, UX-DR160): o `Card` `reward` com a arte do Badge em 44 dp (`art`, o `MediaImage` do registro), o título e o nome. Sobe e aparece em `motion.activityMs`; com "remover animações", aparece direto. Fica `BADGE_TOAST_MS` (3 s) e chama `onHide`. Não bloqueia: `pointerEvents="none"`, sem foco; o leitor de tela ouve "New badge! <nome>. <critério>" ao aparecer, e o aviso é um elemento só com o mesmo rótulo. Sem som nem confete. Quem mostra decide onde e a fila: no player, um por vez, por cima do fim do conteúdo (`overlay` do `PlayerFrame`). As artes dos Badges (`src/ui/art/badgeSvg.ts`, `badge-<badgeKey>` no registro) e a silhueta travada (`LockedBadgeArt`) seguem a forma da 3.9 `[ASSUMPTION]`.
+
 ### `StatusBanner`
 
 Faixa de estado global, só a peça visual: quem mostra e esconde é a tela (a lógica de rede não é do kit). O texto e a ação vêm de quem usa; a ação opcional é um `Button` pequeno ghost (área de toque de 48 dp).

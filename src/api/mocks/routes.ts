@@ -2061,7 +2061,11 @@ function firstsOf(who: Respondent): MockFirst[] {
   const prefix = `${who.deviceId}|`;
   return [...firstRecords.entries()]
     .filter(([key]) => key.startsWith(prefix))
-    .map(([key, record]) => ({ activityKey: key.slice(prefix.length), outcome: record.outcome, resultPct: record.resultPct }));
+    .map(([key, record]) => ({
+      activityKey: key.slice(prefix.length),
+      outcome: record.outcome,
+      resultPct: record.resultPct,
+    }));
 }
 
 /** A regra (fora a de Unidade) cumprida pelas primeiras, como o `BadgeRules` da API. */

@@ -33,7 +33,8 @@ const balloons = (disc: string) =>
 
 /** Uma pessoa: cabeça e ombros. */
 const PERSON =
-  `<circle cx="100" cy="80" r="17" fill="${W}"/>` + `<path d="M68,138 Q68,104 100,104 Q132,104 132,138 Z" fill="${W}"/>`;
+  `<circle cx="100" cy="80" r="17" fill="${W}"/>` +
+  `<path d="M68,138 Q68,104 100,104 Q132,104 132,138 Z" fill="${W}"/>`;
 
 /** Uma xícara com vapor, alça e pires. */
 const cup = (disc: string) =>

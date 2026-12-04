@@ -2,7 +2,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, Animated } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { UNIT_DONE_CONTINUE, UNIT_DONE_FALLBACK_TITLE, UnitDone } from '../UnitDone';
+import { badgeLabel } from '../../badges/badges';
+import { UNIT_ALSO_EARNED, UNIT_DONE_CONTINUE, UNIT_DONE_FALLBACK_TITLE, UnitDone } from '../UnitDone';
 import type { StudentUnitSummary } from '../studentProgress';
 
 const BADGE = {
@@ -24,7 +25,19 @@ const SUMMARY: StudentUnitSummary = {
   badge: BADGE,
 };
 
-async function show(summary: StudentUnitSummary = SUMMARY, onContinue = jest.fn()) {
+const SHARP_MIND = {
+  badgeKey: 'sharp-mind',
+  unitKey: 'unit-1',
+  name: 'Sharp Mind',
+  mediaKey: 'badge-sharp-mind',
+  criteria: 'Get 10 activities right on the first try.',
+};
+
+async function show(
+  summary: StudentUnitSummary = SUMMARY,
+  onContinue = jest.fn(),
+  alsoEarned: Parameters<typeof UnitDone>[0]['alsoEarned'] = undefined,
+) {
   await render(
     <SafeAreaProvider
       initialMetrics={{
@@ -32,7 +45,7 @@ async function show(summary: StudentUnitSummary = SUMMARY, onContinue = jest.fn(
         insets: { top: 0, left: 0, right: 0, bottom: 0 },
       }}
     >
-      <UnitDone summary={summary} name="Ana" onContinue={onContinue} />
+      <UnitDone summary={summary} name="Ana" onContinue={onContinue} alsoEarned={alsoEarned} />
     </SafeAreaProvider>,
   );
   await act(async () => {});
@@ -82,5 +95,21 @@ describe('UnitDone (3.9)', () => {
     await show(without);
     expect(screen.getByRole('header', { name: UNIT_DONE_FALLBACK_TITLE })).toBeTruthy();
     expect(screen.queryByRole('image')).toBeNull();
+  });
+
+  it('3.16: os outros Badges do último Estágio na linha "You also earned", sem repetir o da Unidade', async () => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    const { earnedAt: _earnedAt, ...unitBadge } = BADGE;
+    await show(SUMMARY, jest.fn(), [unitBadge, SHARP_MIND]);
+    expect(screen.getByText(UNIT_ALSO_EARNED)).toBeTruthy();
+    expect(screen.getByRole('image', { name: badgeLabel(SHARP_MIND) }).props.testID).toBe('unit-done-also-sharp-mind');
+    expect(screen.queryByTestId('unit-done-also-campus-explorer')).toBeNull();
+  });
+
+  it('3.16: só o Badge da Unidade no Estágio: sem a linha "You also earned"', async () => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    const { earnedAt: _earnedAt, ...unitBadge } = BADGE;
+    await show(SUMMARY, jest.fn(), [unitBadge]);
+    expect(screen.queryByTestId('unit-done-also')).toBeNull();
   });
 });

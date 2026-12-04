@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '../../src/api/client';
 import { mayHaveSession, useStudent, type StudentProfile } from '../../src/auth/student';
 import { messageFor, STAGE_LOCKED } from '../../src/api/errors';
-import { badgeLabel, invalidateBadges, type NewBadge } from '../../src/badges/badges';
+import { badgeLabel, invalidateBadges } from '../../src/badges/badges';
 import {
   DASHBOARD_QUERY_KEY,
   dashboardQuery,
@@ -18,6 +18,7 @@ import { MediaImage } from '../../src/media/registry';
 import { useOnline } from '../../src/network/useOnline';
 import { captureError } from '../../src/observability/sentry';
 import { ActivityTransition } from '../../src/player/ActivityTransition';
+import { useBadgeQueue } from '../../src/player/badgeQueue';
 import { needsCompletion, useCompletion, type UngradedOutcome } from '../../src/player/completion';
 import { PlayerSessionContext, type PlayerMode, type PlayerSession } from '../../src/player/playerSession';
 import { PlayerFooter, PlayerFrame, PlayerTop } from '../../src/player/PlayerFrame';
@@ -204,12 +205,8 @@ export default function Player() {
   const [sheet, setSheet] = useState<SheetSpec | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [unitSummary, setUnitSummary] = useState<StudentUnitSummary | null>(null);
-  // Os Badges novos desta sessão do player (3.16): os do Estágio (o Resumo), os que esperam o CONTINUAR da
-  // Atividade que os deu e a fila dos avisos.
-  const [stageBadges, setStageBadges] = useState<NewBadge[]>([]);
-  const seenBadges = useRef(new Set<string>());
-  const heldBadges = useRef<NewBadge[]>([]);
-  const [toasts, setToasts] = useState<NewBadge[]>([]);
+  // Os Badges novos desta sessão do player (3.16): os do Estágio (o Resumo) e a fila dos avisos.
+  const { stageBadges, toast, receive: onBadges, release: releaseBadges, hide: hideToast } = useBadgeQueue();
   const { store } = visitor;
 
   // A rede de agora, para o ACTIVITY_STARTED (sem rede, o evento é descartado); antes do efeito que a lê.
@@ -300,20 +297,6 @@ export default function Player() {
     },
     [mode, replayOf],
   );
-  // Badges novos (3.16): cada `badgeKey` uma vez por sessão do player; o aviso espera o CONTINUAR.
-  const onBadges = useCallback(
-    (badges: NewBadge[]) => {
-      const fresh = badges.filter((badge) => !seenBadges.current.has(badge.badgeKey));
-      if (fresh.length === 0) return;
-      for (const badge of fresh) seenBadges.current.add(badge.badgeKey);
-      heldBadges.current = [...heldBadges.current, ...fresh];
-      setStageBadges((list) => [...list, ...fresh]);
-      invalidateBadges(client);
-      invalidateDashboard(client);
-    },
-    [client],
-  );
-  const hideToast = useCallback(() => setToasts((queue) => queue.slice(1)), []);
   const session = useMemo<PlayerSession>(
     () => ({ mode: mode ?? 'visitor', clock, onSaved, onStageLocked, claimReplay, onBadges }),
     [mode, clock, onSaved, onStageLocked, claimReplay, onBadges],
@@ -453,14 +436,11 @@ export default function Player() {
       setFooter(null);
       setSheet(null);
       // Os Badges da Atividade que terminou: o aviso, se ainda há Atividade; senão, só o Resumo.
-      const held = heldBadges.current;
-      heldBadges.current = [];
-      if (position + 1 < total) {
-        if (held.length > 0) setToasts((queue) => [...queue, ...held]);
-        setIndex(position + 1);
-      } else await finishStage(recorded);
+      releaseBadges(position + 1 < total);
+      if (position + 1 < total) setIndex(position + 1);
+      else await finishStage(recorded);
     },
-    [activity, position, total, store, complete, clock, mode, finishStage],
+    [activity, position, total, store, complete, clock, mode, finishStage, releaseBadges],
   );
   // A Atividade pode esperar o fim (a Fala trava o microfone enquanto o pular está no ar).
   const onAdvance = useCallback((result?: ActivityResult) => advance(result), [advance]);
@@ -631,12 +611,12 @@ export default function Player() {
           bleed={Activity.bleed === true}
           onInteraction={clock.touch}
           overlay={
-            toasts[0] ? (
+            toast ? (
               <BadgeToast
-                key={toasts[0].badgeKey}
-                name={toasts[0].name}
-                criteria={toasts[0].criteria}
-                art={<MediaImage mediaKey={toasts[0].mediaKey} alt={badgeLabel(toasts[0])} size={BADGE_TOAST_ART} />}
+                key={toast.badgeKey}
+                name={toast.name}
+                criteria={toast.criteria}
+                art={<MediaImage mediaKey={toast.mediaKey} alt={badgeLabel(toast)} size={BADGE_TOAST_ART} />}
                 onHide={hideToast}
               />
             ) : null
