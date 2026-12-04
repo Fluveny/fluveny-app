@@ -8,6 +8,7 @@ import {
   forceMockRecovery,
   forceMockResend,
   markMockConfirmationOverdue,
+  MOCK_ACCOUNT_SETUP_TOKEN,
   mockPasswordResetToken,
   MOCK_AVATAR,
   MOCK_FREE_LIKES,
@@ -29,6 +30,7 @@ import {
   resetMockStudentRecords,
   resetMockStudents,
   resetMockVisitorRecords,
+  seedMockAccountSetup,
   seedMockStudentRecord,
   seedMockVisitorRecord,
 } from '../routes';
@@ -175,6 +177,8 @@ describe('mocks da API', () => {
         if (path.startsWith('/api/v1/visitor/attempts') || path.startsWith('/api/v1/students/me/attempts')) continue;
         // A redefinição de senha (2.8) responde sem corpo e pede um token emitido: os testes dela estão abaixo.
         if (path === '/api/v1/auth/password-reset') continue;
+        // A definição de senha da equipe (4.1) também: os testes dela estão abaixo.
+        if (path === '/api/v1/auth/password-setup') continue;
         // As rotas da Conta (2.9, 2.10), o avatar (3.2) e o swipe (3.4) respondem sem corpo e pedem senha, token ou escolhas: os testes delas são os do App.
         if (
           [
@@ -794,6 +798,37 @@ describe('mock da recuperação de senha (2.8)', () => {
     expect((await me()).data).toEqual(
       expect.objectContaining({ emailConfirmed: true, emailConfirmationOverdue: false }),
     );
+  });
+});
+
+describe('mock da definição de senha da equipe (4.1)', () => {
+  beforeEach(() => resetMockStudents());
+  const setUp = (body: unknown) =>
+    Promise.resolve(
+      mockRoutes['/api/v1/auth/password-setup'].post(
+        new Request('http://mock', { method: 'POST', body: JSON.stringify(body) }),
+      ),
+    );
+
+  it('204 (MOCK_NO_CONTENT) uma vez por token; senha fora da regra, 400 sem gastar; corpo fechado', async () => {
+    expect(MOCK_NO_CONTENT.has('POST /api/v1/auth/password-setup')).toBe(true);
+    const token = seedMockAccountSetup();
+    expect(await problemOf(setUp({ token, password: 'abc' }))).toBe('400 VALIDATION_FAILED');
+    expect(await problemOf(setUp({ token, password: 'senhaForte9', extra: 1 }))).toBe('400 VALIDATION_FAILED');
+    expect(await setUp({ token, password: 'senhaForte9' })).toBeUndefined();
+    expect(await problemOf(setUp({ token, password: 'senhaForte9' }))).toBe('410 ACCOUNT_SETUP_LINK_INVALID');
+    expect(await problemOf(setUp({ token: 'desconhecido', password: 'senhaForte9' }))).toBe(
+      '410 ACCOUNT_SETUP_LINK_INVALID',
+    );
+  });
+
+  it('o token fixo vale uma vez e volta a cada reset', async () => {
+    expect(await setUp({ token: MOCK_ACCOUNT_SETUP_TOKEN, password: 'senhaForte9' })).toBeUndefined();
+    expect(await problemOf(setUp({ token: MOCK_ACCOUNT_SETUP_TOKEN, password: 'senhaForte9' }))).toBe(
+      '410 ACCOUNT_SETUP_LINK_INVALID',
+    );
+    resetMockStudents();
+    expect(await setUp({ token: MOCK_ACCOUNT_SETUP_TOKEN, password: 'senhaForte9' })).toBeUndefined();
   });
 });
 

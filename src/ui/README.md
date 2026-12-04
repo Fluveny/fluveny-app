@@ -126,7 +126,7 @@ Campo de texto (`text-field`): face mínima de 54 dp, borda de 2 em `line`, cant
 
 Caixa de seleção (2.1, aceite dos termos no cadastro): caixa de 28 dp com borda de 2 em `line-dk`, marcada em `blue` com o ✓ branco, e o texto ao lado em `body-strong`. A linha toda é a área de toque (48 dp), com papel `checkbox` e o estado `checked`; sem sombra, porque não é um botão. Links do texto (termos, política) ficam fora dela, como `TextLink`, para o leitor de tela chegar a cada um.
 
-O `TextField` aceita `hint` (texto fixo abaixo, em `muted-strong`) e `error` (o que falta no campo, em `red-dk`, com a borda em `red`); os dois vão para o leitor como dica.
+O `TextField` aceita `hint` (texto fixo abaixo, em `muted-strong`) e `error` (o que falta no campo, em `red-dk`, com a borda em `red`); os dois vão para o leitor como dica. Com `errorRole="alert"` (4.1, "Definir senha" e o Painel, UX-DR145), o erro entra também com `role=alert`.
 
 ### `ChoiceCard`
 
