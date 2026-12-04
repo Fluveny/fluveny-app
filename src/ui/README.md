@@ -85,7 +85,7 @@ Depois de Verificar, e na lacuna certa mantida por TENTAR DE NOVO, passe `locked
 
 ### `ModeTag`
 
-Etiqueta azul no topo da Atividade, com um dos 11 valores de `ModeTagLabel`: GAME TIME, GRAMMAR TIME, VOCAB MODE, Q&A, GUESS WHO, FILL IN THE GAPS, BUILD A SENTENCE, READING TIME, VIDEO, EXTRA HELP, FINAL CHALLENGE. Não é tocável.
+Etiqueta azul no topo da Atividade, com um dos 12 valores de `ModeTagLabel`: GAME TIME, GRAMMAR TIME, VOCAB MODE, Q&A, GUESS WHO, FILL IN THE GAPS, BUILD A SENTENCE, READING TIME, VIDEO, EXTRA HELP, FINAL CHALLENGE, VENN DIAGRAM (3.11, `[ASSUMPTION]`). Não é tocável.
 
 ### Base: `Pressable3D`, `Icon`, `useReducedMotion`
 
