@@ -24,6 +24,7 @@ import {
   MOCK_NO_CONTENT,
   MOCK_METHODS,
   mockConfirmationToken,
+  MOCK_STAFF_PASSWORD,
   MockProblem,
   mockRoutes,
   expireMockSession,
@@ -249,11 +250,20 @@ describe('mocks da API', () => {
                                   headers: { 'X-Fluveny-Client': 'web' },
                                   body: JSON.stringify({ email: 'antes@exemplo.test', password: ADULT.password }),
                                 }
-                              : path === '/api/v1/auth/logout'
-                                ? { method: 'POST', headers: { 'X-Fluveny-Client': 'web' } }
-                                : path === '/api/v1/auth/password-recovery'
-                                  ? { method: 'POST', body: JSON.stringify({ email: 'antes@exemplo.test' }) }
-                                  : undefined;
+                              : path === '/api/v1/auth/staff/login'
+                                ? {
+                                    method: 'POST',
+                                    headers: { 'X-Fluveny-Client': 'web' },
+                                    body: JSON.stringify({
+                                      email: 'admin@fluveny.local',
+                                      password: MOCK_STAFF_PASSWORD,
+                                    }),
+                                  }
+                                : path === '/api/v1/auth/logout'
+                                  ? { method: 'POST', headers: { 'X-Fluveny-Client': 'web' } }
+                                  : path === '/api/v1/auth/password-recovery'
+                                    ? { method: 'POST', body: JSON.stringify({ email: 'antes@exemplo.test' }) }
+                                    : undefined;
         const url =
           path === UNIT_SUMMARY_ROUTE
             ? UNIT_SUMMARY_URL

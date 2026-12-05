@@ -10,6 +10,7 @@ import { AppProviders, createQueryClient } from '../src/AppProviders';
 import { useSessionExpiry } from '../src/auth/sessionEnd';
 import { ColdStartScreen, isNoResponse } from '../src/ColdStartScreen';
 import { isLegalPath } from '../src/legal/paths';
+import { isPanelPath } from '../src/staff/paths';
 import { captureError, initSentry, wrapRoot } from '../src/observability/sentry';
 import { clearReloadMark } from './atualize';
 import { Column } from '../src/ui/Column';
@@ -67,6 +68,14 @@ export function RootStack() {
         <Stack.Screen name="(public)/redefinir-senha" />
         {/* Definir senha da equipe (4.1): só no web; no Android, o stub volta à raiz. */}
         <Stack.Screen name="(public)/definir-senha" />
+        {/* O Painel da equipe (4.2): só no web, em pt-BR, fora da coluna de 440 px; no Android, stubs que voltam à raiz. */}
+        <Stack.Screen name="(panel)/painel" />
+        <Stack.Screen name="(panel)/painel/entrar" />
+        <Stack.Screen name="(panel)/painel/esqueci-a-senha" />
+        <Stack.Screen name="(panel)/painel/previa" />
+        <Stack.Screen name="(panel)/painel/indicadores-de-conteudo" />
+        <Stack.Screen name="(panel)/painel/indicadores-de-uso" />
+        <Stack.Screen name="(panel)/painel/contas" />
         {/* A Conta (2.9), logada, e o link da troca de e-mail: pública, com ou sem sessão. */}
         <Stack.Screen name="(student)/conta" />
         {/* A pesquisa de satisfação (3.10), logada. */}
@@ -101,7 +110,8 @@ export type StartPhase = 'splash' | 'cold' | 'app';
  * pendente, volta a espera (a splash e, no teto, a tela azul).
  */
 function SplashGate() {
-  const legal = isLegalPath(usePathname());
+  const pathname = usePathname();
+  const legal = isLegalPath(pathname);
   const [fontsLoaded, fontError] = useFonts(FONTS);
   const fontsReady = fontsLoaded || fontError != null;
   const meta = useMeta();
@@ -134,7 +144,8 @@ function SplashGate() {
 
   if (!visible) return null;
 
-  return <Column>{phase === 'cold' ? <ColdStartScreen /> : <RootStack />}</Column>;
+  // A coluna de 440 px vale fora do Painel; no Painel (4.2), a largura toda.
+  return <Column wide={isPanelPath(pathname)}>{phase === 'cold' ? <ColdStartScreen /> : <RootStack />}</Column>;
 }
 
 /**

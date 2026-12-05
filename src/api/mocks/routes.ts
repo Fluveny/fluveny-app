@@ -91,6 +91,18 @@
 // (abra `/definir-senha?token=mock-definir-senha` no web), e
 // `seedMockAccountSetup()` emite outro (testes).
 //
+// Entrada da equipe (4.2): o mock nasce com `admin@fluveny.local` (ADMIN) e
+// `criador@fluveny.local` (CONTENT_CREATOR), ativos e com o e-mail confirmado,
+// as duas com a senha falsa `MOCK_STAFF_PASSWORD` (só deste mock, nunca da API).
+// `POST /auth/staff/login` segue o login do Aluno: conta de Aluno ou desconhecida
+// e senha errada dão o mesmo 401, conta desativada (`deactivateMockStaff`) só com
+// a senha certa dá 403, e o `forceMockLogin` vale para os dois. A sessão da equipe
+// é separada da do Aluno e troca a outra, como o cookie único do navegador;
+// `GET /staff/me` devolve a equipe da sessão (401 sem ela; 403 com a do Aluno).
+// `expireMockStaffSession()` encerra a sessão por fora. A recuperação de senha
+// também emite token para a equipe (`mockPasswordResetToken()`), e a redefinição
+// troca a senha e encerra a sessão dessa conta.
+//
 // Painel (2.5): `GET /students/me/dashboard` é calculado, a cada leitura, dos
 // registros do Aluno da sessão (401 sem ela): a `unit-1` com o `stage-1` e o
 // `choice-variants` (cada um `COMPLETED` com todas as Atividades registradas;
@@ -2378,6 +2390,39 @@ export const MOCK_NO_CONTENT: ReadonlySet<string> = new Set([
 ]);
 
 type MockStudent = components['schemas']['StudentProfile'];
+type MockStaff = components['schemas']['StaffProfile'];
+
+/** A senha falsa das contas da equipe do mock (4.2): só deste mock, para abrir o Painel à mão. */
+export const MOCK_STAFF_PASSWORD = 'painel1234';
+
+/** Uma conta da equipe do mock. */
+type MockStaffAccount = { password: string; staff: MockStaff; deactivated: boolean };
+
+function initialStaffAccounts(): [string, MockStaffAccount][] {
+  return [
+    [
+      'admin@fluveny.local',
+      {
+        password: MOCK_STAFF_PASSWORD,
+        staff: { name: 'Coordenação', email: 'admin@fluveny.local', role: 'ADMIN' },
+        deactivated: false,
+      },
+    ],
+    [
+      'criador@fluveny.local',
+      {
+        password: MOCK_STAFF_PASSWORD,
+        staff: { name: 'Letras', email: 'criador@fluveny.local', role: 'CONTENT_CREATOR' },
+        deactivated: false,
+      },
+    ],
+  ];
+}
+
+/** As contas da equipe do mock, por e-mail em minúsculas. */
+const mockStaffAccounts = new Map<string, MockStaffAccount>(initialStaffAccounts());
+/** A sessão da equipe do mock: a conta e, no Android, o token esperado no Bearer. */
+let mockStaffSession: { email: string; token: string | null } | null = null;
 
 /** Uma conta do mock: a senha (só na memória do mock), o perfil e se está desativada. */
 type MockAccount = { password: string; student: MockStudent; deactivated: boolean };
@@ -2421,6 +2466,9 @@ let forcedDeletion: 'ACCOUNT_DELETION_FAILED' | 'NOT_FOUND' | null = null;
 export function resetMockStudents() {
   mockAccounts.clear();
   mockSession = null;
+  mockStaffAccounts.clear();
+  for (const [email, account] of initialStaffAccounts()) mockStaffAccounts.set(email, account);
+  mockStaffSession = null;
   confirmedEmails.clear();
   confirmationTokens.clear();
   lastConfirmationToken = null;
@@ -2510,6 +2558,17 @@ export function deactivateMockAccount(email: string) {
   if (account) account.deactivated = true;
 }
 
+/** Desativa a conta da equipe do mock (o login com a senha certa passa a dar 403). */
+export function deactivateMockStaff(email: string) {
+  const account = mockStaffAccounts.get(email.toLowerCase());
+  if (account) account.deactivated = true;
+}
+
+/** Encerra a sessão da equipe do mock por fora do App (as 12 horas que venceram no servidor). */
+export function expireMockStaffSession() {
+  mockStaffSession = null;
+}
+
 /** Encerra a sessão do mock por fora do App (a sessão que venceu no servidor). */
 export function expireMockSession() {
   mockSession = null;
@@ -2526,6 +2585,8 @@ function mockSessionToken(): string {
 function openMockSession(student: MockStudent, client: 'web' | 'android') {
   const token = client === 'android' ? mockSessionToken() : null;
   mockSession = { student, token };
+  // No web, o cookie é um só: a sessão nova troca a da equipe.
+  if (client === 'web') mockStaffSession = null;
   const current = currentProfile(student);
   return { data: token ? { student: current, sessionToken: token } : { student: current } };
 }
@@ -2677,7 +2738,10 @@ async function mockSignup(request: Request) {
 }
 
 /** Entrar, como o `LoginController` da API: e-mail desconhecido e senha errada dão o mesmo 401. */
-async function mockLogin(request: Request) {
+/** O corpo do login (o do Aluno e o da equipe): corpo fechado, e-mail e senha preenchidos. */
+async function mockLoginBody(
+  request: Request,
+): Promise<{ client: 'web' | 'android'; email: string; password: string }> {
   const client = request.headers.get('X-Fluveny-Client');
   if (client !== 'web' && client !== 'android') throw new MockProblem(400, 'CLIENT_HEADER_REQUIRED');
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -2694,6 +2758,11 @@ async function mockLogin(request: Request) {
   ) {
     throw new MockProblem(400, 'VALIDATION_FAILED');
   }
+  return { client, email: body.email, password: body.password };
+}
+
+async function mockLogin(request: Request) {
+  const { client, ...body } = await mockLoginBody(request);
   if (forcedLogin) throw new MockProblem(429, forcedLogin);
   const account = mockAccounts.get(body.email.trim().toLowerCase());
   if (!account || account.password !== body.password) throw new MockProblem(401, 'INVALID_CREDENTIALS');
@@ -2701,12 +2770,40 @@ async function mockLogin(request: Request) {
   return openMockSession(account.student, client);
 }
 
-/** Sair: sempre 204; encerra a sessão do mock se ela for a da requisição. */
+/** Entrar no Painel (4.2): só a equipe; Aluno ou desconhecido e senha errada, o mesmo 401. */
+async function mockStaffLogin(request: Request) {
+  const { client, email, password } = await mockLoginBody(request);
+  if (forcedLogin) throw new MockProblem(429, forcedLogin);
+  const account = mockStaffAccounts.get(email.trim().toLowerCase());
+  if (!account || account.password !== password) throw new MockProblem(401, 'INVALID_CREDENTIALS');
+  if (account.deactivated) throw new MockProblem(403, 'ACCOUNT_DEACTIVATED');
+  const token = client === 'android' ? mockSessionToken() : null;
+  mockStaffSession = { email: account.staff.email, token };
+  if (client === 'web') mockSession = null;
+  return { data: token ? { staff: account.staff, sessionToken: token } : { staff: account.staff } };
+}
+
+/** "Quem sou eu" da equipe (4.2): 401 sem a sessão da equipe; 403 com a do Aluno. */
+function mockStaffMe(request: Request) {
+  const bearer = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
+  const session = mockStaffSession;
+  const account = session ? mockStaffAccounts.get(session.email) : undefined;
+  if (session && account && !account.deactivated && (session.token === null || bearer === session.token)) {
+    return { data: account.staff };
+  }
+  if (mockSession) throw new MockProblem(403, 'ACCESS_DENIED');
+  throw new MockProblem(401, 'UNAUTHENTICATED');
+}
+
+/** Sair: sempre 204; encerra a sessão do mock (do Aluno ou da equipe) se ela for a da requisição. */
 function mockLogout(request: Request): undefined {
   const client = request.headers.get('X-Fluveny-Client');
   if (client !== 'web' && client !== 'android') throw new MockProblem(400, 'CLIENT_HEADER_REQUIRED');
   const bearer = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
   if (mockSession && (mockSession.token === null || bearer === mockSession.token)) mockSession = null;
+  if (mockStaffSession && (mockStaffSession.token === null || bearer === mockStaffSession.token)) {
+    mockStaffSession = null;
+  }
   return undefined;
 }
 
@@ -2735,7 +2832,8 @@ async function mockRequestPasswordRecovery(request: Request): Promise<undefined>
   if (forcedRecovery) throw new MockProblem(429, forcedRecovery);
   const email = body.email.trim().toLowerCase();
   const account = mockAccounts.get(email);
-  if (account && !account.deactivated && confirmedEmails.has(email)) {
+  const staff = mockStaffAccounts.get(email);
+  if ((account && !account.deactivated && confirmedEmails.has(email)) || (staff && !staff.deactivated)) {
     passwordResetSeq += 1;
     const token = `mock-redefinicao-${passwordResetSeq}`;
     passwordResetTokens.set(token, email);
@@ -2759,11 +2857,12 @@ async function mockResetPassword(request: Request): Promise<undefined> {
     throw new MockProblem(400, 'VALIDATION_FAILED');
   }
   const email = passwordResetTokens.get(body.token);
-  const account = email ? mockAccounts.get(email) : undefined;
+  const account = email ? (mockAccounts.get(email) ?? mockStaffAccounts.get(email)) : undefined;
   if (!email || !account) throw new MockProblem(410, 'PASSWORD_RESET_LINK_INVALID');
   account.password = body.password as string;
   for (const [token, owner] of passwordResetTokens) if (owner === email) passwordResetTokens.delete(token);
   if (mockSession?.student.email === email) mockSession = null;
+  if (mockStaffSession?.email === email) mockStaffSession = null;
   return undefined;
 }
 
@@ -3197,6 +3296,12 @@ export const mockRoutes: MockRoutes = {
   },
   '/api/v1/auth/logout': {
     post: (request) => mockLogout(request),
+  },
+  '/api/v1/auth/staff/login': {
+    post: (request) => mockStaffLogin(request),
+  },
+  '/api/v1/staff/me': {
+    get: (request) => mockStaffMe(request),
   },
   '/api/v1/auth/password-recovery': {
     post: (request) => mockRequestPasswordRecovery(request),
