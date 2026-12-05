@@ -79,7 +79,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Entra com e-mail e senha. Exige X-Fluveny-Client: web ou android (senão 400 CLIENT_HEADER_REQUIRED). Responde como o cadastro: no web, a sessão vai só no cookie fluveny_session; no Android, só no sessionToken do corpo. E-mail desconhecido ou senha errada dão 401 INVALID_CREDENTIALS, com a mesma mensagem; conta desativada, só com a senha certa, 403 ACCOUNT_DEACTIVATED. Depois de 3 falhas, a espera cresce (1, 2, 4… s): tentar antes dá 429 LOGIN_THROTTLED com Retry-After, sem conferir a senha. A sessão que a requisição já trazia (cookie ou Bearer) é encerrada. */
+        /** @description Entra com e-mail e senha. Exige X-Fluveny-Client: web ou android (senão 400 CLIENT_HEADER_REQUIRED). Responde como o cadastro: no web, a sessão vai só no cookie fluveny_session; no Android, só no sessionToken do corpo. E-mail desconhecido ou senha errada dão 401 INVALID_CREDENTIALS, com a mesma mensagem; conta desativada, só com a senha certa, 403 ACCOUNT_DEACTIVATED. Conta da equipe (ADMIN, CONTENT_CREATOR) dá o mesmo 401: ela entra pelo /auth/staff/login. Depois de 3 falhas, a espera cresce (1, 2, 4… s): tentar antes dá 429 LOGIN_THROTTLED com Retry-After, sem conferir a senha. A sessão que a requisição já trazia (cookie ou Bearer) é encerrada. */
         post: operations["login"];
         delete?: never;
         options?: never;
@@ -138,6 +138,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/password-setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Define a senha da conta convidada da equipe com o token do link (vale 7 dias, uso único) e ativa a conta; o link prova o e-mail. Responde 204 sem corpo e não abre sessão. Senha fora da regra: 400 VALIDATION_FAILED, sem gastar o token. Token desconhecido, vencido, já usado, de outro link (como o de redefinição) ou de conta que não está mais convidada: 410 ACCOUNT_SETUP_LINK_INVALID. */
+        post: operations["setUpPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/signup": {
         parameters: {
             query?: never;
@@ -155,6 +172,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/staff/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Entra no Painel da equipe (ADMIN ou CONTENT_CREATOR) com e-mail e senha. As regras são as do login do Aluno: exige X-Fluveny-Client: web ou android (senão 400 CLIENT_HEADER_REQUIRED); no web, a sessão vai só no cookie fluveny_session; no Android, só no sessionToken do corpo. E-mail desconhecido, senha errada ou conta de Aluno dão 401 INVALID_CREDENTIALS, com a mesma mensagem; conta desativada, só com a senha certa, 403 ACCOUNT_DEACTIVATED; o mesmo atraso progressivo (429 LOGIN_THROTTLED com Retry-After). A sessão dura 12 horas, sem renovação. A sessão que a requisição já trazia é encerrada. */
+        post: operations["staffLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/meta": {
         parameters: {
             query?: never;
@@ -163,6 +197,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getMeta"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description O perfil da conta da equipe da sessão (CONTENT_CREATOR ou ADMIN): nome, e-mail e papel. Sem sessão ou com a sessão vencida (12 horas), 401; com a sessão de um Aluno, 403. */
+        get: operations["getMyStaffProfile"];
         put?: never;
         post?: never;
         delete?: never;
@@ -479,6 +530,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/team/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description As contas da equipe (ADMIN e CONTENT_CREATOR) em qualquer status, por nome e depois e-mail, sem Alunos e sem paginação. Só ADMIN: sem sessão, 401; outro papel, 403; sessão de conta desativada, 401 ACCOUNT_DEACTIVATED. */
+        get: operations["listTeamAccounts"];
+        put?: never;
+        /** @description Cria a conta da equipe como INVITED e manda por e-mail o link de definição de senha (7 dias, uso único); nenhuma senha é criada nem exibida. Responde 201 com a conta. E-mail de qualquer conta, inclusive de Aluno: 409 EMAIL_TAKEN, e nada é criado. Campo desconhecido, nome vazio ou com mais de 60 caracteres (sem os espaços das pontas) e papel fora de ADMIN e CONTENT_CREATOR: 400 VALIDATION_FAILED. */
+        post: operations["createTeamAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team/accounts/{id}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Desativa a conta: DEACTIVATED, sem nenhum link de uso único e com todas as sessões encerradas na hora (a próxima requisição delas dá 401 ACCOUNT_DEACTIVATED). Responde 204. A própria conta (o id em qualquer grafia): 409 SELF_DEACTIVATION. O último Administrador ativo: 409 LAST_ACTIVE_ADMIN, também com desativações simultâneas. Quem pede foi desativado no meio: 401 ACCOUNT_DEACTIVATED, nada muda. Conta inexistente, de Aluno, já desativada ou id inválido: 404. */
+        post: operations["deactivateTeamAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team/accounts/{id}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Reativa a conta desativada e responde 204. Com senha, volta a ACTIVE e entra com a mesma senha; desativada antes de definir a senha, volta a INVITED com um link novo por e-mail. Conta que não está desativada ou inexistente: 404. */
+        post: operations["reactivateTeamAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/units": {
         parameters: {
             query?: never;
@@ -621,6 +724,10 @@ export interface components {
             data: components["schemas"]["CompletionResult"];
             message?: string;
         };
+        ApiResponseListTeamAccount: {
+            data: components["schemas"]["TeamAccount"][];
+            message?: string;
+        };
         ApiResponseListUnitListItemStudentView: {
             data: components["schemas"]["UnitListItemStudentView"][];
             message?: string;
@@ -631,6 +738,14 @@ export interface components {
         };
         ApiResponseSignupResponse: {
             data: components["schemas"]["SignupResponse"];
+            message?: string;
+        };
+        ApiResponseStaffLoginResponse: {
+            data: components["schemas"]["StaffLoginResponse"];
+            message?: string;
+        };
+        ApiResponseStaffProfile: {
+            data: components["schemas"]["StaffProfile"];
             message?: string;
         };
         ApiResponseStageStudentView: {
@@ -663,6 +778,10 @@ export interface components {
         };
         ApiResponseSurveyStatus: {
             data: components["schemas"]["SurveyStatus"];
+            message?: string;
+        };
+        ApiResponseTeamAccount: {
+            data: components["schemas"]["TeamAccount"];
             message?: string;
         };
         ApiResponseUnitStudentView: {
@@ -951,6 +1070,13 @@ export interface components {
         };
         /** @description Texto do conteúdo: uma string ou as variantes {he, she, they}. */
         ContentText: string | components["schemas"]["PronounVariants"];
+        CreateTeamAccountRequest: {
+            /** Format: email */
+            email: string;
+            name: string;
+            /** @enum {string} */
+            role: "CONTENT_CREATOR" | "ADMIN";
+        };
         DeleteAccount: {
             currentPassword: string;
         };
@@ -1290,6 +1416,11 @@ export interface components {
             password: string;
             token: string;
         };
+        PasswordSetupRequest: {
+            /** @description De 8 a 64 caracteres, com pelo menos uma letra e um número. Senhas com muitos acentos ou emoji podem precisar ser mais curtas (o limite é de 72 bytes em UTF-8). */
+            password: string;
+            token: string;
+        };
         PronounVariants: {
             he: string;
             she: string;
@@ -1435,6 +1566,17 @@ export interface components {
             target: components["schemas"]["ContentText"];
             /** @description Só se aplica quando o aluno marcou I LIKE neste item do Swipe. */
             whenLikes?: string;
+        };
+        StaffLoginResponse: {
+            /** @description Só no Android (X-Fluveny-Client: android). No web, o token vai só no cookie fluveny_session. */
+            sessionToken?: string;
+            staff: components["schemas"]["StaffProfile"];
+        };
+        StaffProfile: {
+            email: string;
+            name?: string | null;
+            /** @enum {string} */
+            role: "CONTENT_CREATOR" | "ADMIN";
         };
         StageContent: {
             activities: components["schemas"]["Activity"][];
@@ -1691,6 +1833,15 @@ export interface components {
             itemKey: string;
             label: components["schemas"]["ContentText"];
             likeSentence: components["schemas"]["ContentText"];
+        };
+        TeamAccount: {
+            email: string;
+            id: string;
+            name?: string | null;
+            /** @enum {string} */
+            role: "CONTENT_CREATOR" | "ADMIN";
+            /** @enum {string} */
+            status: "INVITED" | "ACTIVE" | "DEACTIVATED";
         };
         UnitBundleContent: {
             media: {
@@ -2051,6 +2202,28 @@ export interface operations {
             };
         };
     };
+    setUpPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordSetupRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     signup: {
         parameters: {
             query?: never;
@@ -2077,6 +2250,32 @@ export interface operations {
             };
         };
     };
+    staffLogin: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Fluveny-Client": "web" | "android";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseStaffLoginResponse"];
+                };
+            };
+        };
+    };
     getMeta: {
         parameters: {
             query?: never;
@@ -2093,6 +2292,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseMeta"];
+                };
+            };
+        };
+    };
+    getMyStaffProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseStaffProfile"];
                 };
             };
         };
@@ -2531,6 +2750,90 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApiResponseStudentUnitSummary"];
                 };
+            };
+        };
+    };
+    listTeamAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseListTeamAccount"];
+                };
+            };
+        };
+    };
+    createTeamAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTeamAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseTeamAccount"];
+                };
+            };
+        };
+    };
+    deactivateTeamAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reactivateTeamAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

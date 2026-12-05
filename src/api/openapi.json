@@ -184,6 +184,21 @@
         "required" : [ "data" ],
         "type" : "object"
       },
+      "ApiResponseListTeamAccount" : {
+        "properties" : {
+          "data" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TeamAccount"
+            },
+            "type" : "array"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
       "ApiResponseListUnitListItemStudentView" : {
         "properties" : {
           "data" : {
@@ -215,6 +230,30 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/SignupResponse"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
+      "ApiResponseStaffLoginResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/StaffLoginResponse"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
+      "ApiResponseStaffProfile" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/StaffProfile"
           },
           "message" : {
             "type" : "string"
@@ -311,6 +350,18 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/SurveyStatus"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "data" ],
+        "type" : "object"
+      },
+      "ApiResponseTeamAccount" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/TeamAccount"
           },
           "message" : {
             "type" : "string"
@@ -1089,6 +1140,28 @@
         }, {
           "$ref" : "#/components/schemas/PronounVariants"
         } ]
+      },
+      "CreateTeamAccountRequest" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "email" : {
+            "format" : "email",
+            "maxLength" : 254,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "name" : {
+            "maxLength" : 60,
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "role" : {
+            "enum" : [ "CONTENT_CREATOR", "ADMIN" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "email", "name", "role" ],
+        "type" : "object"
       },
       "DeleteAccount" : {
         "additionalProperties" : false,
@@ -1968,6 +2041,24 @@
         "required" : [ "password", "token" ],
         "type" : "object"
       },
+      "PasswordSetupRequest" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "password" : {
+            "description" : "De 8 a 64 caracteres, com pelo menos uma letra e um número. Senhas com muitos acentos ou emoji podem precisar ser mais curtas (o limite é de 72 bytes em UTF-8).",
+            "maxLength" : 64,
+            "minLength" : 8,
+            "type" : "string"
+          },
+          "token" : {
+            "maxLength" : 128,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "password", "token" ],
+        "type" : "object"
+      },
       "PronounVariants" : {
         "properties" : {
           "he" : {
@@ -2376,6 +2467,35 @@
           }
         },
         "required" : [ "target" ],
+        "type" : "object"
+      },
+      "StaffLoginResponse" : {
+        "properties" : {
+          "sessionToken" : {
+            "description" : "Só no Android (X-Fluveny-Client: android). No web, o token vai só no cookie fluveny_session.",
+            "type" : "string"
+          },
+          "staff" : {
+            "$ref" : "#/components/schemas/StaffProfile"
+          }
+        },
+        "required" : [ "staff" ],
+        "type" : "object"
+      },
+      "StaffProfile" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "role" : {
+            "enum" : [ "CONTENT_CREATOR", "ADMIN" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "email", "role" ],
         "type" : "object"
       },
       "StageContent" : {
@@ -3053,6 +3173,29 @@
         "required" : [ "dislikeSentence", "itemKey", "label", "likeSentence" ],
         "type" : "object"
       },
+      "TeamAccount" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "role" : {
+            "enum" : [ "CONTENT_CREATOR", "ADMIN" ],
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "INVITED", "ACTIVE", "DEACTIVATED" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "email", "id", "role", "status" ],
+        "type" : "object"
+      },
       "UnitBundleContent" : {
         "properties" : {
           "media" : {
@@ -3605,7 +3748,7 @@
     },
     "/api/v1/auth/login" : {
       "post" : {
-        "description" : "Entra com e-mail e senha. Exige X-Fluveny-Client: web ou android (senão 400 CLIENT_HEADER_REQUIRED). Responde como o cadastro: no web, a sessão vai só no cookie fluveny_session; no Android, só no sessionToken do corpo. E-mail desconhecido ou senha errada dão 401 INVALID_CREDENTIALS, com a mesma mensagem; conta desativada, só com a senha certa, 403 ACCOUNT_DEACTIVATED. Depois de 3 falhas, a espera cresce (1, 2, 4… s): tentar antes dá 429 LOGIN_THROTTLED com Retry-After, sem conferir a senha. A sessão que a requisição já trazia (cookie ou Bearer) é encerrada.",
+        "description" : "Entra com e-mail e senha. Exige X-Fluveny-Client: web ou android (senão 400 CLIENT_HEADER_REQUIRED). Responde como o cadastro: no web, a sessão vai só no cookie fluveny_session; no Android, só no sessionToken do corpo. E-mail desconhecido ou senha errada dão 401 INVALID_CREDENTIALS, com a mesma mensagem; conta desativada, só com a senha certa, 403 ACCOUNT_DEACTIVATED. Conta da equipe (ADMIN, CONTENT_CREATOR) dá o mesmo 401: ela entra pelo /auth/staff/login. Depois de 3 falhas, a espera cresce (1, 2, 4… s): tentar antes dá 429 LOGIN_THROTTLED com Retry-After, sem conferir a senha. A sessão que a requisição já trazia (cookie ou Bearer) é encerrada.",
         "operationId" : "login",
         "parameters" : [ {
           "in" : "header",
@@ -3706,6 +3849,28 @@
         "tags" : [ "auth" ]
       }
     },
+    "/api/v1/auth/password-setup" : {
+      "post" : {
+        "description" : "Define a senha da conta convidada da equipe com o token do link (vale 7 dias, uso único) e ativa a conta; o link prova o e-mail. Responde 204 sem corpo e não abre sessão. Senha fora da regra: 400 VALIDATION_FAILED, sem gastar o token. Token desconhecido, vencido, já usado, de outro link (como o de redefinição) ou de conta que não está mais convidada: 410 ACCOUNT_SETUP_LINK_INVALID.",
+        "operationId" : "setUpPassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PasswordSetupRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "auth" ]
+      }
+    },
     "/api/v1/auth/signup" : {
       "post" : {
         "description" : "Cria a conta do Aluno adulto, já ativa, e entra. Exige X-Fluveny-Client: web ou android (senão 400 CLIENT_HEADER_REQUIRED). No web, a sessão vai só no cookie fluveny_session (HttpOnly; Secure; SameSite=Lax; Path=/api; 30 dias); no Android, só no sessionToken do corpo. Senha fora da regra, aceite vazio ou data de nascimento inválida dão 400 VALIDATION_FAILED; menor de 18, 422 AGE_BELOW_MINIMUM; e-mail já cadastrado, 409 EMAIL_ALREADY_REGISTERED. country fora de countries.json dá 400 VALIDATION_FAILED no campo country. Vindo do convite do Visitante, visitor leva o deviceId e os recibos das rotas do Visitante: os válidos viram o Progresso e o XP da conta, na mesma transação do cadastro, e os inválidos (adulterados, de outro aparelho, com mais de 90 dias, reemitidos, já usados ou repetidos) são descartados sem erro. A resposta é a mesma com ou sem recibos descartados; o App limpa a loja do Visitante depois do 201.",
@@ -3744,6 +3909,44 @@
         "tags" : [ "auth" ]
       }
     },
+    "/api/v1/auth/staff/login" : {
+      "post" : {
+        "description" : "Entra no Painel da equipe (ADMIN ou CONTENT_CREATOR) com e-mail e senha. As regras são as do login do Aluno: exige X-Fluveny-Client: web ou android (senão 400 CLIENT_HEADER_REQUIRED); no web, a sessão vai só no cookie fluveny_session; no Android, só no sessionToken do corpo. E-mail desconhecido, senha errada ou conta de Aluno dão 401 INVALID_CREDENTIALS, com a mesma mensagem; conta desativada, só com a senha certa, 403 ACCOUNT_DEACTIVATED; o mesmo atraso progressivo (429 LOGIN_THROTTLED com Retry-After). A sessão dura 12 horas, sem renovação. A sessão que a requisição já trazia é encerrada.",
+        "operationId" : "staffLogin",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Fluveny-Client",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "web", "android" ],
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseStaffLoginResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth" ]
+      }
+    },
     "/api/v1/meta" : {
       "get" : {
         "operationId" : "getMeta",
@@ -3760,6 +3963,25 @@
           }
         },
         "tags" : [ "meta" ]
+      }
+    },
+    "/api/v1/staff/me" : {
+      "get" : {
+        "description" : "O perfil da conta da equipe da sessão (CONTENT_CREATOR ou ADMIN): nome, e-mail e papel. Sem sessão ou com a sessão vencida (12 horas), 401; com a sessão de um Aluno, 403.",
+        "operationId" : "getMyStaffProfile",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseStaffProfile"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "staff" ]
       }
     },
     "/api/v1/students/me" : {
@@ -4223,6 +4445,92 @@
           }
         },
         "tags" : [ "students" ]
+      }
+    },
+    "/api/v1/team/accounts" : {
+      "get" : {
+        "description" : "As contas da equipe (ADMIN e CONTENT_CREATOR) em qualquer status, por nome e depois e-mail, sem Alunos e sem paginação. Só ADMIN: sem sessão, 401; outro papel, 403; sessão de conta desativada, 401 ACCOUNT_DEACTIVATED.",
+        "operationId" : "listTeamAccounts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListTeamAccount"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "team" ]
+      },
+      "post" : {
+        "description" : "Cria a conta da equipe como INVITED e manda por e-mail o link de definição de senha (7 dias, uso único); nenhuma senha é criada nem exibida. Responde 201 com a conta. E-mail de qualquer conta, inclusive de Aluno: 409 EMAIL_TAKEN, e nada é criado. Campo desconhecido, nome vazio ou com mais de 60 caracteres (sem os espaços das pontas) e papel fora de ADMIN e CONTENT_CREATOR: 400 VALIDATION_FAILED.",
+        "operationId" : "createTeamAccount",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateTeamAccountRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseTeamAccount"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "team" ]
+      }
+    },
+    "/api/v1/team/accounts/{id}/deactivate" : {
+      "post" : {
+        "description" : "Desativa a conta: DEACTIVATED, sem nenhum link de uso único e com todas as sessões encerradas na hora (a próxima requisição delas dá 401 ACCOUNT_DEACTIVATED). Responde 204. A própria conta (o id em qualquer grafia): 409 SELF_DEACTIVATION. O último Administrador ativo: 409 LAST_ACTIVE_ADMIN, também com desativações simultâneas. Quem pede foi desativado no meio: 401 ACCOUNT_DEACTIVATED, nada muda. Conta inexistente, de Aluno, já desativada ou id inválido: 404.",
+        "operationId" : "deactivateTeamAccount",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "team" ]
+      }
+    },
+    "/api/v1/team/accounts/{id}/reactivate" : {
+      "post" : {
+        "description" : "Reativa a conta desativada e responde 204. Com senha, volta a ACTIVE e entra com a mesma senha; desativada antes de definir a senha, volta a INVITED com um link novo por e-mail. Conta que não está desativada ou inexistente: 404.",
+        "operationId" : "reactivateTeamAccount",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "team" ]
       }
     },
     "/api/v1/units" : {
