@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '../api/client';
@@ -75,10 +75,8 @@ export function validatePeriod(
  * PLANILHA, que baixa o CSV do período escolhido. Tudo vem da API.
  */
 export function UsageIndicatorsArea() {
-  // O dia de hoje fica fixo enquanto a tela está aberta: os atalhos não mudam sozinhos.
-  const today = useMemo(() => todayInSaoPaulo(), []);
   const [shortcut, setShortcut] = useState<ShortcutKey | null>(DEFAULT_SHORTCUT);
-  const [period, setPeriod] = useState<UsagePeriod>(() => shortcutPeriod(DEFAULT_SHORTCUT, today));
+  const [period, setPeriod] = useState<UsagePeriod>(() => shortcutPeriod(DEFAULT_SHORTCUT, todayInSaoPaulo()));
   const [fromText, setFromText] = useState(() => brDate(period.from));
   const [toText, setToText] = useState(() => brDate(period.to));
   const [fromError, setFromError] = useState<string | undefined>();
@@ -86,7 +84,8 @@ export function UsageIndicatorsArea() {
   const usage = useUsageIndicators(period);
 
   const choose = (key: ShortcutKey) => {
-    const next = shortcutPeriod(key, today);
+    // Hoje na hora do toque: com a tela aberta depois da meia-noite, o dia novo vale.
+    const next = shortcutPeriod(key, todayInSaoPaulo());
     setShortcut(key);
     setPeriod(next);
     setFromText(brDate(next.from));
@@ -96,6 +95,7 @@ export function UsageIndicatorsArea() {
   };
 
   const apply = () => {
+    const today = todayInSaoPaulo();
     const checked = validatePeriod(fromText, toText, today);
     setFromError(checked.fromError);
     setToError(checked.toError);

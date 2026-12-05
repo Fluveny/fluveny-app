@@ -153,6 +153,44 @@ async function openUsage() {
 }
 
 const today = todayInSaoPaulo();
+
+/**
+ * As linhas da planilha, na ordem, escritas à mão: a mesma lista literal do
+ * `UsageIndicatorsMongoIT` da API. A tela mostra as linhas 1 a 19 (sem o
+ * período e sem a distribuição das notas). Mudou um rótulo, mude os dois testes.
+ */
+const CSV_LABELS = [
+  'Período',
+  'SM-1 Concluíram uma Unidade em até 30 dias (aproximação, %)',
+  'SM-2 Conversão de Visitante (%)',
+  'SM-3 Alcance (Alunos cadastrados)',
+  'SM-4 Voltaram em 2 dias na primeira semana (%)',
+  'SM-5 Falas respondidas (%)',
+  'SM-6 Confiança 4 ou 5 (%)',
+  'Alunos cadastrados',
+  'Cadastros vindos do Visitante',
+  'Sessões de Visitante',
+  'Visitantes que concluíram o Estágio 1',
+  'Alunos ativos (7 dias até o fim do período)',
+  'Estágios concluídos por Alunos',
+  'Unidades concluídas',
+  'Dias com Atividade concluída por Aluno (média)',
+  'Falas respondidas',
+  'Falas puladas',
+  'Respostas da pesquisa',
+  'Confiança (média)',
+  'Nota geral (média)',
+  'Confiança: respostas com nota 1',
+  'Confiança: respostas com nota 2',
+  'Confiança: respostas com nota 3',
+  'Confiança: respostas com nota 4',
+  'Confiança: respostas com nota 5',
+  'Nota geral: respostas com nota 1',
+  'Nota geral: respostas com nota 2',
+  'Nota geral: respostas com nota 3',
+  'Nota geral: respostas com nota 4',
+  'Nota geral: respostas com nota 5',
+];
 const os = Platform.OS;
 const globals = globalThis as unknown as Record<string, unknown>;
 const hadDocument = 'document' in globals;
@@ -220,6 +258,14 @@ describe('Indicadores de uso (5.1)', () => {
     expect(stat('Dias com Atividade concluída por Aluno (média)', '1,5')).toBeTruthy();
     expect(stat('Alunos ativos (7 dias até o fim do período)', '14')).toBeTruthy();
     expect(stat('Confiança (média)', '4,3')).toBeTruthy();
+  });
+
+  it('os rótulos da tela, na ordem, são os da planilha da API (lista literal)', async () => {
+    await openUsage();
+    const labels = screen
+      .getAllByTestId(/^usage-stat-/)
+      .map((node) => String(node.props.testID).slice('usage-stat-'.length));
+    expect(labels).toEqual(CSV_LABELS.slice(1, 20));
   });
 
   it('troca de período pelo atalho e por De/Até com APLICAR', async () => {
@@ -291,6 +337,18 @@ describe('Indicadores de uso (5.1)', () => {
     // As mesmas linhas da tela, mais a distribuição da pesquisa.
     for (const group of USAGE_GROUPS) for (const row of group.rows) expect(csv).toContain(`${row.label};`);
     expect(csv).not.toMatch(/@|[0-9a-f]{8}-[0-9a-f]{4}-/);
+    expect(button(EXPORT_LABEL).props.accessibilityState).not.toMatchObject({ busy: true });
+  });
+
+  it.each([
+    [400, 'VALIDATION_FAILED', PERIOD_REFUSED],
+    [500, 'INTERNAL_ERROR', 'Algo deu errado do nosso lado. Tente de novo em instantes.'],
+  ])('exportar com %s %s da API: nada é salvo e a mensagem certa', async (status, code, message) => {
+    await openUsage();
+    override[`GET ${EXPORT}`] = () => json({ code }, status);
+    await fireEvent.press(button(EXPORT_LABEL));
+    expect(await screen.findByTestId('usage-export-failure')).toHaveTextContent(message);
+    expect(saved).toHaveLength(0);
     expect(button(EXPORT_LABEL).props.accessibilityState).not.toMatchObject({ busy: true });
   });
 
