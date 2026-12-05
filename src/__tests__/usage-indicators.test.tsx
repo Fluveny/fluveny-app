@@ -25,7 +25,7 @@ import {
 } from '../api/mocks/routes';
 import { AppProviders, createQueryClient } from '../AppProviders';
 import { forgetCachedSession } from '../auth/session';
-import { screensImport } from '../staff/lazy';
+import { forgetLoadedScreens, screensImport } from '../staff/lazy';
 import {
   APPLY_LABEL,
   DATE_INVALID,
@@ -215,6 +215,7 @@ beforeEach(() => {
   clearVisitorCache();
   resetMockStudents();
   screensImport.load = loadScreens;
+  forgetLoadedScreens();
   override = {};
   sent.length = 0;
   saved = [];

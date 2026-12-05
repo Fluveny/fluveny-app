@@ -24,7 +24,7 @@ import {
 import { AppProviders, createQueryClient } from '../AppProviders';
 import { STUDENT_QUERY_KEY, type StudentProfile } from '../auth/student';
 import { forgetCachedSession } from '../auth/session';
-import { screensImport } from '../staff/lazy';
+import { forgetLoadedScreens, screensImport } from '../staff/lazy';
 import { EMAIL_FIELD, PANEL_SIGN_IN_TITLE, PASSWORD_FIELD, SIGN_IN_LABEL } from '../staff/PanelSignIn';
 import { DONE_LABEL as AVATAR_DONE } from '../player/types/AvatarActivity';
 import { NAME_LABEL as DIALOGUE_NAME } from '../player/types/DialogueActivity';
@@ -162,6 +162,7 @@ beforeEach(() => {
   clearVisitorCache();
   resetMockStudents();
   screensImport.load = loadScreens;
+  forgetLoadedScreens();
   override = {};
   sent.length = 0;
   apiResponds();

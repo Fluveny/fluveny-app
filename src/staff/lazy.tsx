@@ -26,6 +26,18 @@ export const screensImport = { load: () => import('./screens') };
 
 type Screens = Awaited<ReturnType<typeof screensImport.load>>;
 
+/**
+ * As telas, depois do primeiro `import()` que deu certo. Com elas, a rota renderiza direto, sem
+ * `lazy` nem `Suspense`: um `lazy` novo suspende pelo menos uma vez mesmo com o código já baixado,
+ * e trocar de área no menu piscava a página inteira com o "Carregando o Painel".
+ */
+let loadedScreens: Screens | null = null;
+
+/** Para os testes: esquece as telas carregadas. */
+export function forgetLoadedScreens() {
+  loadedScreens = null;
+}
+
 function Loading() {
   return (
     <View style={styles.center} testID="panel-chunk-loading">
@@ -68,10 +80,20 @@ function suspended<P extends object>(pick: (screens: Screens) => ComponentType<P
     // O `lazy` guarda a rejeição: cada tentativa usa um `lazy` novo, que chama o `import()` de novo.
     const [attempt, setAttempt] = useState(0);
     const Screen = useMemo(
-      () => lazy(() => screensImport.load().then((screens) => ({ default: pick(screens) }))),
+      () =>
+        lazy(() =>
+          screensImport.load().then((screens) => {
+            loadedScreens = screens;
+            return { default: pick(screens) };
+          }),
+        ),
       // eslint-disable-next-line react-hooks/exhaustive-deps -- `attempt` é o que pede o `lazy` novo.
       [attempt],
     );
+    if (loadedScreens) {
+      const Loaded = pick(loadedScreens);
+      return <Loaded {...props} />;
+    }
     return (
       <ChunkBoundary onRetry={() => setAttempt((n) => n + 1)}>
         <Suspense fallback={<Loading />}>

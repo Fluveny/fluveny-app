@@ -30,7 +30,7 @@ import {
 import { AppProviders, createQueryClient } from '../AppProviders';
 import { forgetCachedSession } from '../auth/session';
 import { panelFocus } from '../staff/ConfirmDialog';
-import { screensImport } from '../staff/lazy';
+import { forgetLoadedScreens, screensImport } from '../staff/lazy';
 import {
   CANCEL_LABEL,
   COLUMNS,
@@ -195,6 +195,7 @@ beforeEach(() => {
   clearVisitorCache();
   resetMockStudents();
   screensImport.load = loadScreens;
+  forgetLoadedScreens();
   override = {};
   sent.length = 0;
   apiResponds();

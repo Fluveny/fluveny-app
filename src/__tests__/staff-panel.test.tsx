@@ -56,7 +56,7 @@ import { forgetSetupToken } from '../auth/passwordSetup';
 import { forgetCachedSession } from '../auth/session';
 import { captureError } from '../observability/sentry';
 import { PANEL_ERRORS, PANEL_GENERIC_ERROR } from '../staff/errors';
-import { CHUNK_ERROR, CHUNK_RETRY_LABEL, screensImport } from '../staff/lazy';
+import { CHUNK_ERROR, CHUNK_RETRY_LABEL, forgetLoadedScreens, screensImport } from '../staff/lazy';
 import { isPanelPath } from '../staff/paths';
 import { BACK_TO_SIGN_IN, EMAIL_PROBLEM_PT, FORGOT_TITLE, SEND_LABEL, SENT_TEXT } from '../staff/PanelForgotPassword';
 import { COMING_SOON, NAV_LABEL, RETRY_LABEL, SIGN_OUT_LABEL } from '../staff/PanelShell';
@@ -181,6 +181,7 @@ const fakeDocument = { documentElement: { lang: 'en' } };
 // O jest não roda `import()`: as telas do Painel vêm pelo `requireActual`.
 const loadScreens = async () => jest.requireActual<typeof import('../staff/screens')>('../staff/screens');
 screensImport.load = loadScreens;
+forgetLoadedScreens();
 
 const STAFF_ME = '/api/v1/staff/me';
 
@@ -214,6 +215,7 @@ beforeEach(() => {
   resetMockStudents();
   forgetSetupToken();
   screensImport.load = loadScreens;
+  forgetLoadedScreens();
   override = {};
   sent.length = 0;
   apiResponds();
@@ -260,6 +262,17 @@ describe('Entrar no Painel (4.2)', () => {
     await waitFor(() => expect(screen).toHavePathname('/painel/contas'));
     expect(await screen.findByRole('header', { name: 'Contas da equipe' })).toBeTruthy();
     expect(current().map((item) => item.props.accessibilityLabel)).toEqual(['Contas da equipe']);
+  });
+
+  it('trocar de área com o código já carregado não mostra "Carregando o Painel" nem tira o menu', async () => {
+    await openApp('/painel/entrar');
+    await signIn(ADMIN);
+    await screen.findByRole('header', { name: 'Prévia' });
+    await fireEvent.press(screen.getByRole('link', { name: 'Contas da equipe' }));
+    expect(screen.queryByTestId('panel-chunk-loading')).toBeNull();
+    expect(screen.getByLabelText(NAV_LABEL)).toBeTruthy();
+    await waitFor(() => expect(screen).toHavePathname('/painel/contas'));
+    expect(await screen.findByRole('header', { name: 'Contas da equipe' })).toBeTruthy();
   });
 
   it('Criador: só Prévia e Indicadores de conteúdo; /painel/contas volta à Prévia', async () => {
@@ -464,6 +477,7 @@ describe('Carregamento do código do Painel (4.2)', () => {
   it('o import() falha: o texto de sem conexão e TENTAR DE NOVO, que refaz o import()', async () => {
     const load = jest.fn().mockRejectedValueOnce(new Error('ChunkLoadError')).mockImplementation(loadScreens);
     screensImport.load = load;
+    forgetLoadedScreens();
     jest.spyOn(console, 'error').mockImplementation(() => {});
     await openApp('/painel/entrar');
     expect(await screen.findByRole('alert')).toHaveTextContent(CHUNK_ERROR);
