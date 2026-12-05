@@ -15,7 +15,26 @@ import { clearVisitorCache } from '../../visitor/useVisitor';
 import { PlayerFrame } from '../PlayerFrame';
 import { PlayerSessionContext, VISITOR_SESSION } from '../playerSession';
 import { registry, type ActivityResult, type ActivityView, type FooterAction, type SheetSpec } from '../registry';
-import { AvatarActivity, BUILT_FROM_CHOICES, CONTINUE_LABEL, DONE_LABEL } from '../types/AvatarActivity';
+import { avatarXml, DEFAULT_AVATAR_LABEL } from '../../ui';
+import {
+  AVATAR_PREVIEW_SIZE,
+  AvatarActivity,
+  BUILT_FROM_CHOICES,
+  CONTINUE_LABEL,
+  DONE_LABEL,
+} from '../types/AvatarActivity';
+
+// O desenho vira um View com o `xml`, para o teste ler a peça que a tela pediu.
+jest.mock('react-native-svg', () => {
+  const actual = jest.requireActual('react-native-svg');
+  const { createElement } = jest.requireActual('react');
+  const { View } = jest.requireActual('react-native');
+  return {
+    __esModule: true,
+    ...actual,
+    SvgXml: (props: object) => createElement(View, { ...props, testID: 'svg-xml' }),
+  };
+});
 
 jest.mock('../../observability/sentry', () => {
   const actual = jest.requireActual('../../observability/sentry');
@@ -164,6 +183,46 @@ describe('Avatar: tela e escolhas', () => {
     expect(sentence).toHaveTextContent('My hair is short and black.');
     expect(within(sentence).getByTestId('student-var')).toHaveTextContent('short and black');
     expect(screen.queryByTestId('avatar-sentence-eyes')).toBeNull();
+  });
+});
+
+describe('Avatar: prévia desenhada (3.12)', () => {
+  const preview = () => screen.getByTestId('avatar-preview');
+  const drawing = () => within(preview()).getByTestId('svg-xml', { includeHiddenElements: true }).props.xml as string;
+
+  it('sem escolha: o avatar neutro de 120 dp logo após o título, com o rótulo Default avatar', async () => {
+    await open();
+    expect(preview()).toBe(screen.getByRole('image', { name: DEFAULT_AVATAR_LABEL }));
+    expect(preview().props.style).toMatchObject({ width: AVATAR_PREVIEW_SIZE, height: AVATAR_PREVIEW_SIZE });
+    expect(drawing()).toBe(avatarXml({}));
+  });
+
+  it('cada toque redesenha a prévia e troca o rótulo', async () => {
+    await open();
+    await fireEvent.press(chip('hair', 'curly'));
+    expect(preview()).toBe(screen.getByRole('image', { name: 'Avatar: curly hair' }));
+    expect(drawing()).toBe(avatarXml({ hair: 'curly' }));
+    await fireEvent.press(chip('hair', 'short and black'));
+    expect(drawing()).toBe(avatarXml({ hair: 'short and black' }));
+    await fireEvent.press(chip('skinTone', 'light brown'));
+    await fireEvent.press(chip('height', 'tall'));
+    await fireEvent.press(chip('eyes', 'blue'));
+    expect(preview()).toBe(
+      screen.getByRole('image', { name: 'Avatar: short and black hair, blue eyes, light brown skin, tall' }),
+    );
+    expect(drawing()).toBe(
+      avatarXml({ skinTone: 'light brown', height: 'tall', hair: 'short and black', eyes: 'blue' }),
+    );
+  });
+
+  it('a prévia mostra a escolha salva (aparelho) e segue depois do DONE', async () => {
+    await visitorStore.setVariable('avatar.hair', 'curly');
+    await open();
+    expect(screen.getByRole('image', { name: 'Avatar: curly hair' })).toBe(preview());
+    await chooseAll();
+    await fireEvent.press(done());
+    await screen.findByTestId('avatar-paragraph');
+    expect(drawing()).toBe(avatarXml(CHOSEN));
   });
 });
 
