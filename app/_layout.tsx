@@ -65,6 +65,8 @@ export function RootStack() {
         {/* Recuperar senha e o link de redefinição (2.8): públicas, com ou sem sessão. */}
         <Stack.Screen name="(public)/recuperar-senha" />
         <Stack.Screen name="(public)/redefinir-senha" />
+        {/* Definir senha da equipe (4.1): só no web; no Android, o stub volta à raiz. */}
+        <Stack.Screen name="(public)/definir-senha" />
         {/* A Conta (2.9), logada, e o link da troca de e-mail: pública, com ou sem sessão. */}
         <Stack.Screen name="(student)/conta" />
         {/* A pesquisa de satisfação (3.10), logada. */}

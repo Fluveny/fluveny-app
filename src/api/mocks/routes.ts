@@ -84,6 +84,13 @@
 // `emailConfirmationOverdue`: `true` só sem confirmar e depois de
 // `markMockConfirmationOverdue(email)` (os 7 dias, que o mock não conta).
 //
+// Definir senha da equipe (4.1): `POST /auth/password-setup` responde 204
+// (`MOCK_NO_CONTENT`) com o token de uso único de uma conta convidada; senha fora
+// da regra dá 400 sem gastar o token; token desconhecido ou usado, 410
+// `ACCOUNT_SETUP_LINK_INVALID`. O mock nasce com o token `MOCK_ACCOUNT_SETUP_TOKEN`
+// (abra `/definir-senha?token=mock-definir-senha` no web), e
+// `seedMockAccountSetup()` emite outro (testes).
+//
 // Painel (2.5): `GET /students/me/dashboard` é calculado, a cada leitura, dos
 // registros do Aluno da sessão (401 sem ela): a `unit-1` com o `stage-1` e o
 // `choice-variants` (cada um `COMPLETED` com todas as Atividades registradas;
@@ -2361,6 +2368,7 @@ export const MOCK_CREATED: ReadonlySet<string> = new Set([
 export const MOCK_NO_CONTENT: ReadonlySet<string> = new Set([
   'POST /api/v1/auth/logout',
   'POST /api/v1/auth/password-reset',
+  'POST /api/v1/auth/password-setup',
   'POST /api/v1/students/me/password',
   'POST /api/v1/account/email-change/confirm',
   'PUT /api/v1/students/me/dialogue-answers',
@@ -2395,6 +2403,11 @@ let lastPasswordResetToken: string | null = null;
 let passwordResetSeq = 0;
 /** Resposta forçada do pedido de recuperação (testes e mock manual): `429`. */
 let forcedRecovery: 'TOO_MANY_REQUESTS' | null = null;
+/** O token fixo de definição de senha que o mock oferece a cada partida (4.1), para abrir a página à mão. */
+export const MOCK_ACCOUNT_SETUP_TOKEN = 'mock-definir-senha';
+/** Os tokens de definição de senha válidos (4.1). */
+const accountSetupTokens = new Set<string>([MOCK_ACCOUNT_SETUP_TOKEN]);
+let accountSetupSeq = 0;
 /** Os tokens de troca de e-mail válidos (2.9): a conta (e-mail atual) e o e-mail novo. Um por conta: o pedido novo substitui. */
 const emailChangeTokens = new Map<string, { email: string; newEmail: string }>();
 let lastEmailChangeToken: string | null = null;
@@ -2417,6 +2430,8 @@ export function resetMockStudents() {
   passwordResetTokens.clear();
   lastPasswordResetToken = null;
   forcedRecovery = null;
+  accountSetupTokens.clear();
+  accountSetupTokens.add(MOCK_ACCOUNT_SETUP_TOKEN);
   forcedStageLocked = false;
   emailChangeTokens.clear();
   lastEmailChangeToken = null;
@@ -2463,6 +2478,14 @@ export function markMockConfirmationOverdue(email: string) {
 /** O token do último link de redefinição de senha emitido pelo mock. */
 export function mockPasswordResetToken(): string | null {
   return lastPasswordResetToken;
+}
+
+/** Emite um link de definição de senha para uma conta convidada da equipe (4.1); devolve o token. */
+export function seedMockAccountSetup(): string {
+  accountSetupSeq += 1;
+  const token = `mock-definir-senha-${accountSetupSeq}`;
+  accountSetupTokens.add(token);
+  return token;
 }
 
 /** Força a resposta do pedido de recuperação: `429 TOO_MANY_REQUESTS` ou nada. */
@@ -2741,6 +2764,24 @@ async function mockResetPassword(request: Request): Promise<undefined> {
   account.password = body.password as string;
   for (const [token, owner] of passwordResetTokens) if (owner === email) passwordResetTokens.delete(token);
   if (mockSession?.student.email === email) mockSession = null;
+  return undefined;
+}
+
+/** `POST /auth/password-setup` (4.1): 204; senha fora da regra, 400 sem gastar o token; token desconhecido ou usado, 410. */
+async function mockSetUpPassword(request: Request): Promise<undefined> {
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  if (
+    !body ||
+    typeof body !== 'object' ||
+    Object.keys(body).some((key) => key !== 'token' && key !== 'password') ||
+    typeof body.token !== 'string' ||
+    !body.token.trim() ||
+    body.token.length > 128 ||
+    !mockPasswordOk(body.password)
+  ) {
+    throw new MockProblem(400, 'VALIDATION_FAILED');
+  }
+  if (!accountSetupTokens.delete(body.token)) throw new MockProblem(410, 'ACCOUNT_SETUP_LINK_INVALID');
   return undefined;
 }
 
@@ -3162,6 +3203,9 @@ export const mockRoutes: MockRoutes = {
   },
   '/api/v1/auth/password-reset': {
     post: (request) => mockResetPassword(request),
+  },
+  '/api/v1/auth/password-setup': {
+    post: (request) => mockSetUpPassword(request),
   },
   // Rotas do job de publicação: o App não as chama, mas o tipo exige um mock por rota.
   '/api/v1/admin/content/units/{unitKey}/versions': {
