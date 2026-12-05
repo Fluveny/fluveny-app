@@ -530,6 +530,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/team/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description As contas da equipe (ADMIN e CONTENT_CREATOR) em qualquer status, por nome e depois e-mail, sem Alunos e sem paginação. Só ADMIN: sem sessão, 401; outro papel, 403; sessão de conta desativada, 401 ACCOUNT_DEACTIVATED. */
+        get: operations["listTeamAccounts"];
+        put?: never;
+        /** @description Cria a conta da equipe como INVITED e manda por e-mail o link de definição de senha (7 dias, uso único); nenhuma senha é criada nem exibida. Responde 201 com a conta. E-mail de qualquer conta, inclusive de Aluno: 409 EMAIL_TAKEN, e nada é criado. Campo desconhecido, nome vazio ou com mais de 60 caracteres (sem os espaços das pontas) e papel fora de ADMIN e CONTENT_CREATOR: 400 VALIDATION_FAILED. */
+        post: operations["createTeamAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team/accounts/{id}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Desativa a conta: DEACTIVATED, sem nenhum link de uso único e com todas as sessões encerradas na hora (a próxima requisição delas dá 401 ACCOUNT_DEACTIVATED). Responde 204. A própria conta (o id em qualquer grafia): 409 SELF_DEACTIVATION. O último Administrador ativo: 409 LAST_ACTIVE_ADMIN, também com desativações simultâneas. Quem pede foi desativado no meio: 401 ACCOUNT_DEACTIVATED, nada muda. Conta inexistente, de Aluno, já desativada ou id inválido: 404. */
+        post: operations["deactivateTeamAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team/accounts/{id}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Reativa a conta desativada e responde 204. Com senha, volta a ACTIVE e entra com a mesma senha; desativada antes de definir a senha, volta a INVITED com um link novo por e-mail. Conta que não está desativada ou inexistente: 404. */
+        post: operations["reactivateTeamAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/units": {
         parameters: {
             query?: never;
@@ -672,6 +724,10 @@ export interface components {
             data: components["schemas"]["CompletionResult"];
             message?: string;
         };
+        ApiResponseListTeamAccount: {
+            data: components["schemas"]["TeamAccount"][];
+            message?: string;
+        };
         ApiResponseListUnitListItemStudentView: {
             data: components["schemas"]["UnitListItemStudentView"][];
             message?: string;
@@ -722,6 +778,10 @@ export interface components {
         };
         ApiResponseSurveyStatus: {
             data: components["schemas"]["SurveyStatus"];
+            message?: string;
+        };
+        ApiResponseTeamAccount: {
+            data: components["schemas"]["TeamAccount"];
             message?: string;
         };
         ApiResponseUnitStudentView: {
@@ -1010,6 +1070,13 @@ export interface components {
         };
         /** @description Texto do conteúdo: uma string ou as variantes {he, she, they}. */
         ContentText: string | components["schemas"]["PronounVariants"];
+        CreateTeamAccountRequest: {
+            /** Format: email */
+            email: string;
+            name: string;
+            /** @enum {string} */
+            role: "CONTENT_CREATOR" | "ADMIN";
+        };
         DeleteAccount: {
             currentPassword: string;
         };
@@ -1766,6 +1833,15 @@ export interface components {
             itemKey: string;
             label: components["schemas"]["ContentText"];
             likeSentence: components["schemas"]["ContentText"];
+        };
+        TeamAccount: {
+            email: string;
+            id: string;
+            name?: string | null;
+            /** @enum {string} */
+            role: "CONTENT_CREATOR" | "ADMIN";
+            /** @enum {string} */
+            status: "INVITED" | "ACTIVE" | "DEACTIVATED";
         };
         UnitBundleContent: {
             media: {
@@ -2674,6 +2750,90 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApiResponseStudentUnitSummary"];
                 };
+            };
+        };
+    };
+    listTeamAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseListTeamAccount"];
+                };
+            };
+        };
+    };
+    createTeamAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTeamAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseTeamAccount"];
+                };
+            };
+        };
+    };
+    deactivateTeamAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reactivateTeamAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
