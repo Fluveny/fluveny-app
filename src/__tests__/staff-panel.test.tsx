@@ -60,6 +60,7 @@ import { CHUNK_ERROR, CHUNK_RETRY_LABEL, screensImport } from '../staff/lazy';
 import { isPanelPath } from '../staff/paths';
 import { BACK_TO_SIGN_IN, EMAIL_PROBLEM_PT, FORGOT_TITLE, SEND_LABEL, SENT_TEXT } from '../staff/PanelForgotPassword';
 import { COMING_SOON, NAV_LABEL, RETRY_LABEL, SIGN_OUT_LABEL } from '../staff/PanelShell';
+import { PREVIEW_BAND } from '../staff/PanelPreview';
 import {
   EMAIL_EMPTY,
   EMAIL_FIELD,
@@ -233,7 +234,9 @@ describe('Entrar no Painel (4.2)', () => {
     await signIn(ADMIN);
     await waitFor(() => expect(screen).toHavePathname('/painel/previa'));
     expect(await screen.findByRole('header', { name: 'Prévia' })).toBeTruthy();
-    expect(screen.getByText(COMING_SOON)).toBeTruthy();
+    // A Prévia (4.4) abre com a faixa no lugar do "Em breve." da 4.2.
+    expect(await screen.findByText(PREVIEW_BAND)).toBeTruthy();
+    expect(screen.queryByText(COMING_SOON)).toBeNull();
     expect(screen.getByLabelText(NAV_LABEL)).toBeTruthy();
     expect(navItems()).toEqual(['Prévia', 'Indicadores de conteúdo', 'Indicadores de uso', 'Contas da equipe']);
     expect(screen.getByText('Coordenação')).toBeTruthy();

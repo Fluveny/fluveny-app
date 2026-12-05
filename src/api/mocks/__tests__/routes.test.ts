@@ -176,6 +176,8 @@ describe('mocks da API', () => {
       for (const [method, resolve] of Object.entries(operations)) {
         // As Tentativas trazem a exceção da API (`expected` e justificativas): o corretor tem os testes dele.
         if (path.startsWith('/api/v1/visitor/attempts') || path.startsWith('/api/v1/students/me/attempts')) continue;
+        // A prévia da equipe (4.4) traz a Versão completa, com o gabarito, de propósito (AD-6): fora de rota do aluno.
+        if (path.startsWith('/api/v1/admin/preview/')) continue;
         // A redefinição de senha (2.8) responde sem corpo e pede um token emitido: os testes dela estão abaixo.
         if (path === '/api/v1/auth/password-reset') continue;
         // A definição de senha da equipe (4.1) também: os testes dela estão abaixo.

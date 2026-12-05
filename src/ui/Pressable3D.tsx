@@ -35,6 +35,30 @@ export function touchSlop(faceHeight: number): Insets | undefined {
   return { top: side, bottom: side, left: side, right: side };
 }
 
+/** Os papéis ARIA que aceitam `aria-selected` (WAI-ARIA 1.2); em `button` e `radio` ele não vale. */
+const SELECTABLE_ROLES: ReadonlySet<string> = new Set([
+  'gridcell',
+  'option',
+  'row',
+  'tab',
+  'columnheader',
+  'rowheader',
+  'treeitem',
+]);
+
+/**
+ * O estado também como props `aria-*`: o react-native-web 0.21 não leva o
+ * `accessibilityState` ao DOM, e sem isso o leitor de tela do web não ouve
+ * marcado, selecionado nem desabilitado. O nativo segue pelo `accessibilityState`.
+ */
+export function ariaStateProps(role: AccessibilityRole, state: AccessibilityState): Record<string, boolean | 'mixed'> {
+  const props: Record<string, boolean | 'mixed'> = {};
+  if (state.checked !== undefined) props['aria-checked'] = state.checked;
+  if (state.disabled) props['aria-disabled'] = true;
+  if (state.selected !== undefined && SELECTABLE_ROLES.has(role)) props['aria-selected'] = state.selected;
+  return props;
+}
+
 export type Pressable3DProps = {
   children: ReactNode;
   onPress?: () => void;
@@ -80,13 +104,15 @@ export function Pressable3D({
   // Ficou inerte com o dedo em cima: esquece o toque, para não voltar afundada.
   if (inert && pressed) setPressed(false);
   const down = flat || (pressed && !inert);
+  const state: AccessibilityState = { ...accessibilityState, disabled: inert };
   return (
     <Pressable
       {...focusRingProps()}
+      {...ariaStateProps(accessibilityRole, state)}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ ...accessibilityState, disabled: inert }}
+      accessibilityState={state}
       disabled={inert}
       hitSlop={touchSlop(minHeight)}
       onPress={inert ? undefined : onPress}

@@ -5,11 +5,12 @@
 // recibo que vem no Resultado é guardado no aparelho antes da folha. Desde a
 // 2.4, no modo Aluno do player (`usePlayerSession`), as duas vão às rotas
 // `/students/me/*`, sem `deviceId` e sem recibo, e o tempo de estudo é o do
-// relógio do player.
+// relógio do player. Na prévia do Painel (4.4), as duas vão à rota da prévia,
+// sem recibo nem gravação.
 import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { ApiError, post, type PostBody, type PostData } from '../api/client';
+import { ApiError, post, postAt, type PostBody, type PostData } from '../api/client';
 import { messageFor, UNKNOWN_ERROR } from '../api/errors';
 import { newBadgesOf } from '../badges/badges';
 import { captureError } from '../observability/sentry';
@@ -17,7 +18,7 @@ import type { ContentText } from '../renderer';
 import { resultLine } from '../ui';
 import { visitorStore } from '../visitor/store';
 import type { VisitorStore } from '../visitor/types';
-import { isStageLocked, usePlayerSession } from './playerSession';
+import { isStageLocked, usePlayerSession, type PreviewChoices } from './playerSession';
 import type { ActivityProps, SheetSpec } from './registry';
 import { createStudyClock } from './studyClock';
 
@@ -31,6 +32,8 @@ export const REVEAL_PATH = '/api/v1/visitor/attempts/reveal';
 /** As rotas do Aluno (2.4): o mesmo Resultado, sem `deviceId` nem recibo. */
 export const STUDENT_ATTEMPT_PATH = '/api/v1/students/me/attempts';
 export const STUDENT_REVEAL_PATH = '/api/v1/students/me/attempts/reveal';
+/** A correção da prévia da equipe (4.4): o mesmo Resultado, com 0 XP, sem gravar nada. */
+export const PREVIEW_ATTEMPT_PATH = '/api/v1/admin/preview/versions/{versionId}/attempts';
 
 export type Answer = PostBody<typeof ATTEMPT_PATH>['answer'];
 export type AttemptResult = PostData<typeof ATTEMPT_PATH>;
@@ -170,7 +173,7 @@ export function useEvaluation({
   const session = usePlayerSession();
   const [ownClock] = useState(() => createStudyClock());
   const clock = session.clock ?? ownClock;
-  const { mode, onSaved, onStageLocked, claimReplay, onBadges } = session;
+  const { mode, onSaved, onStageLocked, claimReplay, onBadges, previewChoices } = session;
   const alive = useRef(true);
   const finished = useRef(false);
   useEffect(() => {
@@ -185,6 +188,8 @@ export function useEvaluation({
   // quando a resposta muda ou quando chega um Resultado. O reveal tem o seu.
   const pendingAttempt = useRef<{ answer: string; attemptId: string } | null>(null);
   const pendingReveal = useRef<string | null>(null);
+  // As escolhas da prévia (4.4) mandadas na última Tentativa, que o reveal repete.
+  const previewSent = useRef<PreviewChoices | null>(null);
 
   const send = useCallback(
     async (kind: 'attempt' | 'reveal', sent: Answer, attemptId: string): Promise<AttemptResult> => {
@@ -196,6 +201,18 @@ export function useEvaluation({
         answer: sent,
         studyTimeMs: clock.elapsed(),
       };
+      // A prévia (4.4): a Tentativa e o reveal são a mesma correção, com as escolhas de exemplo.
+      if (mode === 'preview') {
+        // O reveal corrige a mesma Tentativa: com as escolhas dela, não com as trocadas depois.
+        const choices = (kind === 'reveal' ? previewSent.current : null) ??
+          previewChoices?.() ?? { vars: {}, pronounSet: 'THEY' as const };
+        if (kind === 'attempt') previewSent.current = choices;
+        return postAt(
+          PREVIEW_ATTEMPT_PATH,
+          { versionId },
+          { activityKey: activity.activityKey, answer: sent, vars: choices.vars, pronounSet: choices.pronounSet },
+        );
+      }
       // O Aluno: sem `deviceId` (corpo fechado na API). O refazer (2.7): `replay` só na primeira
       // resposta da abertura (e nos reenvios dela); o reveal, nunca.
       if (mode === 'student') {
@@ -206,7 +223,7 @@ export function useEvaluation({
       const deviceId = await deviceIdOf(store);
       return post(kind === 'attempt' ? ATTEMPT_PATH : REVEAL_PATH, { ...fields, ...(deviceId ? { deviceId } : {}) });
     },
-    [activity.activityKey, activity.type, versionId, clock, mode, store, claimReplay],
+    [activity.activityKey, activity.type, versionId, clock, mode, store, claimReplay, previewChoices],
   );
 
   const check = useCallback(
@@ -224,8 +241,9 @@ export function useEvaluation({
         if (pendingAttempt.current?.attemptId === attemptId) pendingAttempt.current = null;
         // O Aluno: o servidor gravou (a primeira vale), e o XP é relido. O Visitante: o recibo é
         // gravado antes da folha, e mesmo se o aluno já saiu: o ✕ não o perde.
+        // A prévia (4.4): nada a gravar.
         if (mode === 'student') onSaved();
-        else await keepReceipt(store, activity.activityKey, result.receipt);
+        else if (mode === 'visitor') await keepReceipt(store, activity.activityKey, result.receipt);
         // Badges novos (3.16): o player mostra o aviso depois do CONTINUAR e os lista no Resumo.
         const badges = newBadgesOf(result);
         if (badges.length > 0) onBadges(badges);

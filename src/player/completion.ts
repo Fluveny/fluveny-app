@@ -66,6 +66,8 @@ export async function completeActivity({
   studyTimeMs,
   replay = false,
 }: CompletionRequest): Promise<CompletionResult> {
+  // A prévia do Painel (4.4) conclui na página, sem API: chegar aqui é erro de quem chamou.
+  if (mode === 'preview') throw new Error('a prévia não registra conclusão');
   if (mode === 'student') {
     return post(STUDENT_COMPLETION_PATH, {
       attemptId,

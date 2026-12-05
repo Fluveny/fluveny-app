@@ -98,7 +98,8 @@ export function PlayerTop({
   progress,
   xp,
 }: {
-  onClose: () => void;
+  /** Sem ele (a prévia do Painel, 4.4), o topo fica sem o ✕. */
+  onClose?: () => void;
   online: boolean;
   progress?: number;
   xp?: number;
@@ -111,7 +112,7 @@ export function PlayerTop({
         </View>
       )}
       <View style={styles.topRow}>
-        <CloseButton onPress={onClose} />
+        {onClose ? <CloseButton onPress={onClose} /> : <View style={styles.close} />}
         {progress === undefined ? (
           <View style={styles.grow} />
         ) : (
@@ -180,7 +181,8 @@ export type PlayerFrameProps = {
   footer: FooterAction | null;
   /** A folha de feedback; aberta, ela entra no lugar do rodapé. */
   sheet?: SheetSpec | null;
-  onClose: () => void;
+  /** O ✕; sem ele (a prévia do Painel, 4.4), o topo fica sem o botão. */
+  onClose?: () => void;
   /** Muda a cada Atividade: a rolagem volta ao topo. */
   contentKey: string;
   /** Sem o recuo lateral do conteúdo (a cena do Diálogo, que tem o próprio recuo). */

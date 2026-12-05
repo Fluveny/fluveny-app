@@ -349,6 +349,18 @@ export function post<P extends PostPaths>(path: P, body: PostBody<P>, init?: Req
   return request<PostData<P>>(path, { ...init, method: 'POST', headers, body: JSON.stringify(body) });
 }
 
+/** `POST` de uma rota com parâmetros: `postAt('/api/v1/admin/preview/versions/{versionId}/attempts', { versionId }, body)` (4.4). */
+export function postAt<P extends PostPaths>(
+  path: P,
+  params: PathParams<P>,
+  body: PostBody<P>,
+  init?: RequestInit,
+): Promise<PostData<P>> {
+  const headers = new Headers(init?.headers);
+  headers.set('Content-Type', 'application/json');
+  return request<PostData<P>>(fillPath(path, params), { ...init, method: 'POST', headers, body: JSON.stringify(body) });
+}
+
 /**
  * `POST` de uma rota que responde `202` sem corpo (os eventos do Visitante, 1.20).
  * Rota sem corpo de requisição (o reenvio da confirmação, 2.2) vai sem corpo e

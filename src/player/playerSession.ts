@@ -8,6 +8,10 @@
 // num contexto, que o `useEvaluation` lê dentro dos Tipos. Fora do player (os
 // testes de uma Atividade solta), vale o Visitante, com o relógio próprio do
 // `useEvaluation`.
+//
+// A prévia do Painel (4.4) joga no modo `preview`: a Tentativa e o reveal vão
+// à rota da prévia da equipe com as escolhas de exemplo (`previewChoices`), e
+// nada é gravado (sem recibo, Progresso, XP, evento nem Badge).
 import { createContext, useContext } from 'react';
 
 import { ApiError } from '../api/client';
@@ -16,7 +20,10 @@ import type { NewBadge } from '../badges/badges';
 
 import type { StudyClock } from './studyClock';
 
-export type PlayerMode = 'visitor' | 'student';
+export type PlayerMode = 'visitor' | 'student' | 'preview';
+
+/** As escolhas de exemplo da prévia (4.4): as Variáveis e o Conjunto de pronomes do corpo da Tentativa. */
+export type PreviewChoices = { vars: Record<string, string>; pronounSet: 'HE' | 'SHE' | 'THEY' };
 
 export type PlayerSession = {
   mode: PlayerMode;
@@ -38,6 +45,8 @@ export type PlayerSession = {
    * modos: o player os guarda para o aviso depois do CONTINUAR e para o Resumo.
    */
   onBadges: (badges: NewBadge[]) => void;
+  /** Só no modo `preview` (4.4): as escolhas de agora, lidas a cada envio. */
+  previewChoices?: () => PreviewChoices;
 };
 
 const noop = () => {};

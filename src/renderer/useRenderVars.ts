@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 
 import { pronounOf, useCachedStudent, type StudentProfile } from '../auth/student';
 import type { Pronoun, VisitorStore } from '../visitor/types';
+import { useScopedStore } from '../visitor/scopedStore';
 import { useVisitor } from '../visitor/useVisitor';
 import type { RenderVars } from './render';
 
@@ -55,9 +56,14 @@ export function withStudent(context: RenderContext, student: StudentProfile | nu
   return { vars, pronoun: pronounOf(student) };
 }
 
-/** As Variáveis do Aluno (do `useVisitor()`, com o nome e o pronome da conta) para o renderizador. */
+/**
+ * As Variáveis do Aluno (do `useVisitor()`, com o nome e o pronome da conta) para o renderizador.
+ * Na prévia do Painel (4.4), só as da loja em memória dela: a conta de um Aluno no cache não entra.
+ */
 export function useRenderVars(store?: VisitorStore): RenderContext {
+  const scoped = useScopedStore();
   const { variables } = useVisitor(store);
-  const student = useCachedStudent();
+  const cached = useCachedStudent();
+  const student = scoped && !store ? null : cached;
   return useMemo(() => withStudent(toRenderContext(variables), student), [variables, student]);
 }
