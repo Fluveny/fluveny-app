@@ -8,11 +8,12 @@ import { UNKNOWN_ERROR } from '../api/errors';
 import { captureError } from '../observability/sentry';
 import { panelErrorFor } from './errors';
 import { LOADING_LABEL } from './PanelShell';
+import { devStaffAccounts, type DevAccount } from '../dev/accounts';
 import { PanelFormFrame } from './PanelFormFrame';
 import { PANEL_FORGOT_PASSWORD, PANEL_ROOT } from './paths';
 import { clearSessionEnded, signInStaff, staffSessionEnded, useStaff } from './staff';
 import { Button, TextField, TextLink } from '../ui';
-import { color, typography } from '../ui/tokens';
+import { color, size, spacing, typography } from '../ui/tokens';
 import { useDocumentLang } from '../ui/useDocumentLang';
 
 // Copy de Entrar no Painel (4.2, UX-DR151; revisão de UX de 04/12, UX-DR159). Os erros, em `src/staff/errors.ts`.
@@ -28,6 +29,8 @@ export const PASSWORD_EMPTY = 'Digite sua senha.';
 export const SESSION_ENDED = 'Sua sessão terminou. Entre de novo.';
 /** O aviso da conta desativada no meio do uso (4.3, UX-DR157). */
 export const ACCOUNT_DEACTIVATED_NOTICE = 'Sua conta foi desativada.';
+/** Os atalhos das contas locais, só no desenvolvimento (`src/dev/accounts.ts`). */
+export const DEV_ACCOUNTS_TITLE = 'Contas de teste (só no desenvolvimento)';
 
 /** O limite do contrato (`LoginRequest`). */
 const EMAIL_MAX = 254;
@@ -74,6 +77,14 @@ export function PanelSignIn() {
       mounted.current = false;
     };
   }, []);
+
+  const devAccounts = devStaffAccounts();
+  const fillDevAccount = (account: DevAccount) => {
+    setFailure(null);
+    setEmail(account.email);
+    setPassword(account.password ?? '');
+    if (!account.password) passwordRef.current?.focus();
+  };
 
   const emailError = tried && !email.trim() ? EMAIL_EMPTY : undefined;
   const passwordError = tried && !password ? PASSWORD_EMPTY : undefined;
@@ -175,6 +186,23 @@ export function PanelSignIn() {
         testID="panel-signin-submit"
       />
       <TextLink label={FORGOT_LINK} onPress={() => router.push(PANEL_FORGOT_PASSWORD)} testID="panel-signin-forgot" />
+      {devAccounts.length > 0 ? (
+        <View style={styles.dev} testID="panel-signin-dev-accounts">
+          <Text style={styles.devTitle}>{DEV_ACCOUNTS_TITLE}</Text>
+          {devAccounts.map((account) => (
+            <Button
+              key={account.email}
+              label={account.label}
+              variant="ghost"
+              small
+              fullWidth
+              accessibilityHint={`Preenche ${account.email}`}
+              onPress={() => fillDevAccount(account)}
+              testID={`panel-signin-dev-${account.email}`}
+            />
+          ))}
+        </View>
+      ) : null}
     </PanelFormFrame>
   );
 }
@@ -183,5 +211,7 @@ const styles = StyleSheet.create({
   title: { ...typography.h1, color: color.ink },
   failure: { ...typography.bodyStrong, color: color.redDk, textAlign: 'center' },
   notice: { ...typography.body, color: color.mutedStrong },
+  dev: { gap: spacing[2], paddingTop: spacing[4], borderTopWidth: size.border, borderTopColor: color.line },
+  devTitle: { ...typography.caption, color: color.muted, textAlign: 'center' },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: color.canvas },
 });
