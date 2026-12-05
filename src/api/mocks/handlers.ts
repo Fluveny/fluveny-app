@@ -2,7 +2,7 @@
 // qualquer base (EXPO_PUBLIC_API_URL), e `{param}` do OpenAPI vira `:param`.
 import { http, HttpResponse, type HttpHandler } from 'msw';
 
-import { MOCK_CREATED, MOCK_METHODS, MOCK_NO_CONTENT, MockProblem, mockRoutes, problemBody } from './routes';
+import { MOCK_CREATED, MOCK_METHODS, MOCK_NO_CONTENT, MockProblem, mockRoutes, MockText, problemBody } from './routes';
 
 type Resolver = (request: Request) => unknown;
 
@@ -13,8 +13,8 @@ export function mswPath(openApiPath: string): string {
 /**
  * A resposta do mock: o corpo de sucesso (com `status`, 200 por padrão; 201 nas
  * rotas de `MOCK_CREATED`), sem corpo quando o mock não devolve nada (`202`, os
- * eventos do Visitante; `204` com `noContent`, o sair da 2.3), ou o
- * problem+json de um `MockProblem`.
+ * eventos do Visitante; `204` com `noContent`, o sair da 2.3), o texto de um
+ * `MockText` (a planilha CSV, 5.1) ou o problem+json de um `MockProblem`.
  */
 export async function mockResponse(
   resolve: Resolver,
@@ -25,6 +25,7 @@ export async function mockResponse(
   try {
     const body = await resolve(request);
     if (body === undefined) return new HttpResponse(null, { status: noContent ? 204 : 202 });
+    if (body instanceof MockText) return new HttpResponse(body.body, { status, headers: { ...body.headers } });
     return HttpResponse.json(body as never, { status });
   } catch (error) {
     if (!(error instanceof MockProblem)) throw error;

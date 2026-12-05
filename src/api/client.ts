@@ -342,6 +342,43 @@ export function get<P extends GetPaths>(path: P, init?: RequestInit): Promise<Ge
   return request<GetData<P>>(path, { ...init, method: 'GET' });
 }
 
+/** Os parâmetros de query de `GET path`, como o contrato pede; `never` se a rota não tem. */
+export type GetQuery<P extends keyof paths> = paths[P] extends { get: { parameters: { query?: infer Q } } }
+  ? Exclude<Q, undefined>
+  : never;
+
+/** O caminho com a query string (`?from=…&to=…`), cada valor codificado para URL. */
+export function withQuery(path: string, query: Readonly<Record<string, string>>): string {
+  const search = new URLSearchParams(query).toString();
+  return search ? `${path}?${search}` : path;
+}
+
+/** `GET` de uma rota com query (os indicadores de uso, 5.1): `getWithQuery('/api/v1/metrics/usage', { from, to })`. */
+export function getWithQuery<P extends GetPaths>(path: P, query: GetQuery<P>, init?: RequestInit): Promise<GetData<P>> {
+  return request<GetData<P>>(withQuery(path, query as Record<string, string>), { ...init, method: 'GET' });
+}
+
+/** Corpo de arquivo (a planilha CSV, 5.1): o `Blob`; erro vira `ApiError` como em `readData`. */
+async function readBlob(response: Response, signal: AbortSignal): Promise<Blob> {
+  if (!response.ok) throw new ApiError(response.status, await problemCode(response, signal));
+  return untilAborted(response.blob(), signal);
+}
+
+/**
+ * `GET` de um arquivo (a planilha dos indicadores de uso, 5.1): o corpo como
+ * `Blob`, com `Accept` do tipo do arquivo e do problem+json.
+ */
+export function getFile(
+  path: keyof paths,
+  query: Readonly<Record<string, string>>,
+  accept: string,
+  init?: RequestInit,
+): Promise<Blob> {
+  const headers = new Headers(init?.headers);
+  headers.set('Accept', `${accept}, application/problem+json`);
+  return request<Blob>(withQuery(path, query), { ...init, method: 'GET', headers }, readBlob);
+}
+
 /** `POST` tipado pelo contrato: manda `body` como JSON e devolve o `data` da resposta 200 (ou 201). */
 export function post<P extends PostPaths>(path: P, body: PostBody<P>, init?: RequestInit): Promise<PostData<P>> {
   const headers = new Headers(init?.headers);

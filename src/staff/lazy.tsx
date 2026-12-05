@@ -94,6 +94,8 @@ export const panelAreaRoute = (area: PanelAreaKey) => suspended((screens) => scr
 export const panelPreviewRoute = () => suspended((screens) => screens.PanelPreview, {});
 /** As Contas da equipe (4.3), só do Administrador. */
 export const panelTeamAccountsRoute = () => suspended((screens) => screens.PanelTeamAccounts, {});
+/** Os Indicadores de uso (5.1), só do Administrador. */
+export const panelUsageRoute = () => suspended((screens) => screens.PanelUsage, {});
 
 const styles = StyleSheet.create({
   center: {
