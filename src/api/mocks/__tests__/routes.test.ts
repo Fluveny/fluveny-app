@@ -286,7 +286,9 @@ describe('mocks da API', () => {
               ? SUMMARY_URL
               : path.startsWith('/api/v1/metrics/usage')
                 ? `http://mock${path}?from=2026-11-01&to=2026-11-30`
-                : `http://mock${path}`;
+                : path === '/api/v1/metrics/content'
+                  ? `http://mock${path}?unitKey=unit-1`
+                  : `http://mock${path}`;
         for (const key of keysOf(await resolve?.(new Request(url, init)))) {
           if (secrets.has(key)) leaked.push(`${method.toUpperCase()} ${path}: ${key}`);
         }

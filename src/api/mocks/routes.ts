@@ -123,6 +123,13 @@
 // `setMockUsageEmpty(true)` zera os números; `forceMockUsage(code)` faz as duas
 // rotas responderem o erro.
 //
+// Indicadores de conteúdo (5.2): `GET /metrics/content?unitKey=` com a sessão
+// de qualquer conta da equipe (401 sem ela, 403 com a do Aluno); `unitKey`
+// vazio, 400 `VALIDATION_FAILED`. A `unit-1` tem números fixos para quatro
+// Atividades da Versão publicada da Prévia e a `pv-old-key`, que saiu dela; as
+// outras Atividades ficam sem eventos. `setMockContentEmpty(true)` devolve a
+// lista vazia; `forceMockContent(problem)` faz a rota responder o erro.
+//
 // Painel (2.5): `GET /students/me/dashboard` é calculado, a cada leitura, dos
 // registros do Aluno da sessão (401 sem ela): a `unit-1` com o `stage-1` e o
 // `choice-variants` (cada um `COMPLETED` com todas as Atividades registradas;
@@ -2530,6 +2537,8 @@ export function resetMockStudents() {
   forcedDeletion = null;
   forcedUsage = null;
   usageEmpty = false;
+  forcedContent = null;
+  contentEmpty = false;
 }
 
 /** Força a resposta da exclusão da conta: `503 ACCOUNT_DELETION_FAILED`, `404 NOT_FOUND` ou nada. */
@@ -3021,6 +3030,88 @@ function mockUsageCsv(usage: MockUsage): string {
   for (const { score, count } of usage.survey.confidence) lines.push(`Confiança: respostas com nota ${score};${count}`);
   for (const { score, count } of usage.survey.overall) lines.push(`Nota geral: respostas com nota ${score};${count}`);
   return `\uFEFF${lines.map((line) => `${line}\r\n`).join('')}`;
+}
+
+// Indicadores de conteúdo (5.2).
+
+type MockContentActivity = components['schemas']['ContentActivityIndicators'];
+
+let forcedContent: { status: number; code: string } | null = null;
+let contentEmpty = false;
+
+/** Faz a rota de indicadores de conteúdo responder o erro (`null` desfaz). */
+export function forceMockContent(problem: { status: number; code: string } | null) {
+  forcedContent = problem;
+}
+
+/** A Unidade sem eventos: a lista vazia. */
+export function setMockContentEmpty(on: boolean) {
+  contentEmpty = on;
+}
+
+function mockContentActivity(
+  activityKey: string,
+  activityType: string,
+  started: number,
+  numbers: Partial<MockContentActivity>,
+): MockContentActivity {
+  return {
+    activityKey,
+    activityType,
+    started,
+    firstCompletions: 0,
+    averageResultPct: null,
+    firstAttemptErrorPct: null,
+    abandonmentPct: null,
+    extraHelpPct: null,
+    cantSpeakPct: null,
+    ...numbers,
+  };
+}
+
+/** Os números fixos da `unit-1`, na ordem de `activityKey`, como a API. */
+export const MOCK_CONTENT_ACTIVITIES: readonly MockContentActivity[] = [
+  mockContentActivity('pv-about-you', 'choice', 8, {
+    firstCompletions: 7,
+    averageResultPct: 71.4,
+    firstAttemptErrorPct: 42.9,
+    abandonmentPct: 12.5,
+    extraHelpPct: 0,
+  }),
+  mockContentActivity('pv-gaps', 'gaps', 7, {
+    firstCompletions: 5,
+    averageResultPct: 60,
+    firstAttemptErrorPct: 80,
+    abandonmentPct: 28.6,
+    extraHelpPct: 0,
+  }),
+  mockContentActivity('pv-greeting', 'choice', 10, {
+    firstCompletions: 10,
+    averageResultPct: 95,
+    firstAttemptErrorPct: 10,
+    abandonmentPct: 0,
+    extraHelpPct: 0,
+  }),
+  mockContentActivity('pv-old-key', 'speech', 3, {
+    firstCompletions: 3,
+    averageResultPct: 100,
+    firstAttemptErrorPct: 0,
+    abandonmentPct: 0,
+    extraHelpPct: 0,
+    cantSpeakPct: 66.7,
+  }),
+  // Iniciada só por Visitantes: a linha existe, sem números de Aluno.
+  mockContentActivity('pv-thanks', 'choice', 0, {}),
+];
+
+function mockContentIndicators(request: Request) {
+  mockStaffOf(request);
+  if (forcedContent) throw new MockProblem(forcedContent.status, forcedContent.code);
+  // Como a API: o `unitKey` volta como veio (sem aparar), e vazio ou só espaços é 400.
+  const unitKey = new URL(request.url, 'http://mock').searchParams.get('unitKey') ?? '';
+  if (unitKey.trim() === '') throw new MockProblem(400, 'VALIDATION_FAILED');
+  const activities = unitKey === 'unit-1' && !contentEmpty ? [...MOCK_CONTENT_ACTIVITIES] : [];
+  return { data: { unitKey, activities } };
 }
 
 /** A conta da equipe pelo `id` do caminho (`/team/accounts/{id}/...`). */
@@ -3865,6 +3956,9 @@ export const mockRoutes: MockRoutes = {
   },
   '/api/v1/metrics/usage': {
     get: (request) => ({ data: mockUsage(mockUsagePeriod(request)) }),
+  },
+  '/api/v1/metrics/content': {
+    get: mockContentIndicators,
   },
   '/api/v1/metrics/usage/export': {
     get: (request) => {
