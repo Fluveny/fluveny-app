@@ -38,7 +38,7 @@ import {
   sortRows,
   type ContentRow,
 } from '../staff/content';
-import { screensImport } from '../staff/lazy';
+import { forgetLoadedScreens, screensImport } from '../staff/lazy';
 import { EXPORT_LABEL, NO_EVENTS, sortLabel, UNIT_LABEL } from '../staff/PanelContent';
 import type { PreviewUnit, PreviewVersion } from '../staff/preview';
 import { EMAIL_FIELD, PANEL_SIGN_IN_TITLE, PASSWORD_FIELD, SIGN_IN_LABEL } from '../staff/PanelSignIn';
@@ -168,6 +168,7 @@ beforeEach(() => {
   clearVisitorCache();
   resetMockStudents();
   screensImport.load = loadScreens;
+  forgetLoadedScreens();
   override = {};
   sent.length = 0;
   saved = [];
