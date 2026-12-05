@@ -22,6 +22,7 @@ import {
   MOCK_STAFF_PASSWORD,
   mockRoutes,
   resetMockStudents,
+  seedMockAccount,
   setMockContentEmpty,
 } from '../api/mocks/routes';
 import { AppProviders, createQueryClient } from '../AppProviders';
@@ -29,14 +30,17 @@ import { forgetCachedSession } from '../auth/session';
 import {
   contentCsv,
   contentFilename,
+  contentRows,
   METRIC_COLUMNS,
   nextSort,
+  publishedVersionId,
   REMOVED_LABEL,
   sortRows,
   type ContentRow,
 } from '../staff/content';
 import { screensImport } from '../staff/lazy';
 import { EXPORT_LABEL, NO_EVENTS, sortLabel, UNIT_LABEL } from '../staff/PanelContent';
+import type { PreviewUnit, PreviewVersion } from '../staff/preview';
 import { EMAIL_FIELD, PANEL_SIGN_IN_TITLE, PASSWORD_FIELD, SIGN_IN_LABEL } from '../staff/PanelSignIn';
 import { RETRY_LABEL } from '../staff/PanelShell';
 import { clearSessionEnded } from '../staff/staff';
@@ -282,13 +286,33 @@ describe('Indicadores de conteúdo (5.2)', () => {
     expect(rowKeys().at(-1)).toBe('pv-old-key');
   });
 
-  it('a API do mock barra o Aluno e quem não tem sessão, e recusa unitKey vazio (400)', async () => {
+  it('a API do mock barra quem não tem sessão (401) e o Aluno (403), como a API', async () => {
     await openApp('/painel/entrar');
     let response = await fetch(`https://api.exemplo.test${CONTENT}?unitKey=unit-1`);
     expect(response.status).toBe(401);
+    seedMockAccount('aluno@exemplo.test', 'senha1234');
+    const login = await fetch('https://api.exemplo.test/api/v1/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Fluveny-Client': 'web' },
+      body: JSON.stringify({ email: 'aluno@exemplo.test', password: 'senha1234' }),
+    });
+    expect(login.status).toBe(200);
+    response = await fetch(`https://api.exemplo.test${CONTENT}?unitKey=unit-1`, {
+      headers: { 'X-Fluveny-Client': 'web' },
+    });
+    expect(response.status).toBe(403);
+  });
+
+  it('a API do mock recusa unitKey vazio ou só com espaços (400) e devolve a chave sem aparar', async () => {
+    await openApp('/painel/entrar');
     await signIn(CREATOR);
-    response = await fetch(`https://api.exemplo.test${CONTENT}?unitKey=`);
-    expect(response.status).toBe(400);
+    for (const unitKey of ['', '%20%20']) {
+      const response = await fetch(`https://api.exemplo.test${CONTENT}?unitKey=${unitKey}`);
+      expect(response.status).toBe(400);
+    }
+    const response = await fetch(`https://api.exemplo.test${CONTENT}?unitKey=unit-1%20`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ data: { unitKey: 'unit-1 ', activities: [] } });
   });
 });
 
@@ -333,5 +357,45 @@ describe('ordenação e planilha (5.2)', () => {
     expect(csv).toContain('\r\n1;1;choice;x;1;12,5;12,5;;;\r\n');
     expect(csv).toContain('\r\nRemovida;;choice;old;1;;;;;\r\n');
     expect(contentFilename('unit-1')).toBe('indicadores-de-conteudo-unit-1.csv');
+  });
+
+  it('duas Versões: as linhas seguem a publicada, não a candidata mais recente', () => {
+    const unit = {
+      unitKey: 'unit-1',
+      order: 1,
+      title: 'Unit 1',
+      // A candidata vem primeiro (mais recente).
+      versions: [
+        { versionId: 'sha256:candidata', createdAt: '2026-12-04T13:00:00Z', published: false },
+        { versionId: 'sha256:publicada', createdAt: '2026-12-01T12:00:00Z', published: true },
+      ],
+    } as PreviewUnit;
+    expect(publishedVersionId(unit)).toBe('sha256:publicada');
+    // Sem publicada, a mais recente (como a Prévia abre).
+    expect(publishedVersionId({ ...unit, versions: [unit.versions[0]!] })).toBe('sha256:candidata');
+
+    const version = (versionId: string, keys: string[]) =>
+      ({
+        versionId,
+        stages: [
+          { stageKey: 's1', title: 'S1', activities: keys.map((activityKey) => ({ activityKey, type: 'choice' })) },
+        ],
+      }) as unknown as PreviewVersion;
+    const versions = {
+      'sha256:publicada': version('sha256:publicada', ['a', 'b']),
+      'sha256:candidata': version('sha256:candidata', ['a', 'nova', 'b']),
+    };
+    const data = {
+      unitKey: 'unit-1',
+      activities: [row('a', 10).numbers!, row('nova', 20).numbers!],
+    };
+    const rows = contentRows(versions[publishedVersionId(unit) as keyof typeof versions], data);
+    expect(rows.map((r) => [r.activityKey, r.stage, r.position, r.removed])).toEqual([
+      ['a', 1, 1, false],
+      ['b', 1, 2, false],
+      // Só na candidata: com eventos, mas fora da publicada.
+      ['nova', null, null, true],
+    ]);
+    expect(rows[1]!.numbers).toBeNull();
   });
 });

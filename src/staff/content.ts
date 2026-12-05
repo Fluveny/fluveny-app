@@ -183,7 +183,7 @@ export function contentCsv(rows: readonly ContentRow[]): string {
       ...METRIC_COLUMNS.map((column) => csvMetric(row, column)),
     ]);
   }
-  return `﻿${lines.map((cells) => `${cells.map(csvCell).join(';')}\r\n`).join('')}`;
+  return `\uFEFF${lines.map((cells) => `${cells.map(csvCell).join(';')}\r\n`).join('')}`;
 }
 
 /** Gera a planilha no navegador e a salva; nada vai à API. */

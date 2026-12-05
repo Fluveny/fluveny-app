@@ -3107,8 +3107,9 @@ export const MOCK_CONTENT_ACTIVITIES: readonly MockContentActivity[] = [
 function mockContentIndicators(request: Request) {
   mockStaffOf(request);
   if (forcedContent) throw new MockProblem(forcedContent.status, forcedContent.code);
-  const unitKey = new URL(request.url, 'http://mock').searchParams.get('unitKey')?.trim() ?? '';
-  if (!unitKey) throw new MockProblem(400, 'VALIDATION_FAILED');
+  // Como a API: o `unitKey` volta como veio (sem aparar), e vazio ou só espaços é 400.
+  const unitKey = new URL(request.url, 'http://mock').searchParams.get('unitKey') ?? '';
+  if (unitKey.trim() === '') throw new MockProblem(400, 'VALIDATION_FAILED');
   const activities = unitKey === 'unit-1' && !contentEmpty ? [...MOCK_CONTENT_ACTIVITIES] : [];
   return { data: { unitKey, activities } };
 }
