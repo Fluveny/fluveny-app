@@ -256,6 +256,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/metrics/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Os indicadores de uso do período, só de events: cadastros, Visitantes, Progresso, Fala, pesquisa e as métricas de sucesso SM-1 a SM-6. Alunos ativos olham os 7 dias até o fim do período; SM-1 e SM-4 olham os eventos até 30 e 7 dias depois de cada cadastro. Porcentagens e médias com uma casa, nulas com denominador zero. Sem eventos, contagens zero e porcentagens e médias nulas. O período são dias de America/Sao_Paulo, from e to inclusivos (AAAA-MM-DD): from depois de to, to depois de hoje, mais de 366 dias ou data inválida: 400 VALIDATION_FAILED. Só ADMIN: sem sessão, 401; outro papel, 403. */
+        get: operations["getUsageIndicators"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/metrics/usage/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A planilha CSV dos indicadores de uso do período (UTF-8 com BOM, separador ;, vírgula decimal): uma linha com o período e linhas indicador;valor com os rótulos da tela, mais a distribuição das notas da pesquisa. Sem e-mail, nome nem identificador. O período são dias de America/Sao_Paulo, from e to inclusivos (AAAA-MM-DD): from depois de to, to depois de hoje, mais de 366 dias ou data inválida: 400 VALIDATION_FAILED. Só ADMIN: sem sessão, 401; outro papel, 403. */
+        get: operations["exportUsageIndicators"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff/me": {
         parameters: {
             query?: never;
@@ -853,6 +887,10 @@ export interface components {
         };
         ApiResponseUnitVersionPublication: {
             data: components["schemas"]["UnitVersionPublication"];
+            message?: string;
+        };
+        ApiResponseUsageIndicators: {
+            data: components["schemas"]["UsageIndicators"];
             message?: string;
         };
         ApiResponseVoid: {
@@ -2013,6 +2051,78 @@ export interface components {
              */
             pronounSet?: "HE" | "SHE" | "THEY" | null;
         };
+        UsageIndicators: {
+            /** Format: date */
+            activeFrom: string;
+            /** Format: date */
+            from: string;
+            progress: components["schemas"]["UsageProgress"];
+            registrations: components["schemas"]["UsageRegistrations"];
+            speech: components["schemas"]["UsageSpeech"];
+            successMetrics: components["schemas"]["UsageSuccessMetrics"];
+            survey: components["schemas"]["UsageSurvey"];
+            /** Format: date */
+            to: string;
+            visitors: components["schemas"]["UsageVisitors"];
+        };
+        UsageProgress: {
+            /** Format: int64 */
+            activeStudents: number;
+            /** Format: double */
+            averageActivityDays: number | null;
+            /** Format: int64 */
+            stageCompletions: number;
+            /** Format: int64 */
+            unitCompletions: number;
+        };
+        UsageRegistrations: {
+            /** Format: int64 */
+            fromVisitor: number;
+            /** Format: int64 */
+            students: number;
+        };
+        UsageScoreCount: {
+            /** Format: int64 */
+            count: number;
+            /** Format: int32 */
+            score: number;
+        };
+        UsageSpeech: {
+            /** Format: int64 */
+            answered: number;
+            /** Format: int64 */
+            skipped: number;
+        };
+        UsageSuccessMetrics: {
+            /** Format: double */
+            sm1UnitWithin30DaysPct: number | null;
+            /** Format: double */
+            sm2VisitorConversionPct: number | null;
+            /** Format: int64 */
+            sm3Registrations: number;
+            /** Format: double */
+            sm4ReturnPct: number | null;
+            /** Format: double */
+            sm5SpeechAnsweredPct: number | null;
+            /** Format: double */
+            sm6ConfidencePct: number | null;
+        };
+        UsageSurvey: {
+            /** Format: double */
+            averageConfidence: number | null;
+            /** Format: double */
+            averageOverall: number | null;
+            confidence: components["schemas"]["UsageScoreCount"][];
+            overall: components["schemas"]["UsageScoreCount"][];
+            /** Format: int64 */
+            responses: number;
+        };
+        UsageVisitors: {
+            /** Format: int64 */
+            sessions: number;
+            /** Format: int64 */
+            stage1Completions: number;
+        };
         UsefulExpressionContent: {
             examples: components["schemas"]["ContentText"][];
             expressionKey: string;
@@ -2469,6 +2579,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseMeta"];
+                };
+            };
+        };
+    };
+    getUsageIndicators: {
+        parameters: {
+            query: {
+                /** @description O primeiro dia (AAAA-MM-DD). */
+                from: string;
+                /** @description O último dia, inclusivo (AAAA-MM-DD). */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseUsageIndicators"];
+                };
+            };
+        };
+    };
+    exportUsageIndicators: {
+        parameters: {
+            query: {
+                /** @description O primeiro dia (AAAA-MM-DD). */
+                from: string;
+                /** @description O último dia, inclusivo (AAAA-MM-DD). */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A planilha, como anexo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
         };
