@@ -58,6 +58,8 @@ export const COPY_FAILED = 'Não foi possível copiar. Selecione o hash e copie.
 export const NO_VERSIONS = 'Nenhuma Versão para mostrar neste ambiente.';
 export const UNIT_END = 'Fim da Unidade. Nada foi salvo.';
 export const RESTART_LABEL = 'RECOMEÇAR';
+/** A Versão sem nenhuma Atividade (a Unidade "em breve", 3.8). [ASSUMPTION: copy] */
+export const NO_STAGES = 'Esta Unidade ainda não tem Estágios. Para o Aluno, ela aparece como "em breve".';
 
 const PRONOUNS: readonly Pronoun[] = ['he', 'she', 'they'];
 
@@ -292,6 +294,13 @@ function VersionPreview({ versionId, store }: { versionId: string; store: Visito
     );
   }
   const data = version.data;
+  if (!data.stages.some((stage) => stage.activities.length > 0)) {
+    return (
+      <View style={styles.empty} testID="preview-no-stages">
+        <Text style={styles.body}>{NO_STAGES}</Text>
+      </View>
+    );
+  }
   const position = chosen ?? nextPosition(data, BEFORE_START);
   const stage = position ? data.stages[position.stage] : undefined;
   const activity = position ? stage?.activities[position.activity] : undefined;
@@ -347,45 +356,70 @@ function ActivityList({
   onJump: (position: Position) => void;
 }) {
   const context = useVisitorContext();
+  // A lista tem a altura do player e rola sozinha: escolher uma Atividade no fim dela não tira o
+  // player da tela.
   return (
-    <View style={styles.list} role="list" accessibilityLabel={LIST_LABEL} testID="preview-list">
-      <Text style={styles.label}>{LIST_LABEL}</Text>
-      {version.stages.map((stage, stageIndex) => (
-        <View key={stage.stageKey} style={styles.stage}>
-          <Text style={styles.stageTitle} accessibilityRole="header">
-            {`${stageIndex + 1}. ${plain(stage.title, context)}`}
-          </Text>
-          {stage.activities.map((activity, activityIndex) => {
-            const current = position?.stage === stageIndex && position.activity === activityIndex;
-            const title = plain(activity.title, context) || activity.activityKey;
-            // O `aria-current` vai direto ao DOM no react-native-web; o Enter e o Espaço do botão também
-            // são dele (o `Pressable` do react-native-web chama o `onPress`).
-            const currentProps: Record<string, unknown> = current ? { 'aria-current': 'step' } : {};
-            return (
-              <View key={activity.activityKey} role="listitem" testID={`preview-item-${activity.activityKey}`}>
-                <Pressable
-                  {...focusRingProps()}
-                  {...currentProps}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Estágio ${stageIndex + 1}, Atividade ${activityIndex + 1}: ${title}`}
-                  onPress={() => onJump({ stage: stageIndex, activity: activityIndex })}
-                  style={[styles.item, current ? styles.itemCurrent : null]}
-                  testID={`preview-activity-${activity.activityKey}`}
+    <ScrollView style={styles.listScroll} testID={LIST_SCROLL_ID}>
+      <View style={styles.list} role="list" accessibilityLabel={LIST_LABEL} testID="preview-list">
+        <Text style={styles.label}>{LIST_LABEL}</Text>
+        {version.stages.map((stage, stageIndex) => (
+          <View key={stage.stageKey} style={styles.stage}>
+            <Text style={styles.stageTitle} accessibilityRole="header">
+              {`${stageIndex + 1}. ${plain(stage.title, context)}`}
+            </Text>
+            {stage.activities.map((activity, activityIndex) => {
+              const current = position?.stage === stageIndex && position.activity === activityIndex;
+              const title = plain(activity.title, context) || activity.activityKey;
+              // O `aria-current` vai direto ao DOM no react-native-web; o Enter e o Espaço do botão também
+              // são dele (o `Pressable` do react-native-web chama o `onPress`).
+              const currentProps: Record<string, unknown> = current ? { 'aria-current': 'step' } : {};
+              return (
+                <View
+                  key={activity.activityKey}
+                  ref={current ? revealCurrent : undefined}
+                  role="listitem"
+                  testID={`preview-item-${activity.activityKey}`}
                 >
-                  <Text style={[styles.itemText, current ? styles.itemTextCurrent : null]}>
-                    {`${activityIndex + 1}. ${title}`}
-                  </Text>
-                </Pressable>
-              </View>
-            );
-          })}
-        </View>
-      ))}
-    </View>
+                  <Pressable
+                    {...focusRingProps()}
+                    {...currentProps}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Estágio ${stageIndex + 1}, Atividade ${activityIndex + 1}: ${title}`}
+                    onPress={() => onJump({ stage: stageIndex, activity: activityIndex })}
+                    style={[styles.item, current ? styles.itemCurrent : null]}
+                    testID={`preview-activity-${activity.activityKey}`}
+                  >
+                    <Text style={[styles.itemText, current ? styles.itemTextCurrent : null]}>
+                      {`${activityIndex + 1}. ${title}`}
+                    </Text>
+                  </Pressable>
+                </View>
+              );
+            })}
+          </View>
+        ))}
+      </View>
+    </ScrollView>
   );
 }
 
 const noop = () => {};
+const LIST_SCROLL_ID = 'preview-list-scroll';
+
+/**
+ * Traz o item atual para a área visível da lista quando o CONTINUAR do player avança. No web, o
+ * `View` é o elemento do DOM. Mexe só na rolagem da lista: o `scrollIntoView` rolaria também a
+ * página (trocar de Unidade levava a página até a primeira Atividade).
+ */
+function revealCurrent(node: object | null) {
+  const element = node as unknown as HTMLElement | null;
+  const list = element?.closest?.<HTMLElement>(`[data-testid="${LIST_SCROLL_ID}"]`);
+  if (!element || !list) return;
+  const item = element.getBoundingClientRect();
+  const box = list.getBoundingClientRect();
+  if (item.top < box.top) list.scrollTop -= box.top - item.top;
+  else if (item.bottom > box.bottom) list.scrollTop += item.bottom - box.bottom;
+}
 
 /**
  * O mesmo player do Aluno (a moldura, o registro dos Tipos e o fluxo de
@@ -616,7 +650,15 @@ const styles = StyleSheet.create({
   hash: { ...typography.meta, color: color.ink, flexShrink: 1 },
   columnsScroll: { flexGrow: 0 },
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[6] },
-  list: { width: LIST_WIDTH, flexShrink: 0, gap: spacing[3] },
+  empty: {
+    padding: spacing[6],
+    borderWidth: size.border,
+    borderColor: color.line,
+    borderRadius: rounded.md,
+    backgroundColor: color.surface,
+  },
+  listScroll: { width: LIST_WIDTH, height: PLAYER_HEIGHT, flexGrow: 0, flexShrink: 0 },
+  list: { gap: spacing[3] },
   stage: { gap: spacing[1] },
   stageTitle: { ...typography.bodyStrong, color: color.ink },
   item: {
