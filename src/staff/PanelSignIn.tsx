@@ -26,6 +26,8 @@ export const EMAIL_EMPTY = 'Digite seu e-mail.';
 export const PASSWORD_EMPTY = 'Digite sua senha.';
 /** O aviso da sessão que terminou no meio do uso (decisão de 04/12). */
 export const SESSION_ENDED = 'Sua sessão terminou. Entre de novo.';
+/** O aviso da conta desativada no meio do uso (4.3, UX-DR157). */
+export const ACCOUNT_DEACTIVATED_NOTICE = 'Sua conta foi desativada.';
 
 /** O limite do contrato (`LoginRequest`). */
 const EMAIL_MAX = 254;
@@ -37,7 +39,8 @@ const PASSWORD_MAX = 256;
  * (a primeira área do papel), sem Entrar no histórico. Erro: o texto pt-BR no
  * lugar do erro, com os campos mantidos. Com sessão da equipe, vai direto ao
  * Painel. Se a sessão terminou no meio do uso (um 401), mostra o aviso até o
- * próximo envio.
+ * próximo envio: "Sua conta foi desativada." quando o 401 é
+ * `ACCOUNT_DEACTIVATED` (4.3), senão "Sua sessão terminou. Entre de novo.".
  */
 export function PanelSignIn() {
   useDocumentLang('pt-BR');
@@ -50,8 +53,17 @@ export function PanelSignIn() {
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [ended, setEnded] = useState(staffSessionEnded);
-  // O motivo vale uma vez: lido ao montar, limpo depois (fora do render, para o StrictMode).
-  useEffect(() => clearSessionEnded(), []);
+  // Cada leitura do `/staff/me` daqui pode guardar o motivo (aberta já com a sessão de uma conta
+  // desativada, ou relida ao montar): lido a cada leitura nova, e mostrado até o próximo envio.
+  const readAt = staff.isPending ? null : staff.dataUpdatedAt;
+  const [seenAt, setSeenAt] = useState<number | null>(null);
+  if (readAt !== null && readAt !== seenAt) {
+    setSeenAt(readAt);
+    const reason = staffSessionEnded();
+    if (reason && !ended) setEnded(reason);
+  }
+  // O motivo vale uma vez: limpo ao montar e depois de cada leitura, fora do render (StrictMode).
+  useEffect(() => clearSessionEnded(), [seenAt]);
   /** Dois toques no mesmo quadro passariam pelo `sending` (estado): o ref barra o segundo POST. */
   const inFlight = useRef(false);
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -70,7 +82,7 @@ export function PanelSignIn() {
     if (inFlight.current) return;
     setTried(true);
     setFailure(null);
-    setEnded(false);
+    setEnded(null);
     if (!email.trim() || !password) return;
     inFlight.current = true;
     setSending(true);
@@ -103,7 +115,7 @@ export function PanelSignIn() {
       </Text>
       {ended ? (
         <Text style={styles.notice} accessibilityRole="alert" testID="panel-signin-session-ended">
-          {SESSION_ENDED}
+          {ended === 'deactivated' ? ACCOUNT_DEACTIVATED_NOTICE : SESSION_ENDED}
         </Text>
       ) : null}
       <TextField

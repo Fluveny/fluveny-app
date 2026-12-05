@@ -11,6 +11,13 @@ export const PANEL_ERRORS: Readonly<Record<string, string>> = {
   [NETWORK_ERROR]: 'Sem conexão. Confira a internet e tente de novo.',
   TOO_MANY_REQUESTS: 'Muitas tentativas seguidas. Espere um pouco e tente de novo.',
   VALIDATION_FAILED: 'Confira o que você digitou e tente de novo.',
+  // Contas da equipe (4.3, UX-DR156).
+  EMAIL_TAKEN: 'Já existe uma conta com este e-mail.',
+  LAST_ACTIVE_ADMIN: 'Não é possível desativar o último Administrador ativo.',
+  SELF_DEACTIVATION: 'Você não pode desativar a própria conta.',
+  // [ASSUMPTION: copy] A conta mudou por fora (desativada, reativada ou inexistente): a lista é relida.
+  NOT_FOUND: 'Esta conta mudou enquanto você olhava. A lista foi atualizada.',
+  ACCESS_DENIED: 'Só o Administrador pode fazer isso.',
 };
 
 export const PANEL_GENERIC_ERROR = 'Algo deu errado do nosso lado. Tente de novo em instantes.';
