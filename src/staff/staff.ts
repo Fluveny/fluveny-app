@@ -18,12 +18,22 @@ export const LOGOUT_PATH = '/api/v1/auth/logout';
 export type StaffProfile = GetData<typeof STAFF_ME_PATH>;
 export type StaffRole = StaffProfile['role'];
 
-/** A equipe da sessão; `null` sem sessão (401) ou com a sessão de um Aluno (403). */
+/** O `code` do 401 da sessão de uma conta desativada (4.3, UX-DR157). */
+export const ACCOUNT_DEACTIVATED = 'ACCOUNT_DEACTIVATED';
+
+/**
+ * A equipe da sessão; `null` sem sessão (401) ou com a sessão de um Aluno
+ * (403). O 401 `ACCOUNT_DEACTIVATED` (a conta foi desativada) guarda o motivo
+ * para Entrar mostrar o aviso, também quando a página abre já assim.
+ */
 export async function fetchStaff(signal?: AbortSignal): Promise<StaffProfile | null> {
   try {
     return await get(STAFF_ME_PATH, { signal });
   } catch (error) {
-    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) return null;
+    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+      if (error.status === 401 && error.code === ACCOUNT_DEACTIVATED) endReason = 'deactivated';
+      return null;
+    }
     throw error;
   }
 }
@@ -44,6 +54,7 @@ export function useStaff() {
  */
 export async function signInStaff(client: QueryClient, email: string, password: string): Promise<StaffProfile> {
   const { staff } = await post(STAFF_LOGIN_PATH, { email: email.trim(), password });
+  clearSessionEnded();
   await client.cancelQueries({ queryKey: ['student'] });
   client.removeQueries({ queryKey: ['student'] });
   client.setQueryData(STAFF_QUERY_KEY, staff);
@@ -61,19 +72,26 @@ export async function signOutStaff(client: QueryClient): Promise<void> {
   } catch (error) {
     if (!(error instanceof ApiError && error.status === 401)) throw error;
   }
+  clearSessionEnded();
   forgetStaff(client);
 }
 
-/** O motivo da volta a Entrar: a sessão terminou no meio do uso (um 401). */
-let sessionEnded = false;
+/**
+ * Por que a página logada voltou a Entrar: `session`, a sessão terminou no meio
+ * do uso (um 401); `deactivated`, a conta foi desativada (o 401
+ * `ACCOUNT_DEACTIVATED`, 4.3). `null`: Entrar sem aviso.
+ */
+export type StaffSessionEnd = 'session' | 'deactivated';
 
-/** Se a sessão terminou no meio do uso; Entrar mostra o aviso e o limpa (`clearSessionEnded`). */
-export function staffSessionEnded(): boolean {
-  return sessionEnded;
+let endReason: StaffSessionEnd | null = null;
+
+/** O motivo da volta a Entrar; Entrar mostra o aviso e o limpa (`clearSessionEnded`). */
+export function staffSessionEnded(): StaffSessionEnd | null {
+  return endReason;
 }
 
 export function clearSessionEnded() {
-  sessionEnded = false;
+  endReason = null;
 }
 
 /** Esquece a equipe e o cache do Painel, sem falar com a API. */
@@ -86,18 +104,22 @@ export function forgetStaff(client: QueryClient) {
 /**
  * Um 401 de sessão em qualquer chamada do Painel (a sessão venceu ou foi
  * encerrada): esquece a equipe, e a página logada volta a Entrar, com o aviso
- * "Sua sessão terminou. Entre de novo." (decisão de 04/12). Montado só
- * nas páginas logadas do Painel (`PanelShell`).
+ * "Sua sessão terminou. Entre de novo." (decisão de 04/12) ou, com o `code`
+ * `ACCOUNT_DEACTIVATED`, "Sua conta foi desativada." (4.3, UX-DR157). Montado
+ * só nas páginas logadas do Painel (`PanelShell`).
  */
 export function useStaffSessionExpiry() {
   const client = useQueryClient();
   useEffect(
     () =>
-      onUnauthenticated(() => {
+      onUnauthenticated((error) => {
+        const deactivated = error.code === ACCOUNT_DEACTIVATED;
         // O 401 do próprio `/staff/me` já resolve `null`: só age com a equipe no cache.
         if (client.getQueryData(STAFF_QUERY_KEY)) {
-          sessionEnded = true;
+          endReason = deactivated ? 'deactivated' : 'session';
           forgetStaff(client);
+        } else if (deactivated) {
+          endReason = 'deactivated';
         }
       }),
     [client],

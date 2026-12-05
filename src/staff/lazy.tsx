@@ -90,6 +90,8 @@ export const panelForgotPasswordRoute = () => suspended((screens) => screens.Pan
 export const panelRootRoute = () => suspended((screens) => screens.PanelRoot, {});
 /** Uma área logada do Painel. */
 export const panelAreaRoute = (area: PanelAreaKey) => suspended((screens) => screens.PanelShell, { area });
+/** As Contas da equipe (4.3), só do Administrador. */
+export const panelTeamAccountsRoute = () => suspended((screens) => screens.PanelTeamAccounts, {});
 
 const styles = StyleSheet.create({
   center: {

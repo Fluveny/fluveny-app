@@ -180,6 +180,9 @@ describe('mocks da API', () => {
         if (path === '/api/v1/auth/password-reset') continue;
         // A definição de senha da equipe (4.1) também: os testes dela estão abaixo.
         if (path === '/api/v1/auth/password-setup') continue;
+        // Desativar e reativar da equipe (4.3) respondem sem corpo e pedem um `id`: os testes deles são os do App.
+        if (path === '/api/v1/team/accounts/{id}/deactivate' || path === '/api/v1/team/accounts/{id}/reactivate')
+          continue;
         // As rotas da Conta (2.9, 2.10), o avatar (3.2) e o swipe (3.4) respondem sem corpo e pedem senha, token ou escolhas: os testes delas são os do App.
         if (
           [
@@ -259,11 +262,21 @@ describe('mocks da API', () => {
                                       password: MOCK_STAFF_PASSWORD,
                                     }),
                                   }
-                                : path === '/api/v1/auth/logout'
-                                  ? { method: 'POST', headers: { 'X-Fluveny-Client': 'web' } }
-                                  : path === '/api/v1/auth/password-recovery'
-                                    ? { method: 'POST', body: JSON.stringify({ email: 'antes@exemplo.test' }) }
-                                    : undefined;
+                                : path === '/api/v1/team/accounts' && method === 'post'
+                                  ? {
+                                      method: 'POST',
+                                      headers: { 'X-Fluveny-Client': 'web' },
+                                      body: JSON.stringify({
+                                        name: 'Equipe',
+                                        email: 'equipe@fluveny.local',
+                                        role: 'CONTENT_CREATOR',
+                                      }),
+                                    }
+                                  : path === '/api/v1/auth/logout'
+                                    ? { method: 'POST', headers: { 'X-Fluveny-Client': 'web' } }
+                                    : path === '/api/v1/auth/password-recovery'
+                                      ? { method: 'POST', body: JSON.stringify({ email: 'antes@exemplo.test' }) }
+                                      : undefined;
         const url =
           path === UNIT_SUMMARY_ROUTE
             ? UNIT_SUMMARY_URL
