@@ -34,8 +34,10 @@ import {
   COUNTRY_FIELD,
   NAME_FIELD,
   NO_ANSWERS,
+  NO_STAGES,
   nextPosition,
   PREVIEW_BAND,
+  RESTART_LABEL,
   UNIT_END,
 } from '../staff/PanelPreview';
 import { answerItems, previewChoicesOf, shortHash, versionLabel } from '../staff/preview';
@@ -199,7 +201,7 @@ describe('Prévia de uma Versão de Unidade (4.4)', () => {
   it('largura: o Painel largo sem o limite de 1200 px e as três colunas numa área que rola na horizontal', async () => {
     await openPreview();
     // O Jest não mede layout; a conta (240 + 24 + 440 + 24 + 320 = 1048 px) foi conferida no navegador.
-    expect(StyleSheet.flatten(screen.getByTestId('panel-frame').props.style).maxWidth).toBe('100%');
+    expect(StyleSheet.flatten(screen.getByTestId('panel-content').props.contentContainerStyle).maxWidth).toBe('100%');
     const scroll = screen.getByTestId('preview-scroll');
     expect(scroll.props.horizontal).toBe(true);
     expect(within(scroll).getByTestId('preview-side')).toBeTruthy();
@@ -218,6 +220,23 @@ describe('Prévia de uma Versão de Unidade (4.4)', () => {
       json({ code: 'UNIT_VERSION_NOT_FOUND' }, 404);
     await openPreview(false);
     expect(await screen.findByText('Versão não encontrada.')).toBeTruthy();
+  });
+
+  it('Versão sem Estágios (Unidade "em breve"): o aviso no lugar da lista, do player e das escolhas', async () => {
+    const path = `/api/v1/admin/preview/versions/${encodeURIComponent(MOCK_PREVIEW_PUBLISHED)}`;
+    override[`GET ${path}`] = async () => {
+      const resolve = routes[routeOf(path)!]!.get!;
+      const real = (await (await mockResponse(resolve, new Request(`http://api.test${path}`), 200, false)).json()) as {
+        data: Record<string, unknown>;
+      };
+      return json({ data: { ...real.data, stages: [] } });
+    };
+    await openPreview(false);
+    expect(await screen.findByText(NO_STAGES)).toBeTruthy();
+    expect(screen.queryByTestId('preview-list')).toBeNull();
+    expect(screen.queryByTestId('preview-player')).toBeNull();
+    expect(screen.queryByText(UNIT_END)).toBeNull();
+    expect(screen.queryByText(RESTART_LABEL)).toBeNull();
   });
 
   it('pular: o 3º Estágio, 2ª Atividade abre no player e fica marcada na lista', async () => {

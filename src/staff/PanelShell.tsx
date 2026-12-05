@@ -70,9 +70,10 @@ export function PanelShell({
 }
 
 /**
- * O layout logado (UX-DR152): até 1200 px, a navegação lateral fixa de 240 px
- * à esquerda (logo, as áreas do papel, o nome, o papel e SAIR) e o conteúdo
- * com margens de 32 px (`wide`: sem o limite de largura). A área atual fica marcada (`aria-current`). Na ordem
+ * O layout logado (UX-DR152): a navegação lateral fixa de 240 px, colada à
+ * esquerda da janela (logo, as áreas do papel, o nome, o papel e SAIR), e o
+ * conteúdo com margens de 32 px, até 1200 px somando a navegação (`wide`: sem
+ * o limite de largura). A área atual fica marcada (`aria-current`). Na ordem
  * do Tab: a navegação, depois o conteúdo.
  */
 function PanelLayout({
@@ -88,7 +89,7 @@ function PanelLayout({
 }) {
   return (
     <View style={styles.page} testID="panel-page">
-      <View style={[styles.frame, wide ? styles.frameWide : null]} testID="panel-frame">
+      <View style={styles.frame} testID="panel-frame">
         <View style={styles.nav} accessibilityRole="navigation" accessibilityLabel={NAV_LABEL} testID="panel-nav">
           <View style={styles.logo}>
             <Logo width={140} />
@@ -101,7 +102,11 @@ function PanelLayout({
           <View style={styles.grow} />
           <SignOut staff={staff} />
         </View>
-        <ScrollView style={styles.content} contentContainerStyle={styles.contentInner} testID="panel-content">
+        <ScrollView
+          style={styles.content}
+          contentContainerStyle={[styles.contentInner, wide ? styles.contentWide : null]}
+          testID="panel-content"
+        >
           <Text style={styles.title} accessibilityRole="header">
             {current.title}
           </Text>
@@ -194,10 +199,9 @@ function SignOut({ staff }: { staff: StaffProfile }) {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, alignItems: 'center', backgroundColor: color.canvas },
-  frame: { flex: 1, flexDirection: 'row', width: '100%', maxWidth: layout.panelMax },
-  // `undefined` não desfaz o `maxWidth` no react-native-web (o estilo anterior fica); 100% desfaz.
-  frameWide: { maxWidth: '100%' },
+  page: { flex: 1, backgroundColor: color.canvas },
+  // A navegação fica colada à esquerda em qualquer largura; só o conteúdo tem limite.
+  frame: { flex: 1, flexDirection: 'row', width: '100%' },
   nav: {
     width: layout.panelNav,
     flexShrink: 0,
@@ -225,7 +229,15 @@ const styles = StyleSheet.create({
   role: { ...typography.meta, color: color.mutedStrong },
   failure: { ...typography.caption, color: color.redDk },
   content: { flex: 1 },
-  contentInner: { padding: layout.panelMargin, gap: spacing[4] },
+  // Até 1200 px com a navegação: o conteúdo para em 1200 − 240, alinhado à navegação.
+  contentInner: {
+    width: '100%',
+    maxWidth: layout.panelMax - layout.panelNav,
+    padding: layout.panelMargin,
+    gap: spacing[4],
+  },
+  // `undefined` não desfaz o `maxWidth` no react-native-web (o estilo anterior fica); 100% desfaz.
+  contentWide: { maxWidth: '100%' },
   title: { ...typography.h1, color: color.ink },
   body: { ...typography.body, color: color.mutedStrong },
   status: {

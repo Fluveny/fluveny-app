@@ -209,7 +209,8 @@ export function DialogueActivity({ activity, versionId, setFooter, advance }: Ac
             value={name}
             onChangeText={setNameDraft}
             maxLength={NAME_MAX}
-            autoFocus
+            // Na Prévia do Painel, o foco automático rolaria a página do Painel até o player.
+            autoFocus={mode !== 'preview'}
             autoCapitalize="words"
             autoComplete="given-name"
             returnKeyType="done"
