@@ -18,6 +18,8 @@ export const PANEL_ERRORS: Readonly<Record<string, string>> = {
   // [ASSUMPTION: copy] A conta mudou por fora (desativada, reativada ou inexistente): a lista é relida.
   NOT_FOUND: 'Esta conta mudou enquanto você olhava. A lista foi atualizada.',
   ACCESS_DENIED: 'Só o Administrador pode fazer isso.',
+  // Prévia (4.4, UX-DR153): a Versão não existe ou não é visível neste ambiente.
+  UNIT_VERSION_NOT_FOUND: 'Versão não encontrada.',
 };
 
 export const PANEL_GENERIC_ERROR = 'Algo deu errado do nosso lado. Tente de novo em instantes.';

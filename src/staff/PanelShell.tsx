@@ -29,7 +29,16 @@ export const RETRY_LABEL = 'TENTAR DE NOVO';
  * autorização de verdade é da API. Também ouve o 401 de qualquer chamada do
  * Painel (`useStaffSessionExpiry`).
  */
-export function PanelShell({ area, children }: { area: PanelAreaKey; children?: ReactNode }) {
+export function PanelShell({
+  area,
+  wide = false,
+  children,
+}: {
+  area: PanelAreaKey;
+  /** O conteúdo pode passar de 1200 px (as três colunas da Prévia, 4.4, UX-DR153). */
+  wide?: boolean;
+  children?: ReactNode;
+}) {
   useDocumentLang('pt-BR');
   useStaffSessionExpiry();
   const staff = useStaff();
@@ -54,7 +63,7 @@ export function PanelShell({ area, children }: { area: PanelAreaKey; children?: 
   }
   if (!canSee(staff.data.role, area)) return <Redirect href={PANEL_ROOT} />;
   return (
-    <PanelLayout staff={staff.data} current={areaOf(area)}>
+    <PanelLayout staff={staff.data} current={areaOf(area)} wide={wide}>
       {children}
     </PanelLayout>
   );
@@ -63,13 +72,23 @@ export function PanelShell({ area, children }: { area: PanelAreaKey; children?: 
 /**
  * O layout logado (UX-DR152): até 1200 px, a navegação lateral fixa de 240 px
  * à esquerda (logo, as áreas do papel, o nome, o papel e SAIR) e o conteúdo
- * com margens de 32 px. A área atual fica marcada (`aria-current`). Na ordem
+ * com margens de 32 px (`wide`: sem o limite de largura). A área atual fica marcada (`aria-current`). Na ordem
  * do Tab: a navegação, depois o conteúdo.
  */
-function PanelLayout({ staff, current, children }: { staff: StaffProfile; current: PanelArea; children: ReactNode }) {
+function PanelLayout({
+  staff,
+  current,
+  wide,
+  children,
+}: {
+  staff: StaffProfile;
+  current: PanelArea;
+  wide: boolean;
+  children: ReactNode;
+}) {
   return (
     <View style={styles.page} testID="panel-page">
-      <View style={styles.frame}>
+      <View style={[styles.frame, wide ? styles.frameWide : null]} testID="panel-frame">
         <View style={styles.nav} accessibilityRole="navigation" accessibilityLabel={NAV_LABEL} testID="panel-nav">
           <View style={styles.logo}>
             <Logo width={140} />
@@ -177,6 +196,8 @@ function SignOut({ staff }: { staff: StaffProfile }) {
 const styles = StyleSheet.create({
   page: { flex: 1, alignItems: 'center', backgroundColor: color.canvas },
   frame: { flex: 1, flexDirection: 'row', width: '100%', maxWidth: layout.panelMax },
+  // `undefined` não desfaz o `maxWidth` no react-native-web (o estilo anterior fica); 100% desfaz.
+  frameWide: { maxWidth: '100%' },
   nav: {
     width: layout.panelNav,
     flexShrink: 0,
