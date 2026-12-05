@@ -256,6 +256,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/metrics/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Os indicadores de conteúdo da Unidade, só de events e sem período: uma linha por activityKey com ACTIVITY_STARTED ou ACTIVITY_COMPLETED na Unidade, de qualquer versão (inclusive Atividades que saíram da publicada), só com eventos de Alunos. Iniciaram (Alunos distintos), primeiras conclusões, Resultado médio e Erro na 1ª tentativa (das primeiras GRADED), abandono (dos que iniciaram, os cuja última Atividade iniciada é esta há 7 dias ou mais, sem concluí-la depois), Extra Help e, só na Fala, "Não posso falar agora" (das primeiras). Porcentagens e médias com uma casa, nulas com denominador zero. Unidade sem eventos: lista vazia. unitKey ausente ou vazio: 400 VALIDATION_FAILED. CONTENT_CREATOR ou ADMIN: sem sessão, 401; STUDENT, 403. */
+        get: operations["getContentIndicators"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/metrics/usage": {
         parameters: {
             query?: never;
@@ -809,6 +826,10 @@ export interface components {
             data: components["schemas"]["CompletionResult"];
             message?: string;
         };
+        ApiResponseContentIndicators: {
+            data: components["schemas"]["ContentIndicators"];
+            message?: string;
+        };
         ApiResponseListPreviewUnit: {
             data: components["schemas"]["PreviewUnit"][];
             message?: string;
@@ -1164,6 +1185,28 @@ export interface components {
         };
         ConfirmEmail: {
             token: string;
+        };
+        ContentActivityIndicators: {
+            /** Format: double */
+            abandonmentPct: number | null;
+            activityKey: string;
+            activityType: string | null;
+            /** Format: double */
+            averageResultPct: number | null;
+            /** Format: double */
+            cantSpeakPct: number | null;
+            /** Format: double */
+            extraHelpPct: number | null;
+            /** Format: double */
+            firstAttemptErrorPct: number | null;
+            /** Format: int64 */
+            firstCompletions: number;
+            /** Format: int64 */
+            started: number;
+        };
+        ContentIndicators: {
+            activities: components["schemas"]["ContentActivityIndicators"][];
+            unitKey: string;
         };
         /** @description Texto do conteúdo: uma string ou as variantes {he, she, they}. */
         ContentText: string | components["schemas"]["PronounVariants"];
@@ -2579,6 +2622,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseMeta"];
+                };
+            };
+        };
+    };
+    getContentIndicators: {
+        parameters: {
+            query: {
+                /** @description A Unidade (unitKey). */
+                unitKey: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseContentIndicators"];
                 };
             };
         };
