@@ -16,6 +16,8 @@ export type TextFieldProps = Omit<
   hint?: string;
   /** O que falta no campo, abaixo dele, em `red-dk`, com a borda em `red`; o leitor ouve como dica. */
   error?: string;
+  /** `alert`: o erro entra com `role=alert` (Painel e "Definir senha", UX-DR145). Sem ele, só a região viva. */
+  errorRole?: 'alert';
 };
 
 /** Anel de foco do `text-field`: `0 0 0 4px` azul a 14%, sem desfoque. */
@@ -35,6 +37,7 @@ export function TextField({
   inputRef,
   hint,
   error,
+  errorRole,
   testID = 'text-field',
   ...input
 }: TextFieldProps) {
@@ -77,7 +80,12 @@ export function TextField({
         ]}
       />
       {error ? (
-        <Text style={styles.error} testID={`${testID}-error`} accessibilityLiveRegion="polite">
+        <Text
+          style={styles.error}
+          testID={`${testID}-error`}
+          accessibilityRole={errorRole}
+          accessibilityLiveRegion="polite"
+        >
           {error}
         </Text>
       ) : null}
