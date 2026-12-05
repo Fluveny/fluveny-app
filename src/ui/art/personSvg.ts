@@ -15,22 +15,22 @@ export const TEST_PERSON_XML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox=
 const svg = (body: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><g stroke="none" stroke-linecap="round" stroke-linejoin="round">${body}</g></svg>`;
 
-const bg = (fill: string) => `<rect width="120" height="120" rx="16" fill="${fill}"/>`;
+export const bg = (fill: string) => `<rect width="120" height="120" rx="16" fill="${fill}"/>`;
 
-/** Busto no molde de `test-person`: roupa, pescoço, orelhas e rosto. */
-const bust = (shirt: string, skin: string, neck: string) =>
+/** Busto no molde de `test-person`: roupa, pescoço, orelhas e rosto (também o do avatar, 3.12). */
+export const bust = (shirt: string, skin: string, neck: string) =>
   `<path d="M18 120 C20 94 38 84 60 83 C82 84 100 94 102 120 Z" fill="${shirt}"/><path d="M52 70 h16 v16 c0 6 -16 6 -16 0z" fill="${neck}"/><circle cx="38" cy="55" r="5" fill="${skin}"/><circle cx="82" cy="55" r="5" fill="${skin}"/><ellipse cx="60" cy="52" rx="22" ry="25" fill="${skin}"/>`;
 
 const EYES = `<circle cx="52" cy="54" r="3" fill="${color.ink}"/><circle cx="68" cy="54" r="3" fill="${color.ink}"/>`;
 const SMILE = `<path d="M53 65 C57 69 63 69 67 65" fill="none" stroke="${color.ink}" stroke-width="3"/>`;
 
-// Pele (rosto, pescoço) e cabelo das personagens.
-const SKIN_LT = ['#F2C4A0', '#D9A27E'] as const;
-const SKIN_MD = ['#E0A882', '#C98A62'] as const;
-const SKIN_DK = ['#7A4A2C', '#5E3720'] as const;
-const ALEX_SKIN = ['#B8744A', '#94593A'] as const;
-const GREEN = '#3FA34D';
-const BLACK_HAIR = '#1A1220';
+// Pele (rosto, pescoço) e cabelo das personagens; o avatar (3.12) usa os mesmos tons.
+export const SKIN_LT = ['#F2C4A0', '#D9A27E'] as const;
+export const SKIN_MD = ['#E0A882', '#C98A62'] as const;
+export const SKIN_DK = ['#7A4A2C', '#5E3720'] as const;
+export const ALEX_SKIN = ['#B8744A', '#94593A'] as const;
+export const GREEN = '#3FA34D';
+export const BLACK_HAIR = '#1A1220';
 
 /** Alex: o mesmo corpo, cabeça e rosto do Alex do quarto, em busto. */
 const ALEX = `<g transform="translate(0 8) scale(0.6)">${ALEX_PARTS.body}${ALEX_PARTS.head}${ALEX_PARTS.face}</g>`;
