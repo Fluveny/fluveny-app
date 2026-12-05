@@ -70,6 +70,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/preview/units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description As Unidades com as Versões que a equipe pode ver, por order, cada uma com as versões da mais recente para a mais antiga e a publicada marcada (published). Com fluveny.preview.include-unpublished (homologação e local), todas as versões gravadas; sem ela (produção), só a publicada. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403; sessão de conta desativada, 401 ACCOUNT_DEACTIVATED. */
+        get: operations["listPreviewUnits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/preview/versions/{versionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A Versão completa: a Unidade, os Estágios em ordem e as Atividades com todos os campos, inclusive respostas aceitas, justificativas e resposta-modelo. Versão inexistente ou fora do que a lista mostra: 404 UNIT_VERSION_NOT_FOUND. Id fora do formato: 400 INVALID_ID. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403; sessão de conta desativada, 401 ACCOUNT_DEACTIVATED. */
+        get: operations["getPreviewVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/preview/versions/{versionId}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Corrige a resposta pelo mesmo corretor do Aluno, com as Variáveis (vars) e o Conjunto de pronomes (pronounSet, padrão THEY) enviados; como na Tentativa do Aluno, o nome e o país vêm na resposta como tokens ({name}, {country}) e não vão ao corretor. Devolve o Resultado sempre com expected e as justificativas, e xpAwarded 0. Nada é gravado: sem Progresso, XP, recibo, evento, Badge nem conclusão. Tipo expositivo ou resposta fora do formato: 400 INVALID_ANSWER. Atividade fora da versão: 404 NOT_FOUND. Versão como no GET da versão. Campo desconhecido: 400 VALIDATION_FAILED. Com a sessão do navegador (cookie), exige X-Fluveny-Client, senão 403 CLIENT_HEADER_REQUIRED. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403; sessão de conta desativada, 401 ACCOUNT_DEACTIVATED. */
+        post: operations["gradePreviewAttempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -724,6 +775,10 @@ export interface components {
             data: components["schemas"]["CompletionResult"];
             message?: string;
         };
+        ApiResponseListPreviewUnit: {
+            data: components["schemas"]["PreviewUnit"][];
+            message?: string;
+        };
         ApiResponseListTeamAccount: {
             data: components["schemas"]["TeamAccount"][];
             message?: string;
@@ -734,6 +789,10 @@ export interface components {
         };
         ApiResponseMeta: {
             data: components["schemas"]["Meta"];
+            message?: string;
+        };
+        ApiResponsePreviewVersion: {
+            data: components["schemas"]["PreviewVersion"];
             message?: string;
         };
         ApiResponseSignupResponse: {
@@ -1420,6 +1479,56 @@ export interface components {
             /** @description De 8 a 64 caracteres, com pelo menos uma letra e um número. Senhas com muitos acentos ou emoji podem precisar ser mais curtas (o limite é de 72 bytes em UTF-8). */
             password: string;
             token: string;
+        };
+        PreviewAttempt: {
+            activityKey: string;
+            answer: components["schemas"]["Answer"];
+            /**
+             * @description O Conjunto de pronomes de exemplo; ausente vale THEY.
+             * @enum {string}
+             */
+            pronounSet?: "HE" | "SHE" | "THEY";
+            /** @description As Variáveis de exemplo, por placeholder sem as chaves (name, country, avatar.<campo>, likes.<item>). Até 50 entradas; chave de até 64 caracteres, valor de até 100. */
+            vars?: {
+                [key: string]: string;
+            };
+        };
+        PreviewStage: {
+            activities: components["schemas"]["Activity"][];
+            completion?: components["schemas"]["ContentText"];
+            stageKey: string;
+            title: components["schemas"]["ContentText"];
+        };
+        PreviewUnit: {
+            /** Format: int32 */
+            order: number;
+            title: components["schemas"]["ContentText"];
+            unitKey: string;
+            versions: components["schemas"]["PreviewVersionSummary"][];
+        };
+        PreviewUsefulExpression: {
+            examples: components["schemas"]["ContentText"][];
+            expressionKey: string;
+            meaning: components["schemas"]["ContentText"];
+            term: components["schemas"]["ContentText"];
+        };
+        PreviewVersion: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            order: number;
+            published: boolean;
+            stages: components["schemas"]["PreviewStage"][];
+            title: components["schemas"]["ContentText"];
+            unitKey: string;
+            usefulExpressions: components["schemas"]["PreviewUsefulExpression"][];
+            versionId: string;
+        };
+        PreviewVersionSummary: {
+            /** Format: date-time */
+            createdAt: string;
+            published: boolean;
+            versionId: string;
         };
         PronounVariants: {
             he: string;
@@ -2108,6 +2217,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseUnitVersionInfo"];
+                };
+            };
+        };
+    };
+    listPreviewUnits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseListPreviewUnit"];
+                };
+            };
+        };
+    };
+    getPreviewVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePreviewVersion"];
+                };
+            };
+        };
+    };
+    gradePreviewAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewAttempt"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseAttemptResult"];
                 };
             };
         };
