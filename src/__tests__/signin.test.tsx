@@ -10,6 +10,7 @@ import RecoverPassword, { RECOVER_TITLE } from '../../app/(public)/recuperar-sen
 import ResetPassword from '../../app/(public)/redefinir-senha';
 import SignIn, {
   CREATE_ACCOUNT_LINK,
+  DEV_ACCOUNTS_TITLE,
   EMAIL_EMPTY,
   EMAIL_FIELD,
   FORGOT_LINK,
@@ -568,5 +569,70 @@ describe('sessão que vence no uso (2.3)', () => {
     expect(await screen.findByText(WELCOME_TITLE)).toBeTruthy();
     expect(screen).toHavePathname('/');
     expect(screen.queryByText(SESSION_ENDED)).toBeNull();
+  });
+});
+
+describe('sessão da equipe no App do Aluno (web)', () => {
+  // No web, o Painel e o App dividem o cookie: com a sessão da equipe, /students/me dá 403.
+  it('o 403 ACCESS_DENIED do perfil vale como sem Aluno: a boas-vindas e o player do Visitante', async () => {
+    asWeb();
+    override[`GET ${ME}`] = () => json({ code: 'ACCESS_DENIED' }, 403);
+    await openApp('/');
+    expect(await screen.findByText(WELCOME_TITLE)).toBeTruthy();
+    expect(client.getQueryData(STUDENT_QUERY_KEY)).toBeNull();
+    await act(async () => router.navigate('/player'));
+    // Passou da pergunta do Aluno e foi buscar o Estágio como Visitante (as rotas com parâmetro
+    // não estão neste harness).
+    await waitFor(() => expect(sent.some((request) => request.path.startsWith('/api/v1/units/'))).toBe(true));
+    expect(screen.queryByText(messageFor('ACCESS_DENIED'))).toBeNull();
+  });
+
+  it('outro 403 do perfil continua sendo erro', async () => {
+    asWeb();
+    override[`GET ${ME}`] = () => json({ code: 'FORBIDDEN_SOMETHING' }, 403);
+    await openApp('/player');
+    expect(await screen.findByText(messageFor('FORBIDDEN_SOMETHING'))).toBeTruthy();
+  });
+});
+
+describe('Contas de teste em Entrar (só no desenvolvimento)', () => {
+  const env = process.env.EXPO_PUBLIC_LOCAL_SEED_PASSWORD;
+  afterEach(() => {
+    process.env.EXPO_PUBLIC_LOCAL_SEED_PASSWORD = env;
+  });
+
+  it('com a senha local no ambiente, o atalho preenche e-mail e senha e SIGN IN envia os dois', async () => {
+    process.env.EXPO_PUBLIC_LOCAL_SEED_PASSWORD = ADULT.password;
+    await openApp('/entrar');
+    expect(await screen.findByText(DEV_ACCOUNTS_TITLE)).toBeTruthy();
+    await fireEvent.press(button('Student without pronouns'));
+    expect(screen.getByTestId('signin-email').props.value).toBe('aluno.sem.pronomes@fluveny.local');
+    expect(screen.getByTestId('signin-password').props.value).toBe(ADULT.password);
+    await fireEvent.press(button(SIGN_IN_LABEL));
+    await waitFor(() => expect(ofRoute('POST', LOGIN)).toHaveLength(1));
+    expect(ofRoute('POST', LOGIN)[0]!.body).toEqual({
+      email: 'aluno.sem.pronomes@fluveny.local',
+      password: ADULT.password,
+    });
+  });
+
+  it('sem a senha local, o atalho preenche só o e-mail', async () => {
+    delete process.env.EXPO_PUBLIC_LOCAL_SEED_PASSWORD;
+    await openApp('/entrar');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Student' }));
+    expect(screen.getByTestId('signin-email').props.value).toBe('aluno@fluveny.local');
+    expect(screen.getByTestId('signin-password').props.value).toBe('');
+  });
+
+  it('fora do desenvolvimento (!__DEV__), não há atalhos', async () => {
+    const dev = __DEV__;
+    (globalThis as unknown as { __DEV__: boolean }).__DEV__ = false;
+    try {
+      await openApp('/entrar');
+      await screen.findByRole('header', { name: SIGN_IN_TITLE });
+      expect(screen.queryByTestId('signin-dev-accounts')).toBeNull();
+    } finally {
+      (globalThis as unknown as { __DEV__: boolean }).__DEV__ = dev;
+    }
   });
 });

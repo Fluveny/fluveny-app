@@ -9,9 +9,10 @@ import { FormFrame, useLeave } from '../../src/auth/FormFrame';
 import { PASSWORD_CHANGED_REASON, RECOVER_PASSWORD_SCREEN } from '../../src/auth/passwordReset';
 import { returnPath, SESSION_ENDED_REASON } from '../../src/auth/sessionEnd';
 import { signIn, useCachedStudent } from '../../src/auth/student';
+import { devStudentAccounts, type DevAccount } from '../../src/dev/accounts';
 import { captureError } from '../../src/observability/sentry';
 import { Button, StatusBanner, TextField, TextLink } from '../../src/ui';
-import { color, spacing, typography } from '../../src/ui/tokens';
+import { color, size, spacing, typography } from '../../src/ui/tokens';
 
 // Copy de Entrar (revisão de UX de 20/11, UX-DR99/UX-DR159).
 // [ASSUMPTION] Textos sem frase fixa no EXPERIENCE.md propostos na 2.3, a revisar com UX.
@@ -25,6 +26,8 @@ export const SIGN_IN_LABEL = 'SIGN IN';
 export const NO_ACCOUNT = "Don't have an account?";
 export const CREATE_ACCOUNT_LINK = 'Create account';
 export const BACK_LABEL = 'Back';
+/** Os atalhos das contas locais, só no desenvolvimento (`src/dev/accounts.ts`). */
+export const DEV_ACCOUNTS_TITLE = 'Test accounts (development only)';
 /** O aviso quando o 401 no meio do uso trouxe o aluno para cá (`motivo=sessao`), até a primeira tentativa. */
 export const SESSION_ENDED = 'Your session ended. Sign in again.';
 /**
@@ -93,6 +96,14 @@ export default function SignIn() {
       setFailure(error instanceof ApiError ? error.code : UNKNOWN_ERROR);
       setSending(false);
     }
+  };
+
+  const devAccounts = devStudentAccounts();
+  const fillDevAccount = (account: DevAccount) => {
+    setFailure(null);
+    setEmail(account.email);
+    setPassword(account.password ?? '');
+    if (!account.password) passwordRef.current?.focus();
   };
 
   // Já com sessão (e sem estar entrando agora): direto ao destino.
@@ -188,6 +199,24 @@ export default function SignIn() {
           />
         </View>
       </View>
+      {devAccounts.length > 0 ? (
+        <View style={styles.dev} testID="signin-dev-accounts">
+          <Text style={styles.devTitle}>{DEV_ACCOUNTS_TITLE}</Text>
+          {devAccounts.map((account) => (
+            <Button
+              key={account.email}
+              label={account.label}
+              variant="ghost"
+              small
+              fullWidth
+              disabled={sending}
+              accessibilityHint={`Fills in ${account.email}`}
+              onPress={() => fillDevAccount(account)}
+              testID={`signin-dev-${account.email}`}
+            />
+          ))}
+        </View>
+      ) : null}
     </FormFrame>
   );
 }
@@ -197,6 +226,8 @@ const styles = StyleSheet.create({
   title: { ...typography.h1, color: color.ink },
   password: { gap: spacing[1] },
   forgot: { flexDirection: 'row', justifyContent: 'flex-end', marginRight: -spacing[3] },
+  dev: { gap: spacing[2], paddingTop: spacing[4], borderTopWidth: size.border, borderTopColor: color.line },
+  devTitle: { ...typography.caption, color: color.muted, textAlign: 'center' },
   failureText: { ...typography.bodyStrong, color: color.redDk, textAlign: 'center' },
   signUp: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' },
   signUpText: { ...typography.body, color: color.mutedStrong },

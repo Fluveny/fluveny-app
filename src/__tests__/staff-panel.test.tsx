@@ -62,6 +62,7 @@ import { BACK_TO_SIGN_IN, EMAIL_PROBLEM_PT, FORGOT_TITLE, SEND_LABEL, SENT_TEXT 
 import { COMING_SOON, NAV_LABEL, RETRY_LABEL, SIGN_OUT_LABEL } from '../staff/PanelShell';
 import { PREVIEW_BAND } from '../staff/PanelPreview';
 import {
+  DEV_ACCOUNTS_TITLE,
   EMAIL_EMPTY,
   EMAIL_FIELD,
   FORGOT_LINK,
@@ -336,6 +337,47 @@ describe('Entrar no Painel (4.2)', () => {
     await signIn(ADMIN);
     await waitFor(() => expect(screen).toHavePathname('/painel/previa'));
     expect(client.getQueryData(['student', 'me'])).toBeUndefined();
+  });
+});
+
+describe('Contas de teste em Entrar no Painel (só no desenvolvimento)', () => {
+  const env = process.env.EXPO_PUBLIC_LOCAL_SEED_PASSWORD;
+  afterEach(() => {
+    process.env.EXPO_PUBLIC_LOCAL_SEED_PASSWORD = env;
+  });
+
+  it('com a senha local no ambiente, o atalho preenche e-mail e senha e ENTRAR abre o Painel', async () => {
+    process.env.EXPO_PUBLIC_LOCAL_SEED_PASSWORD = MOCK_STAFF_PASSWORD;
+    await openApp('/painel/entrar');
+    expect(await screen.findByText(DEV_ACCOUNTS_TITLE)).toBeTruthy();
+    await fireEvent.press(button('Criador de Conteúdo'));
+    expect(screen.getByTestId('panel-signin-email').props.value).toBe(CREATOR);
+    expect(screen.getByTestId('panel-signin-password').props.value).toBe(MOCK_STAFF_PASSWORD);
+    await fireEvent.press(button('ENTRAR'));
+    await waitFor(() => expect(screen).toHavePathname('/painel/previa'));
+    expect(posts(STAFF_LOGIN)[0]!.body).toEqual({ email: CREATOR, password: MOCK_STAFF_PASSWORD });
+  });
+
+  it('sem a senha local, o atalho preenche só o e-mail', async () => {
+    delete process.env.EXPO_PUBLIC_LOCAL_SEED_PASSWORD;
+    await openApp('/painel/entrar');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Administrador' }));
+    expect(screen.getByTestId('panel-signin-email').props.value).toBe(ADMIN);
+    expect(screen.getByTestId('panel-signin-password').props.value).toBe('');
+    expect(posts(STAFF_LOGIN)).toHaveLength(0);
+  });
+
+  it('fora do desenvolvimento (!__DEV__), não há atalhos', async () => {
+    const dev = __DEV__;
+    (globalThis as unknown as { __DEV__: boolean }).__DEV__ = false;
+    try {
+      await openApp('/painel/entrar');
+      await screen.findByRole('header', { name: 'Entrar no Painel' });
+      expect(screen.queryByText(DEV_ACCOUNTS_TITLE)).toBeNull();
+      expect(screen.queryByTestId('panel-signin-dev-accounts')).toBeNull();
+    } finally {
+      (globalThis as unknown as { __DEV__: boolean }).__DEV__ = dev;
+    }
   });
 });
 
