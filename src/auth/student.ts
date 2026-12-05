@@ -41,6 +41,8 @@ export function mayHaveSession(): boolean {
 /**
  * O perfil do Aluno da sessão; `null` sem sessão (401). No Android, o 401 apaga
  * o token vencido do armazenamento seguro, para ele não sair em toda requisição.
+ * Também `null` com uma sessão que não é de Aluno (403 `ACCESS_DENIED`): no web, o
+ * Painel e o App dividem o cookie, e quem é da equipe usa o App como Visitante.
  * Outro erro sobe.
  */
 export async function fetchStudent(signal?: AbortSignal): Promise<StudentProfile | null> {
@@ -52,6 +54,7 @@ export async function fetchStudent(signal?: AbortSignal): Promise<StudentProfile
       if (clientKind() === 'android') await clearSessionToken();
       return null;
     }
+    if (error instanceof ApiError && error.status === 403 && error.code === 'ACCESS_DENIED') return null;
     throw error;
   }
 }
