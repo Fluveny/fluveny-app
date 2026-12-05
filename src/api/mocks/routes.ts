@@ -115,6 +115,14 @@
 // a sessão antiga não volta (401 `UNAUTHENTICATED`). O nome vale até 60
 // caracteres depois de aparar as pontas.
 //
+// Indicadores de uso (5.1): `GET /metrics/usage` e `.../export` só com a sessão
+// de um Administrador; o período segue a API (`AAAA-MM-DD`, `from` até `to`,
+// `to` até hoje em São Paulo, até 366 dias; senão 400 `VALIDATION_FAILED`). Os
+// números são fixos por dia do período (para a troca de período aparecer) e a
+// planilha é o CSV da API (BOM, `;`, vírgula decimal), com os rótulos da tela.
+// `setMockUsageEmpty(true)` zera os números; `forceMockUsage(code)` faz as duas
+// rotas responderem o erro.
+//
 // Painel (2.5): `GET /students/me/dashboard` é calculado, a cada leitura, dos
 // registros do Aluno da sessão (401 sem ela): a `unit-1` com o `stage-1` e o
 // `choice-variants` (cada um `COMPLETED` com todas as Atividades registradas;
@@ -202,6 +210,7 @@ import { personalizedApplies } from '../../player/personalized';
 import { chooseSpeechTarget } from '../../player/speechTarget';
 import { pronounOf } from '../../auth/student';
 import { chooseVariant, renderPlain } from '../../renderer/render';
+import { USAGE_GROUPS } from '../../staff/usage';
 import type { components, paths } from '../schema';
 
 export const MOCK_METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
@@ -209,10 +218,24 @@ type Method = (typeof MOCK_METHODS)[number];
 
 type Json<R> = R extends { content: { 'application/json': infer B } } ? B : never;
 
+/** Um corpo que não é JSON (a planilha CSV, 5.1): o texto, o `Content-Type` e outros cabeçalhos. */
+export class MockText {
+  readonly body: string;
+  readonly headers: Readonly<Record<string, string>>;
+
+  constructor(body: string, headers: Readonly<Record<string, string>>) {
+    this.body = body;
+    this.headers = headers;
+  }
+}
+
+/** O corpo de texto de uma resposta `text/csv`. */
+type Text<R> = R extends { content: { 'text/csv': unknown } } ? MockText : never;
+
 /** Corpo da resposta de sucesso (200 ou 201) da operação; `202` e `204` sem corpo são `undefined`. */
 type SuccessBody<O> = O extends { responses: infer R }
   ? R extends { 200: infer S }
-    ? Json<S>
+    ? Json<S> | Text<S>
     : R extends { 201: infer S }
       ? Json<S>
       : R extends { 202: unknown }
@@ -2505,6 +2528,8 @@ export function resetMockStudents() {
   lastEmailChangeToken = null;
   forcedAccount = null;
   forcedDeletion = null;
+  forcedUsage = null;
+  usageEmpty = false;
 }
 
 /** Força a resposta da exclusão da conta: `503 ACCOUNT_DELETION_FAILED`, `404 NOT_FOUND` ou nada. */
@@ -2881,6 +2906,121 @@ function mockTeamAccounts(): MockTeamAccount[] {
     } else if (a.name || b.name) return a.name ? -1 : 1;
     return a.email < b.email ? -1 : a.email > b.email ? 1 : 0;
   });
+}
+
+// Indicadores de uso (5.1).
+
+type MockUsage = components['schemas']['UsageIndicators'];
+
+/** Resposta forçada das rotas de indicadores de uso (testes): o `code` do erro. */
+let forcedUsage: { status: number; code: string } | null = null;
+/** Sem eventos: todos os números zerados. */
+let usageEmpty = false;
+
+/** Faz as rotas de indicadores de uso responderem o erro (`null` desfaz). */
+export function forceMockUsage(problem: { status: number; code: string } | null) {
+  forcedUsage = problem;
+}
+
+/** Zera os números dos indicadores de uso (o período sem eventos). */
+export function setMockUsageEmpty(on: boolean) {
+  usageEmpty = on;
+}
+
+const MOCK_ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** O dia como número (UTC), ou `null` se não é uma data que existe. */
+function mockDayNumber(text: string | null): number | null {
+  const match = text ? MOCK_ISO_DAY.exec(text) : null;
+  if (!match) return null;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return date.getTime() / 86_400_000;
+}
+
+/** O período da query, validado como a API (`UsagePeriod`), e quantos dias tem. */
+function mockUsagePeriod(request: Request): { from: string; to: string; days: number } {
+  mockAdminOf(request);
+  if (forcedUsage) throw new MockProblem(forcedUsage.status, forcedUsage.code);
+  const params = new URL(request.url, 'http://mock').searchParams;
+  const from = params.get('from');
+  const to = params.get('to');
+  const start = mockDayNumber(from);
+  const end = mockDayNumber(to);
+  const today = mockDayNumber(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Sao_Paulo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date()),
+  )!;
+  if (start === null || end === null || start > end || end > today || end - start + 1 > 366) {
+    throw new MockProblem(400, 'VALIDATION_FAILED');
+  }
+  return { from: from!, to: to!, days: end - start + 1 };
+}
+
+/** Uma casa decimal, como a API; nulo com denominador zero. */
+function mockRatio(part: number, whole: number, scale = 1): number | null {
+  return whole === 0 ? null : Math.round((part * scale * 10) / whole) / 10;
+}
+
+/** Os números do período: fixos por dia (zeros com `setMockUsageEmpty`). */
+function mockUsage(period: { from: string; to: string; days: number }): MockUsage {
+  const n = usageEmpty ? 0 : period.days;
+  const students = 3 * n;
+  const fromVisitor = 2 * n;
+  const stage1 = 4 * n;
+  const answered = 5 * n;
+  const skipped = n;
+  const confidence = [0, 0, n, n, 2 * n];
+  const overall = [0, 0, 0, 2 * n, 2 * n];
+  const responses = 4 * n;
+  const sum = (scores: number[]) => scores.reduce((total, count, index) => total + count * (index + 1), 0);
+  const activeFrom = new Date((mockDayNumber(period.to)! - 6) * 86_400_000).toISOString().slice(0, 10);
+  return {
+    from: period.from,
+    to: period.to,
+    activeFrom,
+    successMetrics: {
+      sm1UnitWithin30DaysPct: mockRatio(n, students, 100),
+      sm2VisitorConversionPct: mockRatio(fromVisitor, stage1, 100),
+      sm3Registrations: students,
+      sm4ReturnPct: mockRatio(2 * n, students, 100),
+      sm5SpeechAnsweredPct: mockRatio(answered, answered + skipped, 100),
+      sm6ConfidencePct: mockRatio(3 * n, responses, 100),
+    },
+    registrations: { students, fromVisitor },
+    visitors: { sessions: 6 * n, stage1Completions: stage1 },
+    progress: {
+      activeStudents: Math.min(students, 2 * Math.min(n, 7)),
+      stageCompletions: 2 * n,
+      unitCompletions: n,
+      averageActivityDays: mockRatio(3 * n, 2 * n),
+    },
+    speech: { answered, skipped },
+    survey: {
+      responses,
+      averageConfidence: mockRatio(sum(confidence), responses),
+      averageOverall: mockRatio(sum(overall), responses),
+      confidence: confidence.map((count, index) => ({ score: index + 1, count })),
+      overall: overall.map((count, index) => ({ score: index + 1, count })),
+    },
+  };
+}
+
+/** A planilha do período, no formato da API (`UsageReports.csv`), com os rótulos da tela. */
+function mockUsageCsv(usage: MockUsage): string {
+  const br = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+  const cell = (value: { kind: string; value: number | null }) =>
+    value.value === null ? '' : value.kind === 'count' ? String(value.value) : value.value.toFixed(1).replace('.', ',');
+  const lines = [`Período;${br(usage.from)} a ${br(usage.to)}`];
+  for (const group of USAGE_GROUPS) for (const row of group.rows) lines.push(`${row.label};${cell(row.read(usage))}`);
+  for (const { score, count } of usage.survey.confidence) lines.push(`Confiança: respostas com nota ${score};${count}`);
+  for (const { score, count } of usage.survey.overall) lines.push(`Nota geral: respostas com nota ${score};${count}`);
+  return `\uFEFF${lines.map((line) => `${line}\r\n`).join('')}`;
 }
 
 /** A conta da equipe pelo `id` do caminho (`/team/accounts/{id}/...`). */
@@ -3722,6 +3862,18 @@ export const mockRoutes: MockRoutes = {
   },
   '/api/v1/team/accounts/{id}/reactivate': {
     post: (request) => mockReactivateTeamAccount(request),
+  },
+  '/api/v1/metrics/usage': {
+    get: (request) => ({ data: mockUsage(mockUsagePeriod(request)) }),
+  },
+  '/api/v1/metrics/usage/export': {
+    get: (request) => {
+      const period = mockUsagePeriod(request);
+      return new MockText(mockUsageCsv(mockUsage(period)), {
+        'Content-Type': 'text/csv;charset=UTF-8',
+        'Content-Disposition': `attachment; filename="indicadores-de-uso-${period.from}-a-${period.to}.csv"`,
+      });
+    },
   },
   '/api/v1/auth/password-recovery': {
     post: (request) => mockRequestPasswordRecovery(request),

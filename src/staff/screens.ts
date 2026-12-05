@@ -7,3 +7,4 @@ export { PanelRoot } from './PanelRoot';
 export { PanelShell } from './PanelShell';
 export { PanelSignIn } from './PanelSignIn';
 export { PanelTeamAccounts } from './PanelTeamAccounts';
+export { PanelUsage } from './PanelUsage';
