@@ -1,4 +1,6 @@
+import { router } from 'expo-router';
 import { act, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { StyleSheet, Text } from 'react-native';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 
@@ -10,6 +12,7 @@ import { ApiError } from '../api/client';
 import { COLD_START_RETRY_MS, COLD_START_TEXT } from '../ColdStartScreen';
 import { OFFLINE_TEXT } from '../network/text';
 import * as sentry from '../observability/sentry';
+import { layout } from '../ui/tokens';
 
 jest.mock('expo-font', () => ({
   ...jest.requireActual('expo-font'),
@@ -57,6 +60,19 @@ afterAll(() => {
 });
 
 describe('RootLayout', () => {
+  it('a coluna de 440 fora do Painel; em /painel/..., a largura toda (4.2)', async () => {
+    global.fetch = jest.fn().mockResolvedValue(json({ data: { minAppVersion: '0.0.0', activityTypes: [] } }));
+    const Panel = () => <Text>Painel</Text>;
+    const routes = { _layout: RootLayout, '(public)/index': Root, '(panel)/painel/previa': Panel };
+    const columnWidth = () => StyleSheet.flatten(screen.getByTestId('column').props.style).maxWidth;
+    await renderRouter(routes, { initialUrl: '/' });
+    expect(await screen.findByText(WELCOME_TITLE)).toBeTruthy();
+    expect(columnWidth()).toBe(layout.columnMax);
+    await act(async () => router.replace('/painel/previa'));
+    expect(await screen.findByText('Painel')).toBeTruthy();
+    expect(columnWidth()).toBe('100%');
+  });
+
   it('com falha de fonte: renderiza o App, manda o erro ao Sentry e esconde a splash', async () => {
     (useFonts as jest.Mock).mockReturnValue([false, new Error('fonte não carregou')]);
     global.fetch = jest.fn().mockResolvedValue(json({ data: { minAppVersion: '0.0.0', activityTypes: [] } }));

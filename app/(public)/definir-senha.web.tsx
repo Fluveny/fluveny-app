@@ -1,4 +1,5 @@
-import { useLocalSearchParams, useNavigation } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
 
@@ -8,13 +9,18 @@ import {
   forgetSetupToken,
   holdSetupToken,
   MAX_SETUP_TOKEN_LENGTH,
+  rememberedSetupMode,
   rememberedSetupToken,
   rememberSetupToken,
+  RESET_MODE_PARAM,
   setUpPassword,
+  type SetupMode,
 } from '../../src/auth/passwordSetup';
 import { passwordOk } from '../../src/auth/signupForm';
-import { Button, Logo, TextField } from '../../src/ui';
+import { PANEL_FORGOT_PASSWORD, PANEL_SIGN_IN, STAFF_QUERY_KEY } from '../../src/staff/paths';
+import { Button, Logo, TextField, TextLink } from '../../src/ui';
 import { color, spacing, typography } from '../../src/ui/tokens';
+import { useDocumentLang } from '../../src/ui/useDocumentLang';
 
 // Copy de Definir senha (4.1; revisão de UX de 04/12, UX-DR159). Em pt-BR: a página é da equipe.
 export const SETUP_TITLE = 'Defina sua senha';
@@ -28,9 +34,15 @@ export const DONE_TITLE = 'Senha definida.';
 export const DONE_BODY = 'Você já pode entrar no Painel.';
 export const INVALID_TITLE = 'Este link não vale mais.';
 export const INVALID_BODY = 'Peça um novo link à coordenação.';
+/** O link inválido no modo de redefinição (4.2, decisão de 04/12): o link novo sai de Esqueci a senha. */
+export const INVALID_RESET_BODY = 'Peça um novo link em Esqueci a senha.';
+export const FORGOT_LINK = 'Esqueci a senha';
+/** O botão do sucesso, nos dois modos (4.2, decisão de 04/12): leva a Entrar no Painel. */
+export const SIGN_IN_LABEL = 'ENTRAR';
 
 // [ASSUMPTION: copy] Os erros do envio, por `code`, propostos na 4.1: o catálogo do App (`messageFor`) é
-// em inglês, do Aluno, e o do Painel chega com a 4.2.
+// em inglês, do Aluno. São os mesmos textos do catálogo do Painel (`src/staff/errors.ts`, 4.2), repetidos
+// aqui para esta página não puxar o código do Painel.
 export const SETUP_ERRORS: Readonly<Record<string, string>> = {
   [NETWORK_ERROR]: 'Sem conexão. Confira a internet e tente de novo.',
   TOO_MANY_REQUESTS: 'Muitas tentativas seguidas. Espere um pouco e tente de novo.',
@@ -45,8 +57,8 @@ export function setupErrorFor(code: string): string {
 /** O `lang` do documento enquanto a página está montada: a página é em pt-BR, o resto do App é em inglês. */
 const PAGE_LANG = 'pt-BR';
 
-/** O `token` da query: o primeiro, se vier repetido; vazio vale como ausente. */
-function tokenOf(param: string | string[] | undefined): string | null {
+/** O primeiro valor da query, se vier repetido; vazio vale como ausente. */
+function firstOf(param: string | string[] | undefined): string | null {
   const value = (Array.isArray(param) ? param[0] : param)?.trim();
   return value ? value : null;
 }
@@ -60,24 +72,32 @@ type Phase = 'form' | 'done' | 'invalid';
  * memória, fora do componente; sem token ou com mais de 128 caracteres, abre
  * como inválido; não chama a API ao abrir. 204: "Senha definida.". 410: o link
  * inválido. 400, 429 e sem rede: o texto do erro, com a senha no campo e o
- * mesmo token no próximo envio. O mesmo componente atende o "Esqueci a senha"
- * da equipe na 4.2.
+ * mesmo token no próximo envio.
+ *
+ * Com `tipo=redefinicao` (4.2), atende o "Esqueci a senha" da equipe: o envio
+ * vai ao `password-reset` da 2.8 (que encerra as sessões da conta), o sucesso e
+ * o link inválido manda a Esqueci a senha do Painel. O modo fica em memória com
+ * o token. Sem `tipo`, segue o `password-setup`. Nos dois modos, o sucesso tem
+ * ENTRAR (Entrar no Painel).
  */
 export default function SetUpPassword() {
-  const params = useLocalSearchParams<{ token?: string | string[] }>();
+  const params = useLocalSearchParams<{ token?: string | string[]; tipo?: string | string[] }>();
   const navigation = useNavigation();
-  const fromUrl = tokenOf(params.token);
+  const router = useRouter();
+  const client = useQueryClient();
+  const fromUrl = firstOf(params.token);
+  const modeFromUrl: SetupMode = firstOf(params.tipo) === RESET_MODE_PARAM ? 'redefinicao' : 'definicao';
   // A URL vence a memória; sem token na URL (já tirado, e o remonte), vale o guardado.
-  const [token] = useState(() => {
+  const [{ token, mode }] = useState<{ token: string | null; mode: SetupMode }>(() => {
     if (fromUrl) {
       if (fromUrl.length > MAX_SETUP_TOKEN_LENGTH) {
         forgetSetupToken();
-        return null;
+        return { token: null, mode: modeFromUrl };
       }
-      rememberSetupToken(fromUrl);
-      return fromUrl;
+      rememberSetupToken(fromUrl, modeFromUrl);
+      return { token: fromUrl, mode: modeFromUrl };
     }
-    return rememberedSetupToken();
+    return { token: rememberedSetupToken(), mode: rememberedSetupMode() };
   });
   const [phase, setPhase] = useState<Phase>(token ? 'form' : 'invalid');
   const [password, setPassword] = useState('');
@@ -95,20 +115,14 @@ export default function SetUpPassword() {
     };
   }, []);
 
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const root = document.documentElement;
-    const previous = root.lang;
-    root.lang = PAGE_LANG;
-    return () => {
-      root.lang = previous;
-    };
-  }, []);
+  useDocumentLang(PAGE_LANG);
 
   useEffect(() => {
     // `setParams` da própria tela troca a entrada do histórico (`replaceState`): o token não fica para trás.
-    if (params.token !== undefined) navigation.setParams({ token: undefined } as never);
-  }, [params.token, navigation]);
+    if (params.token !== undefined || params.tipo !== undefined) {
+      navigation.setParams({ token: undefined, tipo: undefined } as never);
+    }
+  }, [params.token, params.tipo, navigation]);
 
   // Saiu da pilha (voltar do navegador): o token sai da memória. O remonte mantém o token.
   useEffect(() => holdSetupToken(), []);
@@ -128,9 +142,11 @@ export default function SetUpPassword() {
     if (!passwordOk(password)) return;
     inFlight.current = true;
     setSending(true);
-    const outcome = await setUpPassword(token, password);
+    const outcome = await setUpPassword(token, password, mode);
     inFlight.current = false;
     if (outcome.kind === 'invalid') forgetSetupToken();
+    // A redefinição encerrou as sessões da conta: a equipe que o navegador tivesse sai do cache.
+    if (outcome.kind === 'set' && mode === 'redefinicao') client.setQueryData(STAFF_QUERY_KEY, null);
     if (!mounted.current) return;
     setSending(false);
     if (outcome.kind === 'set') setPhase('done');
@@ -149,7 +165,17 @@ export default function SetUpPassword() {
         <Text style={styles.title} accessibilityRole="header">
           {done ? DONE_TITLE : INVALID_TITLE}
         </Text>
-        <Text style={styles.body}>{done ? DONE_BODY : INVALID_BODY}</Text>
+        <Text style={styles.body}>{done ? DONE_BODY : mode === 'redefinicao' ? INVALID_RESET_BODY : INVALID_BODY}</Text>
+        {done ? (
+          <Button
+            label={SIGN_IN_LABEL}
+            onPress={() => router.replace(PANEL_SIGN_IN)}
+            fullWidth
+            testID="setup-sign-in"
+          />
+        ) : mode === 'redefinicao' ? (
+          <TextLink label={FORGOT_LINK} onPress={() => router.replace(PANEL_FORGOT_PASSWORD)} testID="setup-forgot" />
+        ) : null}
       </FormFrame>
     );
   }

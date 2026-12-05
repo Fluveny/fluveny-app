@@ -79,7 +79,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Entra com e-mail e senha. Exige X-Fluveny-Client: web ou android (senão 400 CLIENT_HEADER_REQUIRED). Responde como o cadastro: no web, a sessão vai só no cookie fluveny_session; no Android, só no sessionToken do corpo. E-mail desconhecido ou senha errada dão 401 INVALID_CREDENTIALS, com a mesma mensagem; conta desativada, só com a senha certa, 403 ACCOUNT_DEACTIVATED. Depois de 3 falhas, a espera cresce (1, 2, 4… s): tentar antes dá 429 LOGIN_THROTTLED com Retry-After, sem conferir a senha. A sessão que a requisição já trazia (cookie ou Bearer) é encerrada. */
+        /** @description Entra com e-mail e senha. Exige X-Fluveny-Client: web ou android (senão 400 CLIENT_HEADER_REQUIRED). Responde como o cadastro: no web, a sessão vai só no cookie fluveny_session; no Android, só no sessionToken do corpo. E-mail desconhecido ou senha errada dão 401 INVALID_CREDENTIALS, com a mesma mensagem; conta desativada, só com a senha certa, 403 ACCOUNT_DEACTIVATED. Conta da equipe (ADMIN, CONTENT_CREATOR) dá o mesmo 401: ela entra pelo /auth/staff/login. Depois de 3 falhas, a espera cresce (1, 2, 4… s): tentar antes dá 429 LOGIN_THROTTLED com Retry-After, sem conferir a senha. A sessão que a requisição já trazia (cookie ou Bearer) é encerrada. */
         post: operations["login"];
         delete?: never;
         options?: never;
@@ -172,6 +172,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/staff/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Entra no Painel da equipe (ADMIN ou CONTENT_CREATOR) com e-mail e senha. As regras são as do login do Aluno: exige X-Fluveny-Client: web ou android (senão 400 CLIENT_HEADER_REQUIRED); no web, a sessão vai só no cookie fluveny_session; no Android, só no sessionToken do corpo. E-mail desconhecido, senha errada ou conta de Aluno dão 401 INVALID_CREDENTIALS, com a mesma mensagem; conta desativada, só com a senha certa, 403 ACCOUNT_DEACTIVATED; o mesmo atraso progressivo (429 LOGIN_THROTTLED com Retry-After). A sessão dura 12 horas, sem renovação. A sessão que a requisição já trazia é encerrada. */
+        post: operations["staffLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/meta": {
         parameters: {
             query?: never;
@@ -180,6 +197,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getMeta"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description O perfil da conta da equipe da sessão (CONTENT_CREATOR ou ADMIN): nome, e-mail e papel. Sem sessão ou com a sessão vencida (12 horas), 401; com a sessão de um Aluno, 403. */
+        get: operations["getMyStaffProfile"];
         put?: never;
         post?: never;
         delete?: never;
@@ -648,6 +682,14 @@ export interface components {
         };
         ApiResponseSignupResponse: {
             data: components["schemas"]["SignupResponse"];
+            message?: string;
+        };
+        ApiResponseStaffLoginResponse: {
+            data: components["schemas"]["StaffLoginResponse"];
+            message?: string;
+        };
+        ApiResponseStaffProfile: {
+            data: components["schemas"]["StaffProfile"];
             message?: string;
         };
         ApiResponseStageStudentView: {
@@ -1458,6 +1500,17 @@ export interface components {
             /** @description Só se aplica quando o aluno marcou I LIKE neste item do Swipe. */
             whenLikes?: string;
         };
+        StaffLoginResponse: {
+            /** @description Só no Android (X-Fluveny-Client: android). No web, o token vai só no cookie fluveny_session. */
+            sessionToken?: string;
+            staff: components["schemas"]["StaffProfile"];
+        };
+        StaffProfile: {
+            email: string;
+            name?: string | null;
+            /** @enum {string} */
+            role: "CONTENT_CREATOR" | "ADMIN";
+        };
         StageContent: {
             activities: components["schemas"]["Activity"][];
             /** @description Opcional: a frase do resumo do fim do Estágio, em português. */
@@ -2121,6 +2174,32 @@ export interface operations {
             };
         };
     };
+    staffLogin: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Fluveny-Client": "web" | "android";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseStaffLoginResponse"];
+                };
+            };
+        };
+    };
     getMeta: {
         parameters: {
             query?: never;
@@ -2137,6 +2216,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseMeta"];
+                };
+            };
+        };
+    };
+    getMyStaffProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseStaffProfile"];
                 };
             };
         };

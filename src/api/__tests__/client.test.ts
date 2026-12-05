@@ -375,6 +375,22 @@ describe('postNoContent() e o 401 num ponto só (2.3)', () => {
     await caught(get('/api/v1/students/me'));
     expect(listener).toHaveBeenCalledTimes(1);
   });
+
+  it('4.2: o 401 avisa todos os inscritos (o Aluno e o Painel); o entrar da equipe, não', async () => {
+    const student = jest.fn();
+    const panel = jest.fn();
+    const stopStudent = onUnauthenticated(student);
+    const stopPanel = onUnauthenticated(panel);
+    global.fetch = respond(401, problem('UNAUTHENTICATED'), 'application/problem+json');
+    await caught(get('/api/v1/staff/me'));
+    expect([student.mock.calls.length, panel.mock.calls.length]).toEqual([1, 1]);
+    await caught(post('/api/v1/auth/staff/login', { email: 'a@b.c', password: 'x' }));
+    expect([student.mock.calls.length, panel.mock.calls.length]).toEqual([1, 1]);
+    stopPanel();
+    await caught(get('/api/v1/staff/me'));
+    expect([student.mock.calls.length, panel.mock.calls.length]).toEqual([2, 1]);
+    stopStudent();
+  });
 });
 
 describe('sessão e X-Fluveny-Client (2.1)', () => {

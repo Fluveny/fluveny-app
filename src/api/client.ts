@@ -10,7 +10,8 @@
 //
 // Sessão que acaba no meio do uso (2.3, AD-12): todo `ApiError` nasce em
 // `request()`, e é ali, num ponto só, que um 401 avisa quem se inscreveu em
-// `onUnauthenticated` (o `useSessionExpiry` da pilha raiz). O 401 de senha
+// `onUnauthenticated` (o `useSessionExpiry` da pilha raiz e, nas páginas
+// logadas do Painel, o `useStaffSessionExpiry`, 4.2). O 401 de senha
 // errada (`INVALID_CREDENTIALS`) também leva `WWW-Authenticate`: o `code` separa.
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
@@ -171,31 +172,38 @@ export type PutBody<P extends PutNoContentPaths> = paths[P]['put'] extends {
   : never;
 
 /**
- * Entrar e sair (2.3): o 401 deles não é sessão que acabou no meio. Entrar
- * mostra o próprio erro; o sair cuida da sessão local.
+ * Entrar e sair (2.3; o entrar da equipe, 4.2): o 401 deles não é sessão que
+ * acabou no meio. Entrar mostra o próprio erro; o sair cuida da sessão local.
  */
-const SESSION_PATHS: ReadonlySet<string> = new Set(['/api/v1/auth/login', '/api/v1/auth/logout']);
+const SESSION_PATHS: ReadonlySet<string> = new Set([
+  '/api/v1/auth/login',
+  '/api/v1/auth/staff/login',
+  '/api/v1/auth/logout',
+]);
 
-let unauthenticatedListener: (() => void) | null = null;
+const unauthenticatedListeners = new Set<() => void>();
 
 /**
  * Inscreve quem reage a um 401 de sessão (código diferente de
- * `INVALID_CREDENTIALS`, fora do entrar e do sair). Um só por vez: a inscrição nova troca a
- * anterior. Devolve a função que cancela.
+ * `INVALID_CREDENTIALS`, fora do entrar e do sair). Desde a 4.2, mais de um ao
+ * mesmo tempo: o do Aluno (pilha raiz) e o do Painel (só nas páginas logadas
+ * do Painel); cada um decide se o 401 é com ele. Devolve a função que cancela.
  */
 export function onUnauthenticated(listener: () => void): () => void {
-  unauthenticatedListener = listener;
+  unauthenticatedListeners.add(listener);
   return () => {
-    if (unauthenticatedListener === listener) unauthenticatedListener = null;
+    unauthenticatedListeners.delete(listener);
   };
 }
 
 function notifyUnauthenticated(path: string, error: ApiError) {
   if (error.status !== 401 || error.code === INVALID_CREDENTIALS || SESSION_PATHS.has(path)) return;
-  try {
-    unauthenticatedListener?.();
-  } catch (failure) {
-    captureError(failure);
+  for (const listener of [...unauthenticatedListeners]) {
+    try {
+      listener();
+    } catch (failure) {
+      captureError(failure);
+    }
   }
 }
 

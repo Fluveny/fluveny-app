@@ -1,0 +1,21 @@
+// Texto pt-BR dos erros do Painel e das páginas da equipe, por `code` (4.2).
+// O catálogo do App (`messageFor`) é em inglês, do Aluno; o Painel tem o seu.
+// Nunca o `detail` da API.
+// [ASSUMPTION: copy] Os textos sem frase fixa na revisão de UX (UX-DR151) são propostos na 4.1 e na 4.2.
+import { NETWORK_ERROR } from '../api/errors';
+
+export const PANEL_ERRORS: Readonly<Record<string, string>> = {
+  INVALID_CREDENTIALS: 'E-mail ou senha incorretos.',
+  ACCOUNT_DEACTIVATED: 'Sua conta foi desativada.',
+  LOGIN_THROTTLED: 'Muitas tentativas. Espere um pouco e tente de novo.',
+  [NETWORK_ERROR]: 'Sem conexão. Confira a internet e tente de novo.',
+  TOO_MANY_REQUESTS: 'Muitas tentativas seguidas. Espere um pouco e tente de novo.',
+  VALIDATION_FAILED: 'Confira o que você digitou e tente de novo.',
+};
+
+export const PANEL_GENERIC_ERROR = 'Algo deu errado do nosso lado. Tente de novo em instantes.';
+
+/** O texto pt-BR do erro; o genérico para `code` desconhecido. */
+export function panelErrorFor(code: string): string {
+  return PANEL_ERRORS[code] ?? PANEL_GENERIC_ERROR;
+}

@@ -218,6 +218,12 @@ export const overlay = {
 /** Coluna do App: retrato, centralizada até 440 dp (UX-DR12). 360 dp é a menor largura suportada, não um piso. */
 export const layout = {
   columnMax: 440,
+  /** Painel da equipe (4.2, UX-DR151): largura máxima do conteúdo, no desktop. */
+  panelMax: 1200,
+  /** Painel da equipe: a navegação lateral fixa à esquerda. */
+  panelNav: 240,
+  /** Painel da equipe: margem do conteúdo. */
+  panelMargin: 32,
 } as const;
 
 export { solid, sunk, type SolidStyle } from './shadow';
