@@ -353,7 +353,7 @@ describe('Entrar no Painel (4.2)', () => {
   });
 });
 
-describe('Contas de teste em Entrar no Painel (só no desenvolvimento)', () => {
+describe('Contas de teste em Entrar no Painel (desenvolvimento e homologação)', () => {
   const env = process.env.EXPO_PUBLIC_LOCAL_SEED_PASSWORD;
   afterEach(() => {
     process.env.EXPO_PUBLIC_LOCAL_SEED_PASSWORD = env;
@@ -380,9 +380,28 @@ describe('Contas de teste em Entrar no Painel (só no desenvolvimento)', () => {
     expect(posts(STAFF_LOGIN)).toHaveLength(0);
   });
 
-  it('fora do desenvolvimento (!__DEV__), não há atalhos', async () => {
+  const panelEnv = () => ({
+    admin: process.env.EXPO_PUBLIC_PANEL_ADMIN_EMAIL,
+    creator: process.env.EXPO_PUBLIC_PANEL_CREATOR_EMAIL,
+    sentry: process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT,
+  });
+  const restore = (name: string, value: string | undefined) => {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  };
+  const restorePanelEnv = (saved: ReturnType<typeof panelEnv>) => {
+    restore('EXPO_PUBLIC_PANEL_ADMIN_EMAIL', saved.admin);
+    restore('EXPO_PUBLIC_PANEL_CREATOR_EMAIL', saved.creator);
+    restore('EXPO_PUBLIC_SENTRY_ENVIRONMENT', saved.sentry);
+  };
+
+  it('fora do desenvolvimento (!__DEV__) e sem os e-mails do build, não há atalhos', async () => {
     const dev = __DEV__;
+    const saved = panelEnv();
     (globalThis as unknown as { __DEV__: boolean }).__DEV__ = false;
+    delete process.env.EXPO_PUBLIC_PANEL_ADMIN_EMAIL;
+    delete process.env.EXPO_PUBLIC_PANEL_CREATOR_EMAIL;
+    process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT = 'homolog';
     try {
       await openApp('/painel/entrar');
       await screen.findByRole('header', { name: 'Entrar no Painel' });
@@ -390,6 +409,45 @@ describe('Contas de teste em Entrar no Painel (só no desenvolvimento)', () => {
       expect(screen.queryByTestId('panel-signin-dev-accounts')).toBeNull();
     } finally {
       (globalThis as unknown as { __DEV__: boolean }).__DEV__ = dev;
+      restorePanelEnv(saved);
+    }
+  });
+
+  it('um export fora da homologação, mesmo com os e-mails, não mostra atalhos', async () => {
+    const dev = __DEV__;
+    const saved = panelEnv();
+    (globalThis as unknown as { __DEV__: boolean }).__DEV__ = false;
+    process.env.EXPO_PUBLIC_PANEL_ADMIN_EMAIL = 'teste.admin@example.com';
+    delete process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT;
+    try {
+      await openApp('/painel/entrar');
+      await screen.findByRole('header', { name: 'Entrar no Painel' });
+      expect(screen.queryByTestId('panel-signin-dev-accounts')).toBeNull();
+    } finally {
+      (globalThis as unknown as { __DEV__: boolean }).__DEV__ = dev;
+      restorePanelEnv(saved);
+    }
+  });
+
+  it('no export de homologação, os atalhos usam os e-mails do build e preenchem só o e-mail', async () => {
+    const dev = __DEV__;
+    const saved = panelEnv();
+    (globalThis as unknown as { __DEV__: boolean }).__DEV__ = false;
+    process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT = 'homolog';
+    process.env.EXPO_PUBLIC_LOCAL_SEED_PASSWORD = MOCK_STAFF_PASSWORD;
+    process.env.EXPO_PUBLIC_PANEL_ADMIN_EMAIL = ' teste.admin@example.com ';
+    process.env.EXPO_PUBLIC_PANEL_CREATOR_EMAIL = '';
+    try {
+      await openApp('/painel/entrar');
+      expect(await screen.findByText(DEV_ACCOUNTS_TITLE)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Criador de Conteúdo' })).toBeNull();
+      await fireEvent.press(button('Administrador'));
+      expect(screen.getByTestId('panel-signin-email').props.value).toBe('teste.admin@example.com');
+      expect(screen.getByTestId('panel-signin-password').props.value).toBe('');
+      expect(posts(STAFF_LOGIN)).toHaveLength(0);
+    } finally {
+      (globalThis as unknown as { __DEV__: boolean }).__DEV__ = dev;
+      restorePanelEnv(saved);
     }
   });
 });
