@@ -9,12 +9,13 @@ import { useStudent } from '../../src/auth/student';
 import { BADGES_BACK, BADGES_LOADING, BADGES_RETRY, BadgesScreen } from '../../src/badges/BadgesScreen';
 import { Button, TextLink } from '../../src/ui';
 import { color, spacing, typography } from '../../src/ui/tokens';
+import { HOME_PATH } from '../../src/navigation/home';
 
-/** A tela Badges (3.16), logada: sem sessão, volta à raiz. Abre pelo painel e pela Conta. */
+/** A tela Badges (3.16), logada: sem sessão, volta à casa do App (`/app`). Abre pelo painel e pela Conta. */
 export default function Badges() {
   const { data, error, isPending, isFetching, refetch } = useStudent();
   const leave = useLeave();
-  if (data === null) return <Redirect href="/" />;
+  if (data === null) return <Redirect href={HOME_PATH} />;
   if (data) return <BadgesScreen />;
   return (
     <SafeAreaView style={styles.screen} testID="badges-student-loading">

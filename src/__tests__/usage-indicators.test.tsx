@@ -12,7 +12,7 @@ import PanelSignIn from '../../app/(panel)/painel/entrar.web';
 import ContentMetrics from '../../app/(panel)/painel/indicadores-de-conteudo.web';
 import UsageMetrics from '../../app/(panel)/painel/indicadores-de-uso.web';
 import Previa from '../../app/(panel)/painel/previa.web';
-import Root from '../../app/(public)/index';
+import Root from '../../app/(public)/app';
 import { mockResponse } from '../api/mocks/handlers';
 import {
   forceMockUsage,
@@ -119,7 +119,7 @@ async function openApp(initialUrl: string) {
           <RootStack />
         </AppProviders>
       ),
-      '(public)/index': Root,
+      '(public)/app': Root,
       '(panel)/painel': PanelRoot,
       '(panel)/painel/entrar': PanelSignIn,
       '(panel)/painel/previa': Previa,

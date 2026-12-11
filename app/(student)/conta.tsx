@@ -9,6 +9,7 @@ import { useLeave } from '../../src/auth/FormFrame';
 import { Button, TextLink } from '../../src/ui';
 import { useStudent } from '../../src/auth/student';
 import { color, spacing, typography } from '../../src/ui/tokens';
+import { HOME_PATH } from '../../src/navigation/home';
 
 export const ACCOUNT_LOADING = 'Loading your account';
 export const ACCOUNT_RETRY = 'TRY AGAIN';
@@ -17,7 +18,7 @@ export const ACCOUNT_RETRY = 'TRY AGAIN';
 export default function Account() {
   const { data, error, isPending, isFetching, refetch } = useStudent();
   const leave = useLeave();
-  if (data === null) return <Redirect href="/" />;
+  if (data === null) return <Redirect href={HOME_PATH} />;
   if (data) return <AccountScreen student={data} />;
   return (
     <SafeAreaView style={styles.screen} testID="account-loading">

@@ -19,7 +19,7 @@ import { captureError } from '../observability/sentry';
 import { ADULT, apiResponds, bodyOf, harness, json, mockAccount, ofRoute, openApp } from '../testing/accountHarness';
 import { visitorStore } from '../visitor/store';
 import { clearVisitorCache } from '../visitor/useVisitor';
-import { ACCOUNT_DELETED } from '../../app/(public)/index';
+import { ACCOUNT_DELETED } from '../../app/(public)/app';
 
 jest.mock('../observability/sentry', () => {
   const actual = jest.requireActual('../observability/sentry');
@@ -90,7 +90,7 @@ describe('Excluir conta (2.10)', () => {
     await openAccount();
     await confirmDeletion();
     expect(await screen.findByText(ACCOUNT_DELETED)).toBeTruthy();
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/app');
     expect(ofRoute('POST', DELETION).map(bodyOf)).toEqual([{ currentPassword: ADULT.password }]);
     expect(ofRoute('POST', LOGOUT)).toHaveLength(0);
     expect(mockAccountExists(ADULT.email)).toBe(false);
@@ -173,14 +173,14 @@ describe('Excluir conta (2.10)', () => {
     expect(ofRoute('POST', DELETION)).toHaveLength(1);
   });
 
-  it('voltar: depois da exclusão, a pilha é só a boas-vindas e /conta volta para /', async () => {
+  it('voltar: depois da exclusão, a pilha é só a boas-vindas e /conta volta para /app', async () => {
     await openAccount();
     await confirmDeletion();
     await screen.findByText(ACCOUNT_DELETED);
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/app');
     expect(router.canGoBack()).toBe(false);
     await act(async () => router.push('/conta'));
-    await waitFor(() => expect(screen).toHavePathname('/'));
+    await waitFor(() => expect(screen).toHavePathname('/app'));
     expect(screen.queryByTestId('account-screen')).toBeNull();
   });
 
@@ -188,7 +188,7 @@ describe('Excluir conta (2.10)', () => {
     await openAccount();
     await fireEvent.press(screen.getByRole('button', { name: SIGN_OUT_LABEL }));
     await fireEvent.press(await screen.findByTestId('sign-out-sheet-confirm'));
-    await waitFor(() => expect(screen).toHavePathname('/'));
+    await waitFor(() => expect(screen).toHavePathname('/app'));
     expect(ofRoute('POST', LOGOUT)).toHaveLength(1);
     expect(global.__secureStore.size).toBe(0);
     expect(screen.queryByText(ACCOUNT_DELETED)).toBeNull();

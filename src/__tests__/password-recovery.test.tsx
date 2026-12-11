@@ -15,7 +15,7 @@ import SignIn, {
   SIGN_IN_LABEL,
   SIGN_IN_TITLE,
 } from '../../app/(public)/entrar';
-import Root from '../../app/(public)/index';
+import Root from '../../app/(public)/app';
 import PrivacyPolicy from '../../app/(public)/privacidade';
 import RecoverPassword, {
   BACK_TO_SIGN_IN,
@@ -117,7 +117,7 @@ const ofRoute = (method: string, path: string) =>
 
 let client: QueryClient;
 
-async function openApp(initialUrl = '/', student?: StudentProfile) {
+async function openApp(initialUrl = '/app', student?: StudentProfile) {
   client = createQueryClient();
   client.setDefaultOptions({ queries: { retry: false } });
   if (student) client.setQueryData(STUDENT_QUERY_KEY, student);
@@ -128,7 +128,7 @@ async function openApp(initialUrl = '/', student?: StudentProfile) {
           <RootStack />
         </AppProviders>
       ),
-      '(public)/index': Root,
+      '(public)/app': Root,
       '(public)/em-breve': ComingSoon,
       '(public)/entrar': SignIn,
       '(public)/recuperar-senha': RecoverPassword,
@@ -414,17 +414,17 @@ describe('/redefinir-senha (2.8)', () => {
     await openApp('/redefinir-senha?token=ok');
     await screen.findByRole('header', { name: RESET_TITLE });
     await fireEvent.press(button(BACK_LABEL));
-    await waitFor(() => expect(screen).toHavePathname('/'));
+    await waitFor(() => expect(screen).toHavePathname('/app'));
     await act(async () => router.replace('/redefinir-senha'));
     expect(await screen.findByRole('header', { name: INVALID_TITLE })).toBeTruthy();
   });
 
   it('voltar do aparelho ou do navegador esquece o token', async () => {
-    await openApp('/');
+    await openApp('/app');
     await act(async () => router.push('/redefinir-senha?token=ok'));
     await screen.findByRole('header', { name: RESET_TITLE });
     await act(async () => router.back());
-    await waitFor(() => expect(screen).toHavePathname('/'));
+    await waitFor(() => expect(screen).toHavePathname('/app'));
     await act(async () => router.replace('/redefinir-senha'));
     expect(await screen.findByRole('header', { name: INVALID_TITLE })).toBeTruthy();
     expect(ofRoute('POST', RESET)).toHaveLength(0);
@@ -468,7 +468,7 @@ describe('/redefinir-senha (2.8)', () => {
     expect(await screen.findByRole('header', { name: INVALID_TITLE })).toBeTruthy();
     expect(ofRoute('POST', RESET)).toHaveLength(0);
     await fireEvent.press(button(GO_HOME_LABEL));
-    await waitFor(() => expect(screen).toHavePathname('/'));
+    await waitFor(() => expect(screen).toHavePathname('/app'));
   });
 
   it('senha fraca: não envia e explica a regra', async () => {
@@ -604,7 +604,7 @@ describe('faixa do e-mail não confirmado depois dos 7 dias (2.8, UX-DR117)', ()
     markMockConfirmationOverdue(ADULT.email);
     const student = await mockAccountProfile();
     expect(student.emailConfirmationOverdue).toBe(true);
-    await openApp('/', student);
+    await openApp('/app', student);
     expect(await screen.findByText(CONFIRM_TO_RECOVER)).toBeTruthy();
     expect(screen.queryByText(confirmationSent(ADULT.email))).toBeNull();
     await fireEvent.press(button(RESEND_LABEL));
@@ -614,14 +614,14 @@ describe('faixa do e-mail não confirmado depois dos 7 dias (2.8, UX-DR117)', ()
   it('recente: o texto da 2.2', async () => {
     const student = await mockAccount();
     expect(student.emailConfirmationOverdue).toBe(false);
-    await openApp('/', student);
+    await openApp('/app', student);
     expect(await screen.findByText(confirmationSent(ADULT.email))).toBeTruthy();
     expect(screen.queryByText(CONFIRM_TO_RECOVER)).toBeNull();
   });
 
   it('confirmado: sem faixa', async () => {
     const student = await mockAccount();
-    await openApp('/', { ...student, emailConfirmed: true, emailConfirmationOverdue: false });
+    await openApp('/app', { ...student, emailConfirmed: true, emailConfirmationOverdue: false });
     expect(await screen.findByTestId('student-dashboard')).toBeTruthy();
     expect(screen.queryByTestId('email-confirmation-banner')).toBeNull();
   });

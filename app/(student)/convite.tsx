@@ -12,6 +12,7 @@ import { checkVisitorStageComplete } from '../../src/player/stageComplete';
 import { Alex, Button } from '../../src/ui';
 import { color, size, spacing } from '../../src/ui/tokens';
 import { openPlayer } from '../../src/visitor/events';
+import { HOME_PATH } from '../../src/navigation/home';
 
 /** Ação secundária do convite: o player do Estágio 1 de novo, do início. */
 export const REDO_LABEL = 'Redo Stage 1';
@@ -34,14 +35,14 @@ export default function StageTwoInvite() {
 
   useEffect(() => {
     if (student) {
-      router.replace('/');
+      router.replace(HOME_PATH);
       return;
     }
     let alive = true;
     void checkVisitorStageComplete(client).then((done) => {
       if (!alive) return;
       if (done) setConfirmed(true);
-      else router.replace('/');
+      else router.replace(HOME_PATH);
     });
     return () => {
       alive = false;
@@ -49,7 +50,7 @@ export default function StageTwoInvite() {
   }, [client, router, student]);
   const leave = useCallback(() => {
     if (router.canGoBack()) router.back();
-    else router.replace('/');
+    else router.replace(HOME_PATH);
   }, [router]);
 
   // O voltar do Android é o ✕.

@@ -4,13 +4,14 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 're
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { color, spacing } from '../ui/tokens';
+import { HOME_PATH } from '../navigation/home';
 
-/** Volta à tela anterior; aberta direto, à raiz. */
+/** Volta à tela anterior; aberta direto, à casa do App (`/app`). */
 export function useLeave() {
   const router = useRouter();
   return () => {
     if (router.canGoBack()) router.back();
-    else router.replace('/');
+    else router.replace(HOME_PATH);
   };
 }
 

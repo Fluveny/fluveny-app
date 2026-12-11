@@ -7,6 +7,7 @@ import { META_QUERY_KEY, versionStatus, type Meta } from '../api/meta';
 import { Button, StatusBanner } from '../ui';
 import { color, spacing, typography } from '../ui/tokens';
 import { PROVISIONAL_NOTICE, type LegalDocument } from './types';
+import { HOME_PATH } from '../navigation/home';
 
 export const LEGAL_BACK = 'BACK';
 /** A moldura é em inglês; o texto jurídico vale e fica só em pt-BR (decisão de 25/11, 1.23). */
@@ -39,7 +40,7 @@ export function LegalScreen({ doc, title }: { doc: LegalDocument; title: string 
       return;
     }
     const outdated = versionStatus(client.getQueryData<Meta>(META_QUERY_KEY), false) === 'outdated';
-    router.replace(outdated ? '/atualize' : '/');
+    router.replace(outdated ? '/atualize' : HOME_PATH);
   };
   return (
     <SafeAreaView style={styles.screen}>

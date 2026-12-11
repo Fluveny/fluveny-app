@@ -3,6 +3,7 @@ import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 
 import { useMeta, useVersionStatus } from '../src/api/meta';
 import { API_MOCK, startApiMocks } from '../src/api/mocks';
@@ -10,6 +11,7 @@ import { AppProviders, createQueryClient } from '../src/AppProviders';
 import { useSessionExpiry } from '../src/auth/sessionEnd';
 import { ColdStartScreen, isNoResponse } from '../src/ColdStartScreen';
 import { isLegalPath } from '../src/legal/paths';
+import { isPublicPagePath } from '../src/navigation/home';
 import { isPanelPath } from '../src/staff/paths';
 import { captureError, initSentry, wrapRoot } from '../src/observability/sentry';
 import { clearReloadMark } from './atualize';
@@ -36,13 +38,18 @@ export const META_SPLASH_TIMEOUT_MS = 3000;
 /**
  * Pilha raiz. Abaixo do `minAppVersion` (AD-11), só a tela "Atualize o app"
  * fica disponível: as outras rotas saem da pilha e não há para onde voltar. A
- * política e os termos (1.21) ficam fora dos dois guards: são texto estático e
- * abrem mesmo com o App desatualizado. Aqui também mora a reação ao 401 de
- * sessão no meio do uso (2.3): leva a Entrar.
+ * política e os termos (1.21) e, no web, a página pública da raiz (6.1) ficam
+ * fora dos dois guards: são texto estático e abrem mesmo com o App
+ * desatualizado. No nativo, a raiz só redireciona para a casa (`/app`) e fica
+ * dentro do guard. Aqui também mora a reação ao 401 de sessão no meio do uso
+ * (2.3): leva a Entrar.
  */
 export function RootStack() {
   useSessionExpiry();
-  const status = useVersionStatus();
+  // A página pública (6.1) não chama a API: lá, nem o /meta sai.
+  const status = useVersionStatus(!isPublicPagePath(usePathname()));
+  // No web, a raiz é a página pública, fora dos guards; no nativo, só o redirecionamento para `/app`, dentro.
+  const web = Platform.OS === 'web';
   const outdated = status === 'outdated';
   useEffect(() => {
     // Versão ok de novo: a próxima tela de atualizar pode recarregar na hora.
@@ -51,8 +58,9 @@ export function RootStack() {
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.canvas } }}>
       <Stack.Protected guard={!outdated}>
-        {/* Boas-vindas na raiz; pilha sem abas e sem cabeçalho (EXPERIENCE.md, Information Architecture). */}
-        <Stack.Screen name="(public)" />
+        {/* A casa do App em /app (6.1): boas-vindas ou painel; pilha sem abas e sem cabeçalho (EXPERIENCE.md, Information Architecture). */}
+        <Stack.Screen name="(public)/app" />
+        {web ? null : <Stack.Screen name="(public)/index" />}
         <Stack.Screen name="(public)/em-breve" />
         <Stack.Screen name="(student)/player" />
         {/* O convite ao cadastro no lugar do Estágio 2 do Visitante (1.20). */}
@@ -89,6 +97,7 @@ export function RootStack() {
       <Stack.Protected guard={outdated}>
         <Stack.Screen name="atualize" options={{ gestureEnabled: false }} />
       </Stack.Protected>
+      {web ? <Stack.Screen name="(public)/index" /> : null}
       <Stack.Screen name="(public)/privacidade" />
       <Stack.Screen name="(public)/termos" />
     </Stack>
@@ -105,25 +114,31 @@ export type StartPhase = 'splash' | 'cold' | 'app';
  * App segue sem checar a versão. Se no teto ele ainda não respondeu, entra a
  * tela azul da partida a frio, que fica até o /meta responder (com dados ou com
  * um erro do servidor); sem resposta (NETWORK_ERROR), ela refaz o /meta.
- * Na política ou nos termos (1.21), a pilha aparece sem esperar o /meta, só as
- * fontes; a dispensa vale só enquanto a rota for legal: saindo dela com o /meta
- * pendente, volta a espera (a splash e, no teto, a tela azul).
+ * Na política ou nos termos (1.21) e na página pública do web (6.1, que nem
+ * busca o /meta), a pilha aparece sem esperar o /meta, só as fontes; a dispensa vale só enquanto a rota
+ * for uma delas: saindo com o /meta pendente, volta a espera (a splash e, no
+ * teto, a tela azul).
  */
 function SplashGate() {
   const pathname = usePathname();
-  const legal = isLegalPath(pathname);
+  const publicPage = isPublicPagePath(pathname);
+  const legal = isLegalPath(pathname) || publicPage;
   const [fontsLoaded, fontError] = useFonts(FONTS);
   const fontsReady = fontsLoaded || fontError != null;
-  const meta = useMeta();
+  // Na página pública, o /meta não sai (6.1): fica pendente, e a dispensa abaixo mostra a pilha.
+  const meta = useMeta(!publicPage);
   const [timedOut, setTimedOut] = useState(false);
   const [phase, setPhase] = useState<StartPhase>('splash');
   // "Respondeu": chegou o /meta ou um erro do servidor. Sem resposta ainda: pendente ou NETWORK_ERROR.
   const answered = meta.isSuccess || (meta.isError && !isNoResponse(meta.error));
 
+  // O prazo corre só com o /meta sendo buscado: na página pública ele não sai, e o
+  // prazo começa ao sair dela (senão OPEN THE APP cairia direto na tela azul).
   useEffect(() => {
+    if (publicPage) return;
     const timer = setTimeout(() => setTimedOut(true), META_SPLASH_TIMEOUT_MS);
     return () => clearTimeout(timer);
-  }, []);
+  }, [publicPage]);
 
   useEffect(() => {
     if (fontError) captureError(fontError);
@@ -134,7 +149,7 @@ function SplashGate() {
   if (fontsReady && phase === 'splash') next = !meta.isPending ? 'app' : timedOut && !legal ? 'cold' : 'splash';
   else if (phase === 'cold' && answered) next = 'app';
   if (next !== phase) setPhase(next);
-  // Página legal com o /meta pendente: a pilha aparece, sem mudar a fase.
+  // Página legal ou pública com o /meta pendente: a pilha aparece, sem mudar a fase.
   const legalBypass = legal && fontsReady && phase === 'splash';
   const visible = phase !== 'splash' || legalBypass;
 

@@ -9,9 +9,10 @@ import { NoticeSheet, StatusBanner, TextLink } from '../ui';
 import { color, spacing, typography } from '../ui/tokens';
 import { resendConfirmation } from './emailConfirmation';
 import { signOut } from './sessionEnd';
+import { HOME_PATH } from '../navigation/home';
 
 // As peças da tela inicial do Aluno (2.1 a 2.4, 2.8) que o painel (2.5) reaproveita: a saudação, a
-// faixa do e-mail e o Sair. A tela inicial simples saiu: a raiz do Aluno é o painel (`src/dashboard`).
+// faixa do e-mail e o Sair. A tela inicial simples saiu: a casa do App (`/app`) do Aluno é o painel (`src/dashboard`).
 /** A saudação, em inglês como no painel ("Hi, {nome}!"); sem nome, "Hi, friend!". */
 export const studentGreeting = (name: string | null | undefined) =>
   name?.trim() ? `Hi, ${name.trim()}!` : 'Hi, friend!';
@@ -67,9 +68,9 @@ export function SignOut() {
       setFailure(error instanceof ApiError ? error.code : NETWORK_ERROR);
       return;
     }
-    // A raiz já mostra a boas-vindas (sem Aluno no cache); a pilha volta a ser só ela.
+    // A casa do App (`/app`) já mostra a boas-vindas (sem Aluno no cache); a pilha volta a ser só ela.
     if (router.canDismiss()) router.dismissAll();
-    router.replace('/');
+    router.replace(HOME_PATH);
   }, [client, router]);
   return (
     <View style={styles.signOut}>

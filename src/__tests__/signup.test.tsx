@@ -25,7 +25,7 @@ import RecoverPassword, { RECOVER_TITLE } from '../../app/(public)/recuperar-sen
 import ResetPassword from '../../app/(public)/redefinir-senha';
 import SignIn, { SIGN_IN_TITLE } from '../../app/(public)/entrar';
 import ConfirmEmail from '../../app/(public)/confirmar-email';
-import Root, { SIGN_UP, WELCOME_TITLE } from '../../app/(public)/index';
+import Root, { SIGN_UP, WELCOME_TITLE } from '../../app/(public)/app';
 import Player from '../../app/(student)/player';
 import PrivacyPolicy from '../../app/(public)/privacidade';
 import TermsOfUse from '../../app/(public)/termos';
@@ -97,7 +97,7 @@ function apiResponds() {
 const ofRoute = (method: string, route: Route) =>
   sent.filter((request) => request.method === method && new URL(request.url).pathname === route);
 
-async function openApp(initialUrl = '/') {
+async function openApp(initialUrl = '/app') {
   const client = createQueryClient();
   client.setDefaultOptions({ queries: { retry: false } });
   return renderRouter(
@@ -107,7 +107,7 @@ async function openApp(initialUrl = '/') {
           <RootStack />
         </AppProviders>
       ),
-      '(public)/index': Root,
+      '(public)/app': Root,
       '(public)/em-breve': ComingSoon,
       '(public)/recuperar-senha': RecoverPassword,
       '(public)/redefinir-senha': ResetPassword,
@@ -224,7 +224,7 @@ describe('cadastro do Aluno adulto (2.1)', () => {
     await fireEvent.press(screen.getByRole('radio', { name: /^she\/her/ }));
     await fireEvent.press(button(PRONOUNS_CONTINUE));
     expect(await screen.findByRole('header', { name: studentGreeting('Ana') })).toBeTruthy();
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/app');
     expect(await screen.findByRole('button', { name: DASHBOARD_START })).toBeTruthy();
     expect(ofRoute('PATCH', '/api/v1/students/me').map((request) => request.body)).toEqual([{ pronounSet: 'SHE' }]);
     for (const request of sent) {
@@ -445,10 +445,10 @@ describe('cadastro do Aluno adulto (2.1)', () => {
     expect(screen.getByRole('radio', { name: 'he/him, He is from Brazil.' })).not.toBeSelected();
   });
 
-  it('depois do cadastro, a pilha é só a raiz: voltar não cai no formulário nem no convite', async () => {
+  it('depois do cadastro, a pilha é só a casa do App: voltar não cai no formulário nem no convite', async () => {
     await visitorStore.setVariable('name', 'Ana');
     await openApp('/convite');
-    await openApp('/');
+    await openApp('/app');
     await fireEvent.press(await screen.findByRole('button', { name: SIGN_UP }));
     await fill();
     await fireEvent.press(button(CREATE_LABEL));
@@ -470,7 +470,7 @@ describe('cadastro do Aluno adulto (2.1)', () => {
     expect(sent.some((request) => request.headers.has('Authorization'))).toBe(false);
   });
 
-  it('web: /students/me sem rede ou com 500, a raiz cai na boas-vindas', async () => {
+  it('web: /students/me sem rede ou com 500, a casa do App cai na boas-vindas', async () => {
     asWeb();
     override['GET /api/v1/students/me'] = () => {
       throw new TypeError('Network request failed');

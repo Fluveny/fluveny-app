@@ -16,6 +16,7 @@ import {
 } from '../../src/auth/emailConfirmation';
 import { Alex, AlexWave, Button } from '../../src/ui';
 import { color, size, spacing, typography } from '../../src/ui/tokens';
+import { HOME_PATH } from '../../src/navigation/home';
 
 // Copy da confirmação de e-mail (2.2). [ASSUMPTION] Textos propostos na 2.2, a revisar com UX.
 export const CONFIRMING_TEXT = 'Confirming your email…';
@@ -84,7 +85,7 @@ export default function ConfirmEmail() {
 
   const goHome = () => {
     forgetConfirmation();
-    router.replace('/');
+    router.replace(HOME_PATH);
   };
   const retry = () => {
     forgetResult();

@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AlexWave, Button } from '../../src/ui';
 import { color, spacing, typography } from '../../src/ui/tokens';
+import { HOME_PATH } from '../../src/navigation/home';
 
 // [ASSUMPTION] Copy da tela "Em breve" (spec da 1.10): Criar conta e Entrar chegam no Épico 2.
 export const SOON_TITLE = 'Coming soon';
@@ -17,7 +18,7 @@ export default function ComingSoon() {
   const router = useRouter();
   const back = () => {
     if (router.canGoBack()) router.back();
-    else router.replace('/');
+    else router.replace(HOME_PATH);
   };
   return (
     <SafeAreaView style={styles.screen}>

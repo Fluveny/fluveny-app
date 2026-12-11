@@ -60,7 +60,7 @@ npx eas-cli build --profile development -p android --local    # só se precisar 
 
 O build web tem manifesto (`public/manifest.json`, ícones em `public/icons/`, meta tags em `public/index.html`) e pode ir para a tela inicial. Não há service worker de cache, porque não há modo offline (FR-10); o `mockServiceWorker.js` só é registrado com o mock ligado.
 
-- **Orçamento:** a primeira tela (scripts do `index.html` mais os chunks do layout raiz e das boas-vindas) cabe em 500 KB com gzip (NFR11). O `mise run check` roda `npm run bundle:budget` depois do export e falha acima disso, com o peso de cada arquivo.
+- **Orçamento:** cada uma das duas primeiras telas (scripts do `index.html` mais os chunks do layout raiz e da página pública, `/`, ou da casa do App, `/app`, onde o PWA abre) cabe em 500 KB com gzip (NFR11), e nenhuma leva os textos legais. O `mise run check` roda `npm run bundle:budget` depois do export e falha acima disso, com o peso de cada arquivo.
 - **Sentry no web:** o SDK sai da primeira tela. O `initSentry` do `src/observability/sentry.web.ts` agenda o `import()` para depois do primeiro render, fora do React (`requestIdleCallback` ou `setTimeout` 0). Os erros de antes (os do `captureError` e os não tratados da janela) esperam numa fila de até 20. Sem DSN, nada é carregado; se o carregamento falhar, a fila é descartada.
 - **Conferir no desktop:** `npx expo export -p web && npx serve -s dist -l 8081`, abra `http://localhost:8081` no Chrome com a emulação de celular. Em DevTools › Application › Manifest, o manifesto aparece sem erros e instalável; na aba Network, o chunk do Sentry não está entre os scripts da primeira tela (sem DSN, ele nunca baixa; com DSN, baixa depois do primeiro render).
 
@@ -135,13 +135,14 @@ Toda configuração vem do ambiente; nenhum segredo fica em arquivo. Para rodar 
 | `EXPO_PUBLIC_SENTRY_DSN`         | Opcional. Sem ela, o Sentry fica desligado. Com ela, os erros vão sem PII (`sendDefaultPii: false` e o `beforeSend` remove usuário, IP, cookies, cabeçalhos de autenticação e corpo).                                                                                                                         |
 | `EXPO_PUBLIC_SENTRY_ENVIRONMENT` | Opcional. Nome do ambiente no Sentry.                                                                                                                                                                                                                                                                         |
 | `EXPO_PUBLIC_STORE_URL`          | Opcional. Para onde o botão ATUALIZAR leva no Android. Padrão: a página do pacote na Play.                                                                                                                                                                                                                    |
+| `EXPO_PUBLIC_PLAY_LISTING_URL`   | Opcional. A ficha do App na Google Play: só com ela a página pública (`/`) mostra o link "Get it on Google Play". Vazia enquanto não houver release Android.                                                                                                                                                  |
 
 ## Estrutura
 
 ```text
 app/
   _layout.tsx        # providers, fontes, Sentry, coluna, checagem de versão e partida a frio
-  (public)/          # boas-vindas (raiz) e "Em breve"
+  (public)/          # página pública (raiz do web), casa do App (/app: boas-vindas e painel) e "Em breve"
   (student)/         # App do Aluno: o player (1.10)
   atualize.tsx       # "Atualize o app" (versão abaixo do mínimo)
 src/
@@ -183,7 +184,7 @@ Toda requisição leva `X-App-Version` com o `version` do `app.json`. Na abertur
 
 ## Visitante e player (1.10)
 
-- A boas-vindas é a raiz. EXPERIMENTAR AGORA abre o player (`app/(student)/player.tsx`) no Estágio da posição 0 da `unit-1`; CRIAR CONTA e ENTRAR levam a "Em breve" até o Épico 2.
+- A boas-vindas fica em `/app` (desde a 6.1; a raiz do web é a página pública). EXPERIMENTAR AGORA abre o player (`app/(student)/player.tsx`) no Estágio da posição 0 da `unit-1`; CRIAR CONTA e ENTRAR levam a "Em breve" até o Épico 2.
 - `src/visitor` guarda no aparelho o `deviceId` (UUID gerado uma vez), as Variáveis do Aluno e o Progresso (`activityKey`, `outcome`, `xp`; só a primeira conclusão vale). No Android, `expo-sqlite`; no web, `localStorage` (`store.web.ts`). Nada disso vai para a API.
 - `src/player/registry.ts` liga cada `type` de Atividade a um componente. Tipo sem componente (`PENDING`) mostra "Atividade em preparação" com CONTINUAR, que avança sem gravar Progresso. A Atividade chama `setFooter({label, disabled, onPress})`; a moldura põe "SEM CONEXÃO" por cima quando a rede cai.
 - Todo texto do conteúdo passa pelo renderizador (`src/renderer`, AD-8): `render(text, vars, pronoun)` escolhe a variante de pronome (`they` sem pronome salvo) e troca os placeholders (`{name}`) pelas Variáveis do Aluno, com as regras do `ContentRenderer.java` da API; todos os vetores do `render-vectors.json` rodam no jest. Na tela, use `<RenderedText text vars pronoun style />`, com `vars` e `pronoun` do `useRenderVars()`: `**negrito**` em Montserrat 800, `[[rótulo|chave]]` só com o rótulo e a Variável do Aluno em ouro. O valor do aluno nunca vira formatação. Onde só cabe texto puro (o título do Estágio), use `renderPlain`.

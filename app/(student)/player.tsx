@@ -52,6 +52,7 @@ import { color, spacing, typography } from '../../src/ui/tokens';
 import { sendVisitorEvent } from '../../src/visitor/events';
 import type { ProgressEntry } from '../../src/visitor/types';
 import { useVisitor } from '../../src/visitor/useVisitor';
+import { HOME_PATH } from '../../src/navigation/home';
 
 export const RETRY_LABEL = 'TRY AGAIN';
 export const LOADING_LABEL = 'Loading the stage';
@@ -91,7 +92,7 @@ function useLeave() {
   const router = useRouter();
   return useCallback(() => {
     if (router.canGoBack()) router.back();
-    else router.replace('/');
+    else router.replace(HOME_PATH);
   }, [router]);
 }
 
@@ -508,7 +509,7 @@ export default function Player() {
         onClose={leave}
         online={online}
         footerOnline
-        footer={{ label: BACK_HOME_LABEL, onPress: () => router.dismissTo('/') }}
+        footer={{ label: BACK_HOME_LABEL, onPress: () => router.dismissTo(HOME_PATH) }}
       >
         <Text style={styles.message} accessibilityRole="alert" accessibilityLiveRegion="polite">
           {messageFor(STAGE_LOCKED)}
@@ -525,7 +526,7 @@ export default function Player() {
         summary={unitSummary}
         name={cached?.name ?? studentQuery.data?.name ?? null}
         unitOrder={order}
-        onContinue={() => router.dismissTo('/')}
+        onContinue={() => router.dismissTo(HOME_PATH)}
         onSurvey={() => router.replace(SURVEY_PATH)}
         alsoEarned={stageBadges}
       />
@@ -542,7 +543,7 @@ export default function Player() {
         online={online}
         onClose={leave}
         onSignUp={() => router.navigate(SIGN_UP_PATH)}
-        onContinue={student ? () => router.dismissTo('/') : undefined}
+        onContinue={student ? () => router.dismissTo(HOME_PATH) : undefined}
         badges={stageBadges}
       />
     );

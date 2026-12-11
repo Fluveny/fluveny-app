@@ -34,7 +34,7 @@ import SetUpPassword, {
   SIGN_IN_LABEL as SETUP_SIGN_IN_LABEL,
 } from '../../app/(public)/definir-senha.web';
 /* eslint-enable import/no-duplicates */
-import Root from '../../app/(public)/index';
+import Root from '../../app/(public)/app';
 import { get } from '../api/client';
 import { NETWORK_ERROR } from '../api/errors';
 import { mockResponse } from '../api/mocks/handlers';
@@ -129,7 +129,7 @@ const posts = (path: string) => sent.filter((request) => request.method === 'POS
 let client = createQueryClient();
 
 const WEB_ROUTES = {
-  '(public)/index': Root,
+  '(public)/app': Root,
   '(public)/definir-senha': SetUpPassword,
   '(panel)/painel': PanelRoot,
   '(panel)/painel/entrar': PanelSignIn,
@@ -677,11 +677,11 @@ describe('Painel no Android (4.2)', () => {
     ['/painel/indicadores-de-conteudo', '(panel)/painel/indicadores-de-conteudo', ContentMetricsStub],
     ['/painel/indicadores-de-uso', '(panel)/painel/indicadores-de-uso', UsageMetricsStub],
     ['/painel/contas', '(panel)/painel/contas', ContasStub],
-  ])('%s: o stub volta à raiz sem quebrar e sem chamar a API do Painel', async (url, name, stub) => {
+  ])('%s: o stub volta à casa do App sem quebrar e sem chamar a API do Painel', async (url, name, stub) => {
     Platform.OS = 'android';
     delete globals.document;
-    await openApp(url, { '(public)/index': Root, [name]: stub });
-    await waitFor(() => expect(screen).toHavePathname('/'));
+    await openApp(url, { '(public)/app': Root, [name]: stub });
+    await waitFor(() => expect(screen).toHavePathname('/app'));
     expect(sent.filter((request) => request.path.includes('staff'))).toHaveLength(0);
   });
 });

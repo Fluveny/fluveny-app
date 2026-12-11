@@ -8,6 +8,7 @@ import { Button, Card, NoticeSheet, TextField } from '../ui';
 import { color, spacing, typography } from '../ui/tokens';
 import { CURRENT_PASSWORD_INVALID, deleteAccount } from './account';
 import { ACCOUNT_DELETED_REASON } from './accountPaths';
+import { HOME_PATH } from '../navigation/home';
 
 // Exclusão da conta (2.10, FR-6). [ASSUMPTION: copy] Textos propostos na 2.10, sujeitos à revisão jurídica (NFR24).
 export const DELETE_SECTION = 'Delete account';
@@ -58,7 +59,7 @@ export function DeleteAccount() {
         if (!mounted.current) return;
         leaving = true;
         if (router.canDismiss()) router.dismissAll();
-        router.replace({ pathname: '/', params: { motivo: ACCOUNT_DELETED_REASON } });
+        router.replace({ pathname: HOME_PATH, params: { motivo: ACCOUNT_DELETED_REASON } });
         return;
       }
       if (!mounted.current) return;

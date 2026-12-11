@@ -8,7 +8,7 @@ import { AccessibilityInfo, Platform } from 'react-native';
 
 import { RootStack } from '../../app/_layout';
 import SignIn, { EMAIL_FIELD, PASSWORD_FIELD, SESSION_ENDED, SIGN_IN_LABEL } from '../../app/(public)/entrar';
-import Root, { TRY_NOW } from '../../app/(public)/index';
+import Root, { TRY_NOW } from '../../app/(public)/app';
 import Account from '../../app/(student)/conta';
 import SignUp, {
   ACCEPT_LABEL,
@@ -165,7 +165,7 @@ async function openApp(initialUrl: string, student?: StudentProfile) {
           <RootStack />
         </AppProviders>
       ),
-      '(public)/index': Root,
+      '(public)/app': Root,
       '(public)/entrar': SignIn,
       '(student)/player': Player,
       '(student)/convite': StageTwoInvite,
@@ -261,7 +261,7 @@ afterEach(() => {
 describe('painel do Aluno (2.5)', () => {
   it('primeira vez: "Hi, {nome}!", COMEÇAR, 0, 0, 0/2 e "–"; o Estágio 1 em azul (do mock)', async () => {
     const student = await signedUp();
-    await openApp('/', student);
+    await openApp('/app', student);
     expect(await screen.findByRole('header', { name: studentGreeting('Ana') })).toBeTruthy();
     expect(screen.getByText(DASHBOARD_SUBTITLE)).toBeTruthy();
     expect(button(DASHBOARD_START)).toBeTruthy();
@@ -285,7 +285,7 @@ describe('painel do Aluno (2.5)', () => {
         next: { stageKey: 'stage-1', activityKey: CHOICES[2]!.activityKey, position: 3, total: 13 },
       }),
     );
-    await openApp('/', student);
+    await openApp('/app', student);
     expect(await screen.findByText('ACTIVITY 3 OF 13')).toBeTruthy();
     await fireEvent.press(button(DASHBOARD_CONTINUE));
     await waitFor(() => expect(screen).toHavePathname('/player'));
@@ -301,7 +301,7 @@ describe('painel do Aluno (2.5)', () => {
         next: { stageKey: 'stage-1', activityKey: CHOICES[1]!.activityKey, position: 2, total: 3 },
       }),
     );
-    await openApp('/', student);
+    await openApp('/app', student);
     await fireEvent.press(await screen.findByTestId('stage-card-stage-1'));
     expect(await screen.findByText('1 OF 3')).toBeTruthy();
     await waitFor(() =>
@@ -325,7 +325,7 @@ describe('painel do Aluno (2.5)', () => {
         next: { stageKey: 'stage-2', activityKey: 'a-1', position: 1, total: 5 },
       }),
     );
-    await openApp('/', student);
+    await openApp('/app', student);
     expect(await screen.findByLabelText('Stage 1, Meet & Greet, completed')).toBeTruthy();
     expect(screen.getByLabelText('Stage 2, Campus, current')).toBeTruthy();
     expect(screen.getByLabelText('Average result: 87%')).toBeTruthy();
@@ -349,7 +349,7 @@ describe('painel do Aluno (2.5)', () => {
         next: undefined,
       }),
     );
-    await openApp('/', student);
+    await openApp('/app', student);
     expect(await screen.findByText(ALL_DONE)).toBeTruthy();
     expect(screen.queryByTestId('dashboard-play')).toBeNull();
     expect(screen.queryByText(DASHBOARD_SUBTITLE)).toBeNull();
@@ -357,7 +357,7 @@ describe('painel do Aluno (2.5)', () => {
 
   it('em breve: a Unit 2 bloqueada, sem toque', async () => {
     const student = await signedUp();
-    await openApp('/', student);
+    await openApp('/app', student);
     const soon = await screen.findByLabelText(`Unit 2, ${lockedUnitLine(2)}`);
     expect(soon.props.accessibilityRole).toBeUndefined();
     expect(screen.queryByRole('button', { name: /Unit 2/ })).toBeNull();
@@ -366,7 +366,7 @@ describe('painel do Aluno (2.5)', () => {
   it('sem nome: "Hi, friend!"', async () => {
     const student = await signedUp();
     answering(dashboard({}, { name: undefined }));
-    await openApp('/', { ...student, name: null });
+    await openApp('/app', { ...student, name: null });
     expect(await screen.findByRole('header', { name: 'Hi, friend!' })).toBeTruthy();
   });
 
@@ -374,14 +374,14 @@ describe('painel do Aluno (2.5)', () => {
     const student = await signedUp();
     const body = dashboard();
     answering({ ...body, units: body.units.filter((unit) => unit.comingSoon) });
-    await openApp('/', student);
+    await openApp('/app', student);
     expect(await screen.findByText(NO_UNIT)).toBeTruthy();
     expect(screen.queryByTestId('dashboard-play')).toBeNull();
   });
 
   it('gravou: o painel é relido, e ao fechar o player ele mostra os números novos', async () => {
     const student = await signedUp();
-    await openApp('/', student);
+    await openApp('/app', student);
     await fireEvent.press(await screen.findByRole('button', { name: DASHBOARD_START }));
     // O mock começa o `next` na primeira Atividade do Estágio completo: fora do Estágio servido, a 1.
     expect(await screen.findByText('1 OF 3')).toBeTruthy();
@@ -397,7 +397,7 @@ describe('painel do Aluno (2.5)', () => {
 
   it('outro aparelho: a mesma conta, com outro cache, vê o mesmo painel e o mesmo next', async () => {
     const student = await signedUp();
-    await openApp('/', student);
+    await openApp('/app', student);
     await fireEvent.press(await screen.findByRole('button', { name: DASHBOARD_START }));
     expect(await screen.findByText('1 OF 3')).toBeTruthy();
     await answerChoice();
@@ -405,7 +405,7 @@ describe('painel do Aluno (2.5)', () => {
     await act(async () => {});
     const seen = client.getQueryData<Dashboard>(['student', 'dashboard']);
     // Outro aparelho: um cache novo, a mesma conta.
-    await openApp('/', student);
+    await openApp('/app', student);
     expect(await screen.findByLabelText('Total XP: 10')).toBeTruthy();
     expect(button(DASHBOARD_CONTINUE)).toBeTruthy();
     await waitFor(() => expect(client.getQueryData<Dashboard>(['student', 'dashboard'])).toEqual(seen));
@@ -415,7 +415,7 @@ describe('painel do Aluno (2.5)', () => {
   it('leitura falha (500): a mensagem e TENTAR DE NOVO; a saudação, a faixa e o Sair ficam; Sentry', async () => {
     const student = await signedUp(false);
     override[`GET ${DASHBOARD}`] = () => json({ code: 'INTERNAL_ERROR' }, 500);
-    await openApp('/', student);
+    await openApp('/app', student);
     expect(await screen.findByText(messageFor('INTERNAL_ERROR'))).toBeTruthy();
     expect(screen.getByRole('header', { name: studentGreeting('Ana') })).toBeTruthy();
     expect(screen.getByTestId('email-confirmation-banner')).toBeTruthy();
@@ -429,7 +429,7 @@ describe('painel do Aluno (2.5)', () => {
 
   it('sem rede: a faixa offline, o painel do cache, o botão "NO CONNECTION" e os cartões sem toque', async () => {
     const student = await signedUp();
-    await openApp('/', student);
+    await openApp('/app', student);
     expect(await screen.findByRole('button', { name: DASHBOARD_START })).toBeTruthy();
     await act(async () => global.__setNetwork({ isConnected: false, isInternetReachable: false }));
     expect(await screen.findByText(OFFLINE_TEXT)).toBeTruthy();
@@ -438,13 +438,13 @@ describe('painel do Aluno (2.5)', () => {
     const card = screen.getByTestId('stage-card-stage-1');
     expect(card.props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
     await fireEvent.press(card);
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/app');
     expect(screen.getByLabelText('Total XP: 0')).toBeTruthy();
   });
 
   it('volta da rede: o painel é relido uma vez e a faixa offline some', async () => {
     const student = await signedUp();
-    await openApp('/', student);
+    await openApp('/app', student);
     expect(await screen.findByRole('button', { name: DASHBOARD_START })).toBeTruthy();
     await act(async () => global.__setNetwork({ isConnected: false, isInternetReachable: false }));
     expect(await screen.findByText(OFFLINE_TEXT)).toBeTruthy();
@@ -459,7 +459,7 @@ describe('painel do Aluno (2.5)', () => {
     const student = await signedUp();
     global.__setNetwork({ isConnected: false, isInternetReachable: false });
     override[`GET ${DASHBOARD}`] = () => Promise.reject(new TypeError('Network request failed'));
-    await openApp('/', student);
+    await openApp('/app', student);
     expect(await screen.findByText(OFFLINE_TEXT)).toBeTruthy();
     expect(screen.getAllByText(messageFor(NETWORK_ERROR))).toHaveLength(1);
     expect(button(DASHBOARD_RETRY).props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
@@ -468,14 +468,14 @@ describe('painel do Aluno (2.5)', () => {
   it('painel sem name: a saudação usa o nome do perfil', async () => {
     const student = await signedUp();
     answering(dashboard({}, { name: undefined }));
-    await openApp('/', student);
+    await openApp('/app', student);
     expect(await screen.findByRole('header', { name: studentGreeting('Ana') })).toBeTruthy();
   });
 
   it('faixa dos 7 dias: o texto da 2.8 no painel', async () => {
     const student = await signedUp(false);
     markMockConfirmationOverdue(ADULT.email);
-    await openApp('/', { ...student, emailConfirmationOverdue: true });
+    await openApp('/app', { ...student, emailConfirmationOverdue: true });
     expect(await screen.findByText(CONFIRM_TO_RECOVER)).toBeTruthy();
   });
 
@@ -503,7 +503,7 @@ describe('Atividade opcional depois da conclusão (3.8)', () => {
         next: { stageKey: 'stage-2', activityKey: 'a-1', position: 1, total: 5 },
       }),
     );
-    await openApp('/', student);
+    await openApp('/app', student);
     expect(await screen.findByText(OPTIONAL_LINE)).toBeTruthy();
     // O cartão concluído não muda: mesmo rótulo e sem a linha "ACTIVITY n OF m".
     expect(screen.getByLabelText('Stage 1, Meet & Greet, completed')).toBeTruthy();
@@ -532,7 +532,7 @@ describe('Atividade opcional depois da conclusão (3.8)', () => {
         next: { stageKey: 'stage-2', activityKey: 'a-1', position: 1, total: 5 },
       }),
     );
-    await openApp('/', student);
+    await openApp('/app', student);
     expect(await screen.findByLabelText('Stage 1, Meet & Greet, completed')).toBeTruthy();
     expect(screen.queryByText(OPTIONAL_LINE)).toBeNull();
     expect(screen.queryByText(OPTIONAL_TRY)).toBeNull();
@@ -548,7 +548,7 @@ describe('Atividade opcional depois da conclusão (3.8)', () => {
         next: undefined,
       }),
     );
-    await openApp('/', student);
+    await openApp('/app', student);
     const tryIt = await screen.findByRole('button', { name: optionalLabel(1, 'Meet & Greet') });
     await act(async () => global.__setNetwork({ isConnected: false, isInternetReachable: false }));
     await waitFor(() => expect(tryIt).toBeDisabled());
@@ -585,7 +585,7 @@ describe('Unidade concluída e Unit 2 (3.9)', () => {
   it('Unit 1 não concluída: a Unit 2 mostra "Finish Unit 1 to unlock", com cadeado, a 60% e sem toque', async () => {
     const student = await signedUp();
     answering(dashboard());
-    await openApp('/', student);
+    await openApp('/app', student);
     const soon = await screen.findByTestId('coming-soon-unit-2');
     expect(soon.props.accessibilityLabel).toBe('Unit 2, Finish Unit 1 to unlock');
     expect(soon).toHaveStyle({ opacity: 0.6 });
@@ -610,7 +610,7 @@ describe('Unidade concluída e Unit 2 (3.9)', () => {
     );
     body.units[1] = { ...body.units[1]!, locked: false };
     answering(body);
-    await openApp('/', student);
+    await openApp('/app', student);
     expect(await screen.findByText(UNLOCKED_SOON)).toBeTruthy();
     const soon = screen.getByTestId('coming-soon-unit-2');
     // O "·" fica só no texto visível: o leitor de tela ouve a vírgula.
@@ -640,7 +640,7 @@ describe('Unidade concluída e Unit 2 (3.9)', () => {
         });
       }
     }
-    await openApp('/', student);
+    await openApp('/app', student);
     expect(await screen.findByText(UNLOCKED_SOON)).toBeTruthy();
     expect(screen.getByLabelText(openBadgesLabel(1))).toBeTruthy();
     expect(screen.getByLabelText('Stages: 2 of 2')).toBeTruthy();
@@ -694,7 +694,7 @@ describe('player no Estágio e na Atividade (2.5)', () => {
     expect(await screen.findByText('2 OF 3')).toBeTruthy();
   });
 
-  it('volta adulterado: só a raiz ou o player com os parâmetros válidos', () => {
+  it('volta adulterado: só a casa do App ou o player com os parâmetros válidos', () => {
     expect(returnPath('/player?unidade=unit-1&estagio=stage-1&atividade=..%2Fx')).toBe(
       '/player?unidade=unit-1&estagio=stage-1',
     );
@@ -702,16 +702,16 @@ describe('player no Estágio e na Atividade (2.5)', () => {
     expect(returnPath('/player?unidade=UNIT')).toBe('/player');
     expect(returnPath('/player?unidade=%E0%A4%A')).toBe('/player');
     expect(returnPath(`/player?atividade=${'a'.repeat(129)}`)).toBe('/player');
-    expect(returnPath('/cadastro?unidade=unit-1')).toBe('/');
-    expect(returnPath('//mal.test/player?unidade=unit-1')).toBe('/');
-    expect(returnPath('/?atividade=a-1')).toBe('/');
+    expect(returnPath('/cadastro?unidade=unit-1')).toBe('/app');
+    expect(returnPath('//mal.test/player?unidade=unit-1')).toBe('/app');
+    expect(returnPath('/?atividade=a-1')).toBe('/app');
   });
 });
 
 describe('Estágio travado (2.5)', () => {
   it('409 na Tentativa: a mensagem e VOLTAR AO INÍCIO; o painel é relido; sem Sentry nem repetição', async () => {
     const student = await signedUp();
-    await openApp('/', student);
+    await openApp('/app', student);
     await fireEvent.press(await screen.findByRole('button', { name: DASHBOARD_START }));
     expect(await screen.findByText('1 OF 3')).toBeTruthy();
     forceMockStageLocked(true);
@@ -722,7 +722,7 @@ describe('Estágio travado (2.5)', () => {
     expect(ofRoute('POST', ATTEMPTS)).toHaveLength(1);
     expect(captureError).not.toHaveBeenCalled();
     await fireEvent.press(button(BACK_HOME_LABEL));
-    await waitFor(() => expect(screen).toHavePathname('/'));
+    await waitFor(() => expect(screen).toHavePathname('/app'));
     expect(await screen.findByLabelText('Total XP: 0')).toBeTruthy();
   });
 
@@ -770,7 +770,7 @@ describe('Estágio travado (2.5)', () => {
 
   it('Visitante: o mock não trava as rotas dele', async () => {
     forceMockStageLocked(true);
-    await openApp('/');
+    await openApp('/app');
     expect(await screen.findByRole('button', { name: TRY_NOW })).toBeTruthy();
     await fireEvent.press(button(TRY_NOW));
     expect(await screen.findByText('1 OF 3')).toBeTruthy();
@@ -822,7 +822,7 @@ describe('entrada da pesquisa no painel (3.10)', () => {
   it('Unidade concluída e pesquisa não respondida: TAKE THE QUICK SURVEY abre a pesquisa', async () => {
     const student = await signedUp();
     answering(completedUnit());
-    await openApp('/', student);
+    await openApp('/app', student);
     await fireEvent.press(await screen.findByRole('button', { name: TAKE_SURVEY }));
     await waitFor(() => expect(screen).toHavePathname('/pesquisa'));
     expect(await screen.findByText(SURVEY_EYEBROW)).toBeTruthy();
@@ -832,7 +832,7 @@ describe('entrada da pesquisa no painel (3.10)', () => {
     const student = await signedUp();
     answering(completedUnit());
     override[`GET ${SURVEY}`] = () => json({ data: { answered: true, answeredAt: '2026-12-03T10:00:00Z' } });
-    await openApp('/', student);
+    await openApp('/app', student);
     expect(await screen.findByText(ALL_DONE)).toBeTruthy();
     // A leitura assentou (com `answered: true`) antes de conferir a ausência.
     await waitFor(() => expect(client.getQueryState(SURVEY_QUERY_KEY)?.status).toBe('success'));
@@ -843,7 +843,7 @@ describe('entrada da pesquisa no painel (3.10)', () => {
     const student = await signedUp();
     answering(completedUnit());
     override[`GET ${SURVEY}`] = () => json({ code: 'INTERNAL_ERROR' }, 500);
-    await openApp('/', student);
+    await openApp('/app', student);
     expect(await screen.findByText(ALL_DONE)).toBeTruthy();
     // A leitura falhou de fato antes de conferir a ausência.
     await waitFor(() => expect(client.getQueryState(SURVEY_QUERY_KEY)?.status).toBe('error'));
@@ -853,7 +853,7 @@ describe('entrada da pesquisa no painel (3.10)', () => {
   it('Unidade não concluída: sem o botão e sem a consulta', async () => {
     const student = await signedUp();
     answering(dashboard());
-    await openApp('/', student);
+    await openApp('/app', student);
     expect(await screen.findByTestId('coming-soon-unit-2')).toBeTruthy();
     expect(screen.queryByRole('button', { name: TAKE_SURVEY })).toBeNull();
     expect(sent.filter((request) => request.path === SURVEY)).toHaveLength(0);

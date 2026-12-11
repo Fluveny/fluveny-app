@@ -26,6 +26,7 @@ import { PRIVACY_VERSION, TERMS_VERSION } from '../../src/legal/versions';
 import { Button, Card, Checkbox, TextField, TextLink } from '../../src/ui';
 import { color, spacing, typography } from '../../src/ui/tokens';
 import { useVisitor } from '../../src/visitor/useVisitor';
+import { HOME_PATH } from '../../src/navigation/home';
 
 // Copy do cadastro (EXPERIENCE.md, Voice and Tone; UX-DR97, UX-DR98).
 // [ASSUMPTION] Textos sem frase fixa no EXPERIENCE.md propostos na 2.1, a revisar com UX.
@@ -61,7 +62,7 @@ export const FROM_INVITE = 'convite';
 /**
  * Cadastro do Aluno adulto (2.1, FR-2): o formulário e, depois do 201, o passo
  * dos pronomes, na mesma rota. Vindo do convite (`?de=convite`), mostra o
- * cartão ouro e já traz o nome do Visitante. Depois dos pronomes, a raiz mostra
+ * cartão ouro e já traz o nome do Visitante. Depois dos pronomes, a casa do App (`/app`) mostra
  * a tela inicial do Aluno.
  */
 export default function SignUp() {
@@ -255,8 +256,8 @@ function PronounStep() {
   const [choice, setChoice] = useState<PronounSet | null>(null);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  // A pilha volta a ser só a raiz: o voltar do Android não cai na boas-vindas, no convite nem no formulário.
-  const home = () => router.dismissTo('/');
+  // A pilha volta a ser só a casa do App (`/app`): o voltar do Android não cai na boas-vindas, no convite nem no formulário.
+  const home = () => router.dismissTo(HOME_PATH);
 
   const save = async () => {
     if (!choice || saving) return;

@@ -10,7 +10,7 @@ import { RootStack } from '../../app/_layout';
 import PanelRoot from '../../app/(panel)/painel.web';
 import PanelSignIn from '../../app/(panel)/painel/entrar.web';
 import Previa from '../../app/(panel)/painel/previa.web';
-import Root from '../../app/(public)/index';
+import Root from '../../app/(public)/app';
 import { mockResponse } from '../api/mocks/handlers';
 import {
   MOCK_CREATED,
@@ -102,7 +102,7 @@ async function openPreview(ready = true) {
           <RootStack />
         </AppProviders>
       ),
-      '(public)/index': Root,
+      '(public)/app': Root,
       '(panel)/painel': PanelRoot,
       '(panel)/painel/entrar': PanelSignIn,
       '(panel)/painel/previa': Previa,

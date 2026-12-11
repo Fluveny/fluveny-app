@@ -19,6 +19,7 @@ import { SIGN_IN_PATH } from '../../src/auth/sessionEnd';
 import { PASSWORD_HINT, PASSWORD_PROBLEM, passwordOk } from '../../src/auth/signupForm';
 import { Button, TextField, TextLink } from '../../src/ui';
 import { color, spacing, typography } from '../../src/ui/tokens';
+import { HOME_PATH } from '../../src/navigation/home';
 
 // Copy de Criar senha nova (2.8; revisão de UX de 23/11, UX-DR99/UX-DR159).
 // [ASSUMPTION: copy] Textos sem frase fixa no EXPERIENCE.md propostos na 2.8, a revisar com UX.
@@ -127,7 +128,7 @@ export default function ResetPassword() {
         footer={
           <>
             <Button label={NEW_LINK_LABEL} onPress={() => leaveTo(RECOVER_PASSWORD_SCREEN)} fullWidth />
-            <Button label={GO_HOME_LABEL} variant="ghost" onPress={() => leaveTo('/')} fullWidth />
+            <Button label={GO_HOME_LABEL} variant="ghost" onPress={() => leaveTo(HOME_PATH)} fullWidth />
           </>
         }
       >

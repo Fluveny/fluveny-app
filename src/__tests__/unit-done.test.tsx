@@ -7,7 +7,7 @@ import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-li
 import { AccessibilityInfo, Platform } from 'react-native';
 
 import { RootStack } from '../../app/_layout';
-import Root from '../../app/(public)/index';
+import Root from '../../app/(public)/app';
 import Account from '../../app/(student)/conta';
 import Survey from '../../app/(student)/pesquisa';
 import Player from '../../app/(student)/player';
@@ -196,7 +196,7 @@ async function open(initialUrl: string, student: StudentProfile, dashboard?: Das
           <RootStack />
         </AppProviders>
       ),
-      '(public)/index': Root,
+      '(public)/app': Root,
       '(student)/player': Player,
       '(student)/conta': Account,
       '(student)/pesquisa': Survey,
@@ -269,7 +269,7 @@ describe('conclusão da Unidade no player (3.9)', () => {
     expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith('Unit 1 complete. Campus Explorer badge.');
     expect(captureError).not.toHaveBeenCalled();
     await fireEvent.press(button(UNIT_DONE_CONTINUE));
-    await waitFor(() => expect(screen).toHavePathname('/'));
+    await waitFor(() => expect(screen).toHavePathname('/app'));
   });
 
   it('sem nome no painel nem no perfil: a frase sem o prefixo', async () => {
@@ -446,7 +446,7 @@ describe('pesquisa de satisfação (3.10)', () => {
     ]);
     expect(captureError).not.toHaveBeenCalled();
     await fireEvent.press(button(SURVEY_CONTINUE));
-    await waitFor(() => expect(screen).toHavePathname('/'));
+    await waitFor(() => expect(screen).toHavePathname('/app'));
     expect(client.getQueryData(SURVEY_QUERY_KEY)).toMatchObject({ answered: true });
     expect(screen.queryByRole('button', { name: TAKE_SURVEY })).toBeNull();
   });
@@ -489,7 +489,7 @@ describe('pesquisa de satisfação (3.10)', () => {
     await openSurveyFromUnitDone();
     await fireEvent.press(screen.getByRole('radio', { name: 'Confidence: 3 of 5' }));
     await fireEvent.press(screen.getByRole('button', { name: SURVEY_CLOSE_LABEL }));
-    await waitFor(() => expect(screen).toHavePathname('/'));
+    await waitFor(() => expect(screen).toHavePathname('/app'));
     expect(ofRoute('POST', SURVEY)).toHaveLength(0);
   });
 

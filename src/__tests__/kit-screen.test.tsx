@@ -9,7 +9,7 @@ import { size } from '../ui/tokens';
 import { touchHeight } from '../test-utils/kit';
 
 const Home = () => <Text>início</Text>;
-const openKit = () => renderRouter({ index: Home, kit: KitScreen }, { initialUrl: '/kit' });
+const openKit = () => renderRouter({ app: Home, kit: KitScreen }, { initialUrl: '/kit' });
 
 describe('rota /kit (catálogo do kit, Decisão 1)', () => {
   const dev = __DEV__;
@@ -61,10 +61,10 @@ describe('rota /kit (catálogo do kit, Decisão 1)', () => {
     expect(await screen.findByTestId('kit-confetti', { includeHiddenElements: true })).toBeTruthy();
   });
 
-  it('no release (!__DEV__): redireciona para /', async () => {
+  it('no release (!__DEV__): redireciona para a casa do App (/app)', async () => {
     (globalThis as unknown as { __DEV__: boolean }).__DEV__ = false;
     await openKit();
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/app');
     expect(screen.getByText('início')).toBeTruthy();
   });
 

@@ -21,7 +21,7 @@ import SignIn, {
   SIGN_IN_TITLE,
 } from '../../app/(public)/entrar';
 import ConfirmEmail from '../../app/(public)/confirmar-email';
-import Root, { SIGN_IN, WELCOME_TITLE } from '../../app/(public)/index';
+import Root, { SIGN_IN, WELCOME_TITLE } from '../../app/(public)/app';
 import PrivacyPolicy from '../../app/(public)/privacidade';
 import TermsOfUse from '../../app/(public)/termos';
 import Account from '../../app/(student)/conta';
@@ -101,7 +101,7 @@ const ofRoute = (method: string, path: string) =>
 
 let client: QueryClient;
 
-async function openApp(initialUrl = '/') {
+async function openApp(initialUrl = '/app') {
   client = createQueryClient();
   client.setDefaultOptions({ queries: { retry: false } });
   await renderRouter(
@@ -111,7 +111,7 @@ async function openApp(initialUrl = '/') {
           <RootStack />
         </AppProviders>
       ),
-      '(public)/index': Root,
+      '(public)/app': Root,
       '(public)/em-breve': ComingSoon,
       '(public)/recuperar-senha': RecoverPassword,
       '(public)/redefinir-senha': ResetPassword,
@@ -200,12 +200,12 @@ afterEach(() => {
 });
 
 describe('Entrar (2.3)', () => {
-  it('web: 200, sessão só no cookie, Aluno no cache e "Hi, {nome}!" na raiz, sem Entrar na pilha', async () => {
+  it('web: 200, sessão só no cookie, Aluno no cache e "Hi, {nome}!" na casa do App, sem Entrar na pilha', async () => {
     asWeb();
     await mockAccount();
     await signInFromWelcome();
     expect(await screen.findByRole('header', { name: studentGreeting('Ana') })).toBeTruthy();
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/app');
     expect(router.canGoBack()).toBe(false);
     const [login] = ofRoute('POST', LOGIN);
     expect(login!.body).toEqual({ email: ADULT.email, password: ADULT.password });
@@ -296,18 +296,18 @@ describe('Entrar (2.3)', () => {
     await waitFor(() => expect(screen).toHavePathname('/player'));
   });
 
-  it('volta externa ou fora da lista: a raiz', async () => {
-    expect(returnPath('https://mal.exemplo.test/')).toBe('/');
-    expect(returnPath('//mal.exemplo.test')).toBe('/');
-    expect(returnPath('/cadastro')).toBe('/');
-    expect(returnPath(undefined)).toBe('/');
-    expect(returnPath(['/player', '/'])).toBe('/player');
+  it('volta externa ou fora da lista: a casa do App', async () => {
+    expect(returnPath('https://mal.exemplo.test/')).toBe('/app');
+    expect(returnPath('//mal.exemplo.test')).toBe('/app');
+    expect(returnPath('/cadastro')).toBe('/app');
+    expect(returnPath(undefined)).toBe('/app');
+    expect(returnPath(['/player', '/app'])).toBe('/player');
     await mockAccount();
     await openApp('/entrar?volta=https%3A%2F%2Fmal.exemplo.test%2F');
     await fill();
     await fireEvent.press(button(SIGN_IN_LABEL));
     expect(await screen.findByRole('header', { name: studentGreeting('Ana') })).toBeTruthy();
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/app');
   });
 
   it('aberta à mão com volta e sem motivo: sem o aviso; ele também some depois de uma tentativa', async () => {
@@ -462,13 +462,13 @@ describe('Sair (2.3)', () => {
     expect(await visitorStore.receipts()).toEqual([]);
     expect(await visitorStore.seen('speech-privacy')).toBe(false);
     expect(await visitorStore.deviceId()).toBe(deviceId);
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/app');
     expect(router.canGoBack()).toBe(false);
     // Sem sessão: nada de perguntar o perfil de novo.
     expect(ofRoute('GET', ME)).toHaveLength(0);
   });
 
-  it('web: o sair vai com o cookie (credentials) e a raiz mostra a boas-vindas', async () => {
+  it('web: o sair vai com o cookie (credentials) e a casa do App mostra a boas-vindas', async () => {
     asWeb();
     await signedIn();
     await confirmSignOut();
@@ -482,7 +482,7 @@ describe('Sair (2.3)', () => {
     override[`POST ${LOGOUT}`] = () => json({ code: 'UNAUTHENTICATED' }, 401);
     await confirmSignOut();
     expect(await screen.findByText(WELCOME_TITLE)).toBeTruthy();
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/app');
     expect(global.__secureStore.size).toBe(0);
   });
 
@@ -504,14 +504,14 @@ describe('sessão que vence no uso (2.3)', () => {
     await fireEvent.press(button(RESEND_LABEL));
     expect(await screen.findByText(SESSION_ENDED)).toBeTruthy();
     expect(screen).toHavePathname('/entrar');
-    expect(screen).toHaveSearchParams({ volta: '/', motivo: 'sessao' });
+    expect(screen).toHaveSearchParams({ volta: '/app', motivo: 'sessao' });
     expect(global.__secureStore.size).toBe(0);
     expect(client.getQueryData(STUDENT_QUERY_KEY)).toBeNull();
     expect(await visitorStore.progress()).toHaveLength(1);
     await fill();
     await fireEvent.press(button(SIGN_IN_LABEL));
     expect(await screen.findByRole('header', { name: studentGreeting('Ana') })).toBeTruthy();
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/app');
   });
 
   it('no player: volta=/player com a Unidade, o Estágio e a Atividade na tela (2.5)', async () => {
@@ -567,7 +567,7 @@ describe('sessão que vence no uso (2.3)', () => {
     forgetCachedSession();
     await openApp();
     expect(await screen.findByText(WELCOME_TITLE)).toBeTruthy();
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/app');
     expect(screen.queryByText(SESSION_ENDED)).toBeNull();
   });
 });
@@ -577,7 +577,7 @@ describe('sessão da equipe no App do Aluno (web)', () => {
   it('o 403 ACCESS_DENIED do perfil vale como sem Aluno: a boas-vindas e o player do Visitante', async () => {
     asWeb();
     override[`GET ${ME}`] = () => json({ code: 'ACCESS_DENIED' }, 403);
-    await openApp('/');
+    await openApp('/app');
     expect(await screen.findByText(WELCOME_TITLE)).toBeTruthy();
     expect(client.getQueryData(STUDENT_QUERY_KEY)).toBeNull();
     await act(async () => router.navigate('/player'));

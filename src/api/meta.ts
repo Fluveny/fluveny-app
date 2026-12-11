@@ -70,11 +70,16 @@ export function watchAppFocus(): () => void {
   return () => focusManager.setEventListener(() => () => {});
 }
 
-/** O /meta é refeito sempre que o App volta ao primeiro plano. */
-export function useMeta() {
+/**
+ * O /meta é refeito sempre que o App volta ao primeiro plano. Com `enabled`
+ * falso (a página pública do web, 6.1, que não chama a API), não busca: fica
+ * pendente até a pilha sair dela.
+ */
+export function useMeta(enabled = true) {
   const query = useQuery({
     queryKey: META_QUERY_KEY,
     queryFn: fetchMeta,
+    enabled,
     staleTime: Infinity,
     // O SplashGate e a pilha usam o hook: montar a pilha não refaz o /meta,
     // nem depois de uma falha (retryOnMount); só a volta ao primeiro plano refaz.
@@ -99,7 +104,7 @@ export function versionStatus(meta: Meta | undefined, isPending: boolean, versio
   return isPending ? 'checking' : 'ok';
 }
 
-export function useVersionStatus(): VersionStatus {
-  const { data, isPending } = useMeta();
+export function useVersionStatus(enabled = true): VersionStatus {
+  const { data, isPending } = useMeta(enabled);
   return versionStatus(data, isPending);
 }

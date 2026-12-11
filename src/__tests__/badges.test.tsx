@@ -8,7 +8,7 @@ import { useEffect } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, Text } from 'react-native';
 
 import { RootStack } from '../../app/_layout';
-import Root from '../../app/(public)/index';
+import Root from '../../app/(public)/app';
 import Badges from '../../app/(student)/badges';
 import SignUp from '../../app/(student)/cadastro';
 import Account from '../../app/(student)/conta';
@@ -151,7 +151,7 @@ async function openApp(initialUrl: string, student?: StudentProfile) {
           <RootStack />
         </AppProviders>
       ),
-      '(public)/index': Root,
+      '(public)/app': Root,
       '(student)/player': Player,
       '(student)/cadastro': SignUp,
       '(student)/conta': Account,
@@ -435,16 +435,16 @@ describe('tela Badges (3.16)', () => {
     await waitFor(() => expect(screen.getAllByTestId(/^badge-locked-/).length).toBeGreaterThan(0));
   });
 
-  it('sem sessão: volta à raiz', async () => {
+  it('sem sessão: volta à casa do App', async () => {
     await openApp('/badges');
-    await waitFor(() => expect(screen).toHavePathname('/'));
+    await waitFor(() => expect(screen).toHavePathname('/app'));
   });
 });
 
 describe('entradas da tela Badges (3.16)', () => {
   it('painel: o stat BADGES é um botão "Badges: n. Open badges." que abre /badges', async () => {
     const student = await signedUp();
-    await openApp('/', student);
+    await openApp('/app', student);
     const stat = await screen.findByRole('button', { name: openBadgesLabel(0) });
     await fireEvent.press(stat);
     await waitFor(() => expect(screen).toHavePathname('/badges'));

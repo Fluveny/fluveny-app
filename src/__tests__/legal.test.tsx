@@ -3,7 +3,7 @@ import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testi
 import { useFonts } from 'expo-font';
 
 import { META_SPLASH_TIMEOUT_MS, queryClient, RootLayout } from '../../app/_layout';
-import Root, { WELCOME_TITLE } from '../../app/(public)/index';
+import Root, { WELCOME_TITLE } from '../../app/(public)/app';
 import PrivacyPolicy from '../../app/(public)/privacidade';
 import TermsOfUse from '../../app/(public)/termos';
 import UpdateRequired, { UPDATE_TITLE } from '../../app/atualize';
@@ -38,7 +38,7 @@ const meta = (minAppVersion: string) =>
 
 const routes = {
   _layout: RootLayout,
-  '(public)/index': Root,
+  '(public)/app': Root,
   '(public)/privacidade': PrivacyPolicy,
   '(public)/termos': TermsOfUse,
   atualize: UpdateRequired,
@@ -66,7 +66,7 @@ afterAll(() => queryClient.clear());
 describe('política e termos (1.21)', () => {
   it('boas-vindas: os links da política e dos termos abaixo das três ações', async () => {
     global.fetch = meta('0.0.0');
-    await open('/');
+    await open('/app');
     expect(await screen.findByText(WELCOME_TITLE)).toBeTruthy();
     expect(screen.getByRole('button', { name: PRIVACY_LINK })).toBeTruthy();
     expect(screen.getByRole('button', { name: TERMS_LINK })).toBeTruthy();
@@ -74,7 +74,7 @@ describe('política e termos (1.21)', () => {
 
   it('abrir a política: aviso provisório, versão e data, e as seções', async () => {
     global.fetch = meta('0.0.0');
-    await open('/');
+    await open('/app');
     await fireEvent.press(await screen.findByRole('button', { name: PRIVACY_LINK }));
     expect(screen).toHavePathname('/privacidade');
     expect(screen.getByRole('header', { name: PRIVACY_LINK })).toBeTruthy();
@@ -88,7 +88,7 @@ describe('política e termos (1.21)', () => {
 
   it('abrir os termos: aviso provisório, versão e data', async () => {
     global.fetch = meta('0.0.0');
-    await open('/');
+    await open('/app');
     await fireEvent.press(await screen.findByRole('button', { name: TERMS_LINK }));
     expect(screen).toHavePathname('/termos');
     expect(screen.getByRole('header', { name: TERMS_LINK })).toBeTruthy();
@@ -142,11 +142,11 @@ describe('política e termos (1.21)', () => {
 
   it('VOLTAR: volta à tela anterior', async () => {
     global.fetch = meta('0.0.0');
-    await open('/');
+    await open('/app');
     await fireEvent.press(await screen.findByRole('button', { name: TERMS_LINK }));
     expect(screen).toHavePathname('/termos');
     await fireEvent.press(screen.getByRole('button', { name: LEGAL_BACK }));
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/app');
     expect(screen.getByText(WELCOME_TITLE)).toBeTruthy();
   });
 
@@ -154,7 +154,7 @@ describe('política e termos (1.21)', () => {
     global.fetch = meta('0.0.0');
     await open('/privacidade');
     await fireEvent.press(screen.getByRole('button', { name: LEGAL_BACK }));
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/app');
     expect(await screen.findByText(WELCOME_TITLE)).toBeTruthy();
   });
 });

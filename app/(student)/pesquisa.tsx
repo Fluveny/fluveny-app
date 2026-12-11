@@ -7,6 +7,7 @@ import { useStudent } from '../../src/auth/student';
 import { useSurveyStatus } from '../../src/survey/survey';
 import { SurveyScreen } from '../../src/survey/SurveyScreen';
 import { color } from '../../src/ui/tokens';
+import { HOME_PATH } from '../../src/navigation/home';
 
 export const SURVEY_LOADING = 'Loading the survey';
 
@@ -20,7 +21,7 @@ export default function Survey() {
   const router = useRouter();
   const student = useStudent();
   const status = useSurveyStatus(Boolean(student.data));
-  const home = useCallback(() => router.dismissTo('/'), [router]);
+  const home = useCallback(() => router.dismissTo(HOME_PATH), [router]);
 
   // O voltar do Android é o ✕: fecha sem gravar e volta ao painel.
   useEffect(() => {
@@ -31,7 +32,7 @@ export default function Survey() {
     return () => subscription.remove();
   }, [home]);
 
-  if (student.data === null || (student.isError && !student.data)) return <Redirect href="/" />;
+  if (student.data === null || (student.isError && !student.data)) return <Redirect href={HOME_PATH} />;
   if (!student.data || status.isPending) {
     return (
       <SafeAreaView style={styles.screen} testID="survey-loading">

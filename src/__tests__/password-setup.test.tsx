@@ -22,7 +22,7 @@ import SetUpPassword, {
   SIGN_IN_LABEL,
 } from '../../app/(public)/definir-senha.web';
 /* eslint-enable import/no-duplicates */
-import Root from '../../app/(public)/index';
+import Root from '../../app/(public)/app';
 import { NETWORK_ERROR } from '../api/errors';
 import { mockResponse } from '../api/mocks/handlers';
 import {
@@ -88,7 +88,7 @@ async function openApp(initialUrl: string, page = SetUpPassword) {
           <RootStack />
         </AppProviders>
       ),
-      '(public)/index': Root,
+      '(public)/app': Root,
       '(public)/definir-senha': page,
     },
     { initialUrl },
@@ -253,11 +253,11 @@ describe('/definir-senha no web (4.1)', () => {
   });
 
   it('voltar do navegador esquece o token: abrir /definir-senha de novo sem token é o link inválido', async () => {
-    await openApp('/');
+    await openApp('/app');
     await act(async () => router.push(`/definir-senha?token=${MOCK_ACCOUNT_SETUP_TOKEN}`));
     await screen.findByRole('header', { name: SETUP_TITLE });
     await act(async () => router.back());
-    await waitFor(() => expect(screen).toHavePathname('/'));
+    await waitFor(() => expect(screen).toHavePathname('/app'));
     await act(async () => router.replace('/definir-senha'));
     expect(await screen.findByRole('header', { name: INVALID_TITLE })).toBeTruthy();
     expect(setups()).toHaveLength(0);
@@ -266,8 +266,8 @@ describe('/definir-senha no web (4.1)', () => {
   it('sair por outra rota esquece o token', async () => {
     await openApp(`/definir-senha?token=${MOCK_ACCOUNT_SETUP_TOKEN}`);
     await screen.findByRole('header', { name: SETUP_TITLE });
-    await act(async () => router.replace('/'));
-    await waitFor(() => expect(screen).toHavePathname('/'));
+    await act(async () => router.replace('/app'));
+    await waitFor(() => expect(screen).toHavePathname('/app'));
     await act(async () => router.replace('/definir-senha'));
     expect(await screen.findByRole('header', { name: INVALID_TITLE })).toBeTruthy();
     expect(setups()).toHaveLength(0);
@@ -291,17 +291,17 @@ describe('/definir-senha no web (4.1)', () => {
     await openApp(`/definir-senha?token=${MOCK_ACCOUNT_SETUP_TOKEN}`);
     await screen.findByRole('header', { name: SETUP_TITLE });
     expect(fakeDocument.documentElement.lang).toBe('pt-BR');
-    await act(async () => router.replace('/'));
+    await act(async () => router.replace('/app'));
     await waitFor(() => expect(fakeDocument.documentElement.lang).toBe('en'));
   });
 });
 
 describe('/definir-senha no Android (4.1)', () => {
-  it('o stub volta à raiz sem quebrar e sem chamar a API', async () => {
+  it('o stub volta à casa do App sem quebrar e sem chamar a API', async () => {
     Platform.OS = 'android';
     delete globals.document;
     await openApp(`/definir-senha?token=${MOCK_ACCOUNT_SETUP_TOKEN}`, SetUpPasswordStub);
-    await waitFor(() => expect(screen).toHavePathname('/'));
+    await waitFor(() => expect(screen).toHavePathname('/app'));
     expect(screen.queryByRole('header', { name: SETUP_TITLE })).toBeNull();
     expect(setups()).toHaveLength(0);
   });

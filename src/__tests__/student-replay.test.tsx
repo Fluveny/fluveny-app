@@ -7,7 +7,7 @@ import { useEffect } from 'react';
 import { AccessibilityInfo, Platform, Text } from 'react-native';
 
 import { RootStack } from '../../app/_layout';
-import Root from '../../app/(public)/index';
+import Root from '../../app/(public)/app';
 import Player, { SAVE_RETRY_LABEL } from '../../app/(student)/player';
 import { mockResponse } from '../api/mocks/handlers';
 import {
@@ -125,7 +125,7 @@ async function openPlayer(student?: StudentProfile) {
           <RootStack />
         </AppProviders>
       ),
-      '(public)/index': Root,
+      '(public)/app': Root,
       '(student)/player': Player,
     },
     { initialUrl: '/player' },

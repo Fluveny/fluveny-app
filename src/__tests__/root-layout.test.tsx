@@ -5,7 +5,7 @@ import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 
 import { META_SPLASH_TIMEOUT_MS, queryClient, RootLayout } from '../../app/_layout';
-import Root, { WELCOME_TITLE } from '../../app/(public)/index';
+import Root, { WELCOME_TITLE } from '../../app/(public)/app';
 import UpdateRequired, { UPDATE_TITLE } from '../../app/atualize';
 import KitScreen from '../../app/kit';
 import { ApiError } from '../api/client';
@@ -33,7 +33,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 const openApp = () =>
-  renderRouter({ _layout: RootLayout, '(public)/index': Root, atualize: UpdateRequired }, { initialUrl: '/' });
+  renderRouter({ _layout: RootLayout, '(public)/app': Root, atualize: UpdateRequired }, { initialUrl: '/app' });
 
 const originalApiUrl = process.env.EXPO_PUBLIC_API_URL;
 let warn: jest.SpyInstance;
@@ -63,9 +63,9 @@ describe('RootLayout', () => {
   it('a coluna de 440 fora do Painel; em /painel/..., a largura toda (4.2)', async () => {
     global.fetch = jest.fn().mockResolvedValue(json({ data: { minAppVersion: '0.0.0', activityTypes: [] } }));
     const Panel = () => <Text>Painel</Text>;
-    const routes = { _layout: RootLayout, '(public)/index': Root, '(panel)/painel/previa': Panel };
+    const routes = { _layout: RootLayout, '(public)/app': Root, '(panel)/painel/previa': Panel };
     const columnWidth = () => StyleSheet.flatten(screen.getByTestId('column').props.style).maxWidth;
-    await renderRouter(routes, { initialUrl: '/' });
+    await renderRouter(routes, { initialUrl: '/app' });
     expect(await screen.findByText(WELCOME_TITLE)).toBeTruthy();
     expect(columnWidth()).toBe(layout.columnMax);
     await act(async () => router.replace('/painel/previa'));
@@ -203,7 +203,7 @@ describe('RootLayout', () => {
   it('minAppVersion 99.0.0: /kit fica atrás do guard e leva a /atualize', async () => {
     global.fetch = jest.fn().mockResolvedValue(json({ data: { minAppVersion: '99.0.0', activityTypes: [] } }));
     await renderRouter(
-      { _layout: RootLayout, '(public)/index': Root, atualize: UpdateRequired, kit: KitScreen },
+      { _layout: RootLayout, '(public)/app': Root, atualize: UpdateRequired, kit: KitScreen },
       { initialUrl: '/kit' },
     );
     expect(await screen.findByText(UPDATE_TITLE)).toBeTruthy();

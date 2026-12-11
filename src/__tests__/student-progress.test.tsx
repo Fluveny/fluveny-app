@@ -7,7 +7,7 @@ import { AccessibilityInfo, AppState, Platform, Text, type AppStateStatus } from
 
 import { RootStack } from '../../app/_layout';
 import SignIn, { EMAIL_FIELD, PASSWORD_FIELD, SESSION_ENDED, SIGN_IN_LABEL } from '../../app/(public)/entrar';
-import Root, { TRY_NOW } from '../../app/(public)/index';
+import Root, { TRY_NOW } from '../../app/(public)/app';
 import Account from '../../app/(student)/conta';
 import SignUp from '../../app/(student)/cadastro';
 import StageTwoInvite from '../../app/(student)/convite';
@@ -149,7 +149,7 @@ async function openApp(initialUrl: string, student?: StudentProfile) {
           <RootStack />
         </AppProviders>
       ),
-      '(public)/index': Root,
+      '(public)/app': Root,
       '(public)/entrar': SignIn,
       '(student)/player': Player,
       '(student)/convite': StageTwoInvite,
@@ -622,7 +622,7 @@ describe('conclusão e "salvar falhou" do Aluno (2.4)', () => {
 });
 
 describe('resumo do Estágio do Aluno (2.4)', () => {
-  it('fim do Estágio: os números vêm do Progresso do servidor, e CONTINUAR volta para /', async () => {
+  it('fim do Estágio: os números vêm do Progresso do servidor, e CONTINUAR volta para /app', async () => {
     servedStage = { ...MOCK_STAGE, activities: [DIALOGUE, CHOICE] };
     await withType('dialogue', finishing('viewed'), async () => {
       await playAsStudent();
@@ -644,7 +644,7 @@ describe('resumo do Estágio do Aluno (2.4)', () => {
       expect(screen.queryByTestId('stage-invite')).toBeNull();
       await fireEvent.press(button(SUMMARY_CONTINUE));
       expect(await screen.findByRole('header', { name: studentGreeting('Ana') })).toBeTruthy();
-      expect(screen).toHavePathname('/');
+      expect(screen).toHavePathname('/app');
       expectStudentOnly();
     });
   });

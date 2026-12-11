@@ -19,7 +19,7 @@ import ComingSoon from '../../app/(public)/em-breve';
 import RecoverPassword from '../../app/(public)/recuperar-senha';
 import ResetPassword from '../../app/(public)/redefinir-senha';
 import SignIn from '../../app/(public)/entrar';
-import Root from '../../app/(public)/index';
+import Root from '../../app/(public)/app';
 import PrivacyPolicy from '../../app/(public)/privacidade';
 import TermsOfUse from '../../app/(public)/termos';
 import SignUp from '../../app/(student)/cadastro';
@@ -84,7 +84,7 @@ function apiResponds() {
 const ofRoute = (method: string, path: string) =>
   sent.filter((request) => request.method === method && request.path === path);
 
-async function openApp(initialUrl = '/', student?: StudentProfile) {
+async function openApp(initialUrl = '/app', student?: StudentProfile) {
   const client = createQueryClient();
   client.setDefaultOptions({ queries: { retry: false } });
   if (student) client.setQueryData(STUDENT_QUERY_KEY, student);
@@ -95,7 +95,7 @@ async function openApp(initialUrl = '/', student?: StudentProfile) {
           <RootStack />
         </AppProviders>
       ),
-      '(public)/index': Root,
+      '(public)/app': Root,
       '(public)/em-breve': ComingSoon,
       '(public)/recuperar-senha': RecoverPassword,
       '(public)/redefinir-senha': ResetPassword,
@@ -203,7 +203,7 @@ describe('página /confirmar-email (2.2)', () => {
     await fireEvent.press(screen.getByRole('button', { name: CONTINUE_LABEL }));
     expect(await screen.findByTestId('student-dashboard')).toBeTruthy();
     await waitFor(() => expect(screen.queryByTestId('email-confirmation-banner')).toBeNull());
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/app');
   });
 
   it(`link inválido (410): "This link doesn't work anymore." e IR PARA O INÍCIO`, async () => {
@@ -212,7 +212,7 @@ describe('página /confirmar-email (2.2)', () => {
     expect(screen.getByText(INVALID_BODY)).toBeTruthy();
     expect(ofRoute('POST', CONFIRM)).toHaveLength(1);
     await fireEvent.press(screen.getByRole('button', { name: GO_HOME_LABEL }));
-    await waitFor(() => expect(screen).toHavePathname('/'));
+    await waitFor(() => expect(screen).toHavePathname('/app'));
   });
 
   it('sem token: a mesma tela do 410, sem POST', async () => {
@@ -245,7 +245,7 @@ describe('página /confirmar-email (2.2)', () => {
     await mockAccount();
     await openApp(`/confirmar-email?token=${mockConfirmationToken()}`);
     expect(await screen.findByRole('header', { name: CONFIRMED_TITLE })).toBeTruthy();
-    await act(async () => router.replace('/'));
+    await act(async () => router.replace('/app'));
     await act(async () => router.replace('/confirmar-email'));
     expect(await screen.findByRole('header', { name: INVALID_TITLE })).toBeTruthy();
     expect(ofRoute('POST', CONFIRM)).toHaveLength(1);
@@ -281,14 +281,14 @@ describe('página /confirmar-email (2.2)', () => {
 describe('faixa e reenvio na tela inicial (2.2)', () => {
   it('faixa: com emailConfirmed false, o e-mail e REENVIAR', async () => {
     const student = await mockAccount();
-    await openApp('/', student);
+    await openApp('/app', student);
     expect(await screen.findByText(confirmationSent(student.email))).toBeTruthy();
     expect(screen.getByRole('button', { name: RESEND_LABEL })).toBeTruthy();
   });
 
   it('sem faixa: com emailConfirmed true', async () => {
     const student = await mockAccount();
-    await openApp('/', { ...student, emailConfirmed: true });
+    await openApp('/app', { ...student, emailConfirmed: true });
     expect(await screen.findByTestId('student-dashboard')).toBeTruthy();
     expect(screen.queryByTestId('email-confirmation-banner')).toBeNull();
   });
@@ -297,7 +297,7 @@ describe('faixa e reenvio na tela inicial (2.2)', () => {
     const student = await mockAccount();
     let answer!: (response: Response) => void;
     override[`POST ${RESEND}`] = () => new Promise<Response>((resolve) => (answer = resolve));
-    await openApp('/', student);
+    await openApp('/app', student);
     const resend = await screen.findByRole('button', { name: RESEND_LABEL });
     await fireEvent.press(resend);
     expect(screen.getByRole('button', { name: RESEND_LABEL })).toBeDisabled();
@@ -311,7 +311,7 @@ describe('faixa e reenvio na tela inicial (2.2)', () => {
   it('já confirmado (409): o perfil é buscado de novo e a faixa some', async () => {
     const student = await mockAccount();
     await confirmOutside();
-    await openApp('/', student);
+    await openApp('/app', student);
     await fireEvent.press(await screen.findByRole('button', { name: RESEND_LABEL }));
     await waitFor(() => expect(screen.queryByTestId('email-confirmation-banner')).toBeNull());
     expect(ofRoute('GET', ME).length).toBeGreaterThan(0);
@@ -322,7 +322,7 @@ describe('faixa e reenvio na tela inicial (2.2)', () => {
     const student = await mockAccount();
     forceMockResend('EMAIL_ALREADY_CONFIRMED');
     override[`GET ${ME}`] = () => Promise.reject(new TypeError('Network request failed'));
-    await openApp('/', student);
+    await openApp('/app', student);
     await fireEvent.press(await screen.findByRole('button', { name: RESEND_LABEL }));
     expect(await screen.findByText(messageFor('EMAIL_ALREADY_CONFIRMED'))).toBeTruthy();
     expect(ofRoute('GET', ME).length).toBeGreaterThan(0);
@@ -331,7 +331,7 @@ describe('faixa e reenvio na tela inicial (2.2)', () => {
   it('reenviar demais (429): a mensagem de TOO_MANY_REQUESTS', async () => {
     const student = await mockAccount();
     forceMockResend('TOO_MANY_REQUESTS');
-    await openApp('/', student);
+    await openApp('/app', student);
     await fireEvent.press(await screen.findByRole('button', { name: RESEND_LABEL }));
     expect(await screen.findByText(messageFor('TOO_MANY_REQUESTS'))).toBeTruthy();
     expect(screen.getByRole('button', { name: RESEND_LABEL })).toBeTruthy();
@@ -344,7 +344,7 @@ describe('faixa e reenvio na tela inicial (2.2)', () => {
       return { remove: () => {} } as ReturnType<typeof AppState.addEventListener>;
     });
     const student = await mockAccount();
-    await openApp('/', student);
+    await openApp('/app', student);
     expect(await screen.findByTestId('email-confirmation-banner')).toBeTruthy();
     await confirmOutside();
     await act(async () => {
@@ -362,7 +362,7 @@ describe('faixa e reenvio na tela inicial (2.2)', () => {
       return { remove: () => {} } as ReturnType<typeof AppState.addEventListener>;
     });
     const student = await mockAccount();
-    await openApp('/', { ...student, emailConfirmed: true });
+    await openApp('/app', { ...student, emailConfirmed: true });
     expect(await screen.findByTestId('student-dashboard')).toBeTruthy();
     await act(async () => {
       onChange?.('background');
@@ -389,7 +389,7 @@ describe('faixa e reenvio na tela inicial (2.2)', () => {
       : null;
     try {
       const student = await mockAccount();
-      await openApp('/', student);
+      await openApp('/app', student);
       expect(await screen.findByTestId('email-confirmation-banner')).toBeTruthy();
       await confirmOutside();
       await act(async () => {
@@ -418,7 +418,7 @@ describe('faixa e reenvio na tela inicial (2.2)', () => {
     win.removeEventListener = () => {};
     try {
       const student = await mockAccount();
-      await openApp('/', student);
+      await openApp('/app', student);
       expect(await screen.findByTestId('email-confirmation-banner')).toBeTruthy();
       await confirmOutside();
       await act(async () => {

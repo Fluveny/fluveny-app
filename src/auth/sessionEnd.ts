@@ -15,6 +15,7 @@ import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
 
 import { ApiError, onUnauthenticated, postNoContent } from '../api/client';
+import { HOME_PATH } from '../navigation/home';
 import { captureError } from '../observability/sentry';
 import { PLAYER_PATH, playerHref, playerTarget } from '../player/playerRoute';
 import { visitorStore } from '../visitor/store';
@@ -28,11 +29,11 @@ export const SIGN_IN_PATH = '/entrar';
 /** O `motivo` de Entrar quando a sessão venceu no meio do uso: só com ele a tela mostra o aviso. */
 export const SESSION_ENDED_REASON = 'sessao';
 
-/** Os destinos que o `volta` de Entrar aceita: caminhos internos, numa lista fechada. */
-export const RETURN_PATHS = ['/', '/player'] as const;
+/** Os destinos que o `volta` de Entrar aceita: caminhos internos, numa lista fechada (a casa do App é `/app`, 6.1). */
+export const RETURN_PATHS = [HOME_PATH, '/player'] as const;
 export type ReturnPath = (typeof RETURN_PATHS)[number];
 
-/** Um destino de Entrar: a raiz, ou o player com os parâmetros válidos (2.5). */
+/** Um destino de Entrar: a casa do App, ou o player com os parâmetros válidos (2.5). */
 export type ReturnHref = ReturnPath | `/player?${string}`;
 
 /** Lê a query de um `volta` (`a=1&b=2`), sem depender do `URLSearchParams`; valor mal codificado fica de fora. */
@@ -53,16 +54,16 @@ function queryOf(query: string): Record<string, string> {
 
 /**
  * O destino depois de entrar: o `volta` se o caminho for um da lista fechada;
- * senão, a raiz. No player, só ficam `unidade`, `estagio` e `atividade` no
+ * senão, a casa do App (`/app`; nunca a página pública). No player, só ficam `unidade`, `estagio` e `atividade` no
  * formato de chave do conteúdo (UX-DR118); o resto da query cai.
  */
 export function returnPath(volta: string | string[] | undefined): ReturnHref {
   const value = Array.isArray(volta) ? volta[0] : volta;
-  if (typeof value !== 'string') return '/';
+  if (typeof value !== 'string') return HOME_PATH;
   const mark = value.indexOf('?');
   const path = mark === -1 ? value : value.slice(0, mark);
   const known = RETURN_PATHS.find((entry) => entry === path);
-  if (known !== PLAYER_PATH) return known ?? '/';
+  if (known !== PLAYER_PATH) return known ?? HOME_PATH;
   return mark === -1 ? PLAYER_PATH : playerHref(playerTarget(queryOf(value.slice(mark + 1))));
 }
 

@@ -17,7 +17,7 @@ describe('manifesto do App web', () => {
       short_name: 'Fluveny',
       display: 'standalone',
       orientation: 'portrait',
-      start_url: '/',
+      start_url: '/app',
     });
   });
 

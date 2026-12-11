@@ -51,6 +51,7 @@ import {
 import { LockedBadgeArt, MEDIA, MediaImage } from '../src/media/registry';
 import { privacyText } from '../src/player/speechPrivacy';
 import { color, size, spacing, typography } from '../src/ui/tokens';
+import { HOME_PATH } from '../src/navigation/home';
 
 const VARIANTS: ButtonVariant[] = ['primary', 'ghost', 'success', 'danger', 'reward', 'disabled'];
 const TONES: CardTone[] = ['neutral', 'selected', 'wrong', 'right', 'reward'];
@@ -449,7 +450,7 @@ function KitCatalog() {
 }
 
 export default function KitScreen() {
-  if (!__DEV__) return <Redirect href="/" />;
+  if (!__DEV__) return <Redirect href={HOME_PATH} />;
   return <KitCatalog />;
 }
 

@@ -9,7 +9,7 @@ import RecoverPassword from '../../app/(public)/recuperar-senha';
 import ResetPassword from '../../app/(public)/redefinir-senha';
 import SignIn, { BACK_LABEL as SIGN_IN_BACK, SIGN_IN_TITLE } from '../../app/(public)/entrar';
 import ConfirmEmail from '../../app/(public)/confirmar-email';
-import Root, { SIGN_IN, SIGN_UP, TRY_NOW, WELCOME_BODY, WELCOME_GOAL, WELCOME_TITLE } from '../../app/(public)/index';
+import Root, { SIGN_IN, SIGN_UP, TRY_NOW, WELCOME_BODY, WELCOME_GOAL, WELCOME_TITLE } from '../../app/(public)/app';
 import SignUp, { BACK_LABEL as SIGNUP_BACK, INVITE_NOTICE, SIGNUP_TITLE } from '../../app/(student)/cadastro';
 import StageTwoInvite, { REDO_LABEL } from '../../app/(student)/convite';
 import Player, { RETRY_LABEL } from '../../app/(student)/player';
@@ -124,7 +124,7 @@ function apiResponds(
 }
 
 /** Abre o App; com `student`, o Aluno da sessão (2.1) já está no cache. */
-async function openApp(initialUrl = '/', student?: StudentProfile) {
+async function openApp(initialUrl = '/app', student?: StudentProfile) {
   const client = createQueryClient();
   client.setDefaultOptions({ queries: { retry: false } });
   if (student) client.setQueryData(STUDENT_QUERY_KEY, student);
@@ -135,7 +135,7 @@ async function openApp(initialUrl = '/', student?: StudentProfile) {
           <RootStack />
         </AppProviders>
       ),
-      '(public)/index': Root,
+      '(public)/app': Root,
       '(public)/em-breve': ComingSoon,
       '(public)/recuperar-senha': RecoverPassword,
       '(public)/redefinir-senha': ResetPassword,
@@ -224,7 +224,7 @@ describe('boas-vindas e player do Visitante (1.10)', () => {
     expect(screen.queryAllByRole('tab')).toHaveLength(0);
     expect(screen.queryByRole('tablist')).toBeNull();
     expect(screen.getByTestId('alex-wave')).toBeTruthy();
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/app');
   });
 
   it('experimentar pela primeira vez: grava o deviceId e abre o player em 1 de m', async () => {
@@ -396,7 +396,7 @@ describe('boas-vindas e player do Visitante (1.10)', () => {
     expect(screen).toHavePathname('/player');
     await fireEvent.press(button(CLOSE_LABEL));
     expect(await screen.findByText(WELCOME_TITLE)).toBeTruthy();
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/app');
   });
 
   it('✕ no meio da Atividade 3: volta à boas-vindas sem confirmação, e a 3 não é registrada', async () => {
@@ -406,7 +406,7 @@ describe('boas-vindas e player do Visitante (1.10)', () => {
     expect(await screen.findByText(`3 OF ${TOTAL}`)).toBeTruthy();
     await fireEvent.press(button(CLOSE_LABEL));
     expect(await screen.findByText(WELCOME_TITLE)).toBeTruthy();
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/app');
     expect(await visitorStore.progress()).toEqual([]);
 
     // Voltar: a Atividade recomeça do início do Estágio.
@@ -1057,7 +1057,7 @@ describe('fim do Estágio, convite e eventos do Visitante (1.20)', () => {
     });
   }
 
-  it('Aluno com conta (2.1): o resumo mostra CONTINUAR no lugar do convite, e ele volta à raiz', async () => {
+  it('Aluno com conta (2.1): o resumo mostra CONTINUAR no lugar do convite, e ele volta à casa do App', async () => {
     await finishScripted({
       email: 'ana@exemplo.test',
       name: 'Ana',
@@ -1069,10 +1069,10 @@ describe('fim do Estágio, convite e eventos do Visitante (1.20)', () => {
     expect(screen.queryByRole('button', { name: INVITE_SIGN_UP })).toBeNull();
     await fireEvent.press(button(SUMMARY_CONTINUE));
     expect(await screen.findByRole('header', { name: 'Hi, Ana!' })).toBeTruthy();
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/app');
   });
 
-  it('Aluno com conta (2.1): /convite volta à raiz, sem o convite', async () => {
+  it('Aluno com conta (2.1): /convite volta à casa do App, sem o convite', async () => {
     await openApp('/convite', {
       email: 'ana@exemplo.test',
       name: 'Ana',
@@ -1081,7 +1081,7 @@ describe('fim do Estágio, convite e eventos do Visitante (1.20)', () => {
       emailConfirmationOverdue: false,
     });
     expect(await screen.findByRole('header', { name: 'Hi, Ana!' })).toBeTruthy();
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/app');
     expect(screen.queryByText(INVITE_TITLE)).toBeNull();
   });
 
@@ -1217,7 +1217,7 @@ describe('fim do Estágio, convite e eventos do Visitante (1.20)', () => {
       handlers.at(-1)?.(undefined as never);
     });
     expect(await screen.findByText(WELCOME_TITLE)).toBeTruthy();
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/app');
   });
 
   it('movimento reduzido: o resumo fica sem confete', async () => {
@@ -1358,7 +1358,7 @@ describe('fim do Estágio, convite e eventos do Visitante (1.20)', () => {
     it('/convite pelo link direto, sem o Estágio 1 completo: volta à boas-vindas', async () => {
       await openApp('/convite');
       expect(await screen.findByText(WELCOME_TITLE)).toBeTruthy();
-      expect(screen).toHavePathname('/');
+      expect(screen).toHavePathname('/app');
       expect(screen.queryByTestId('stage-two-invite')).toBeNull();
     });
 
@@ -1367,7 +1367,7 @@ describe('fim do Estágio, convite e eventos do Visitante (1.20)', () => {
       apiResponds({ unit: () => json({ code: 'INTERNAL_ERROR' }, 500) });
       await openApp('/convite');
       expect(await screen.findByText(WELCOME_TITLE)).toBeTruthy();
-      expect(screen).toHavePathname('/');
+      expect(screen).toHavePathname('/app');
       expect(screen.queryByTestId('stage-two-invite')).toBeNull();
     });
 
@@ -1379,7 +1379,7 @@ describe('fim do Estágio, convite e eventos do Visitante (1.20)', () => {
       expect(screen.queryByTestId('stage-two-invite')).toBeNull();
       await fireEvent.press(button(CLOSE_LABEL));
       expect(await screen.findByText(WELCOME_TITLE)).toBeTruthy();
-      expect(screen).toHavePathname('/');
+      expect(screen).toHavePathname('/app');
     });
 
     it('EXPERIMENTAR AGORA com a conferência presa: no prazo único (REQUEST_TIMEOUT_MS), segue para o player', async () => {

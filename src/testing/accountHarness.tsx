@@ -7,7 +7,7 @@ import { Platform } from 'react-native';
 import { RootStack } from '../../app/_layout';
 import ConfirmEmailChange from '../../app/(public)/confirmar-novo-email';
 import SignIn from '../../app/(public)/entrar';
-import Root from '../../app/(public)/index';
+import Root from '../../app/(public)/app';
 import Account from '../../app/(student)/conta';
 import Player from '../../app/(student)/player';
 import { mockResponse } from '../api/mocks/handlers';
@@ -92,7 +92,7 @@ export async function openApp(initialUrl: string, student?: StudentProfile) {
           <RootStack />
         </AppProviders>
       ),
-      '(public)/index': Root,
+      '(public)/app': Root,
       '(public)/entrar': SignIn,
       '(public)/confirmar-novo-email': ConfirmEmailChange,
       '(student)/conta': Account,

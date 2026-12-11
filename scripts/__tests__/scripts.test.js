@@ -235,16 +235,70 @@ describe('bundle-budget (1.22)', () => {
     expect(budget.asyncChunksOf(entry)).toEqual(['em-breve-c1.js', 'index-cb.js']);
   });
 
-  it('routeChunks: o chunk do layout raiz e o das boas-vindas', () => {
-    const files = ['_layout-e6.js', 'index-cb.js', 'player-76.js', 'kit-25.js', 'entry-bb.js'];
-    expect(budget.routeChunks(files)).toEqual(['_expo/static/js/web/_layout-e6.js', '_expo/static/js/web/index-cb.js']);
+  it('as duas primeiras telas (6.1): a página pública e a casa do App, cada uma com o layout raiz', () => {
+    expect(budget.FIRST_SCREENS.map((screen) => screen.routes)).toEqual([
+      ['_layout', 'index'],
+      ['_layout', 'app'],
+    ]);
   });
 
-  it('routeChunks: rota sem chunk ou com mais de um falha, em vez de medir errado', () => {
-    expect(() => budget.routeChunks(['index-cb.js'])).toThrow('Rota "_layout": 0 chunks');
-    expect(() => budget.routeChunks(['_layout-e6.js', '_layout-f7.js', 'index-cb.js'])).toThrow(
-      'Rota "_layout": 2 chunks',
-    );
+  it('routeChunks: o chunk do layout raiz e o de cada primeira tela', () => {
+    const files = ['_layout-e6.js', 'index-cb.js', 'app-a1.js', 'player-76.js', 'kit-25.js', 'entry-bb.js'];
+    const [page, home] = budget.FIRST_SCREENS;
+    expect(budget.routeChunks(files, page.routes)).toEqual([
+      '_expo/static/js/web/_layout-e6.js',
+      '_expo/static/js/web/index-cb.js',
+    ]);
+    expect(budget.routeChunks(files, home.routes)).toEqual([
+      '_expo/static/js/web/_layout-e6.js',
+      '_expo/static/js/web/app-a1.js',
+    ]);
+  });
+
+  it('routeChunks: rota sem chunk falha, em vez de medir errado', () => {
+    expect(() => budget.routeChunks(['index-cb.js'], ['_layout', 'index'])).toThrow('Rota "_layout": nenhum chunk');
+  });
+
+  it('routeChunks: rota com mais de dois chunks (além do par web/nativo) falha', () => {
+    expect(() =>
+      budget.routeChunks(['_layout-e6.js', 'index-cb.js', 'index-d1.js', 'index-f2.js'], ['_layout', 'index']),
+    ).toThrow('Rota "index": 3 chunks');
+  });
+
+  it('routeChunks: rota com versão web e nativa (index.web.tsx e index.tsx) mede os dois chunks', () => {
+    expect(budget.routeChunks(['_layout-e6.js', 'index-cb.js', 'index-d1.js'], ['_layout', 'index'])).toEqual([
+      '_expo/static/js/web/_layout-e6.js',
+      '_expo/static/js/web/index-cb.js',
+      '_expo/static/js/web/index-d1.js',
+    ]);
+  });
+
+  it('legalMarkers: as strings longas do fonte de um texto legal', () => {
+    const source =
+      "export const DOC = { title: 'Curto', paragraphs: ['Um parágrafo longo o bastante para servir de marca, com acento e \\'aspas\\'.'] };";
+    expect(budget.legalMarkers(source)).toEqual([
+      "Um parágrafo longo o bastante para servir de marca, com acento e 'aspas'.",
+    ]);
+  });
+
+  it('legalMarkers: também as strings em aspas duplas (o Prettier as usa quando há apóstrofo)', () => {
+    const source =
+      'export const DOC = { paragraphs: ["Um parágrafo longo com o apóstrofo d\'água, que o Prettier põe em aspas duplas."] };';
+    expect(budget.legalMarkers(source)).toEqual([
+      "Um parágrafo longo com o apóstrofo d'água, que o Prettier põe em aspas duplas.",
+    ]);
+  });
+
+  it('legalLeaks: acha a marca crua ou com o não-ASCII escapado', () => {
+    const marker = 'Um parágrafo longo o bastante para servir de marca, com acento.';
+    const contents = {
+      'cru.js': `x="${marker}"`,
+      'escapado.js': 'x="Um par\\u00e1grafo longo o bastante para servir de marca, com acento."',
+      'latin.js': "x='Um par\\xe1grafo longo o bastante para servir de marca, com acento.'",
+      'limpo.js': 'x="Privacy policy"',
+    };
+    const paths = ['cru.js', 'escapado.js', 'latin.js', 'limpo.js'];
+    expect(budget.legalLeaks(paths, (path) => contents[path], [marker])).toEqual(['cru.js', 'escapado.js', 'latin.js']);
   });
 
   it('dentro do limite: passa e imprime cada arquivo e o total', () => {
@@ -257,6 +311,7 @@ describe('bundle-budget (1.22)', () => {
     expect(text).toMatch(/dentro do limite/);
     expect(text).toMatch(/a\.js/);
     expect(text).toMatch(/total da primeira tela \(limite 500\.0 KB, gzip\)/);
+    expect(budget.report(result, 'casa do App')).toMatch(/total da casa do App \(limite/);
   });
 
   it('acima do limite: não passa e lista os arquivos', () => {

@@ -83,7 +83,7 @@ describe('Confirmar a troca de e-mail (2.9)', () => {
     await waitFor(() => expect(client.getQueryState(STUDENT_QUERY_KEY)?.isInvalidated).toBe(true));
     expect(client.getQueryData<StudentProfile>(STUDENT_QUERY_KEY)?.pendingEmail).toBe(NEW_EMAIL);
     await fireEvent.press(screen.getByRole('button', { name: GO_HOME_LABEL }));
-    await waitFor(() => expect(screen).toHavePathname('/'));
+    await waitFor(() => expect(screen).toHavePathname('/app'));
   });
 
   it('link velho (410): o estado do link inválido', async () => {

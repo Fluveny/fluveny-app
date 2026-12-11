@@ -82,7 +82,7 @@ afterEach(() => {
 describe('Conta (2.9)', () => {
   it('abrir: o ícone de perfil do painel (rótulo "Account") abre /conta com nome, país, pronomes e e-mail; sem Sair no painel', async () => {
     const student = await mockAccount();
-    await openApp('/', student);
+    await openApp('/app', student);
     await screen.findByTestId('student-dashboard');
     expect(screen.queryByRole('button', { name: SIGN_OUT_LABEL })).toBeNull();
     await fireEvent.press(button(ACCOUNT_LABEL));
@@ -94,9 +94,9 @@ describe('Conta (2.9)', () => {
     expect(button(SAVE_LABEL)).toBeDisabled();
   });
 
-  it('sem sessão: /conta volta para /', async () => {
+  it('sem sessão: /conta volta para /app', async () => {
     await openApp('/conta');
-    await waitFor(() => expect(screen).toHavePathname('/'));
+    await waitFor(() => expect(screen).toHavePathname('/app'));
   });
 
   it('salvar dados: 1 PATCH só com o que mudou; cache novo; anuncia "Details saved."; a Fala usa o nome', async () => {
@@ -327,7 +327,7 @@ describe('Conta (2.9)', () => {
     await fireEvent.press(button(SIGN_OUT_LABEL));
     expect(await screen.findByText(SIGN_OUT_BODY, { exact: false })).toBeTruthy();
     await fireEvent.press(await screen.findByTestId('sign-out-sheet-confirm'));
-    await waitFor(() => expect(screen).toHavePathname('/'));
+    await waitFor(() => expect(screen).toHavePathname('/app'));
     expect(global.__secureStore.size).toBe(0);
   });
 

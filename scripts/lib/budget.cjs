@@ -1,13 +1,20 @@
-// Orçamento da primeira tela do web (NFR11, 1.22): o gzip dos scripts do
-// index.html mais os chunks das rotas que a primeira tela carrega. Puro, para teste;
-// o scripts/bundle-budget.mjs lê o dist e imprime.
+// Orçamento das primeiras telas do web (NFR11, 1.22; duas desde a 6.1): o gzip
+// dos scripts do index.html mais os chunks das rotas que cada primeira tela
+// carrega. Puro, para teste; o scripts/bundle-budget.mjs lê o dist e imprime.
 const { gzipSync } = require('node:zlib');
 
 /** Limite da primeira tela, em bytes com gzip (500 KB). */
 const LIMIT = 500 * 1000;
 
-/** Rotas da primeira tela: o layout raiz e as boas-vindas (`app/(public)/index.tsx`). */
-const FIRST_SCREEN_ROUTES = ['_layout', 'index'];
+/**
+ * As duas primeiras telas (6.1), cada uma com as suas rotas: a página pública na
+ * raiz (`app/(public)/index.web.tsx`) e a casa do App em `/app`, onde o PWA abre
+ * (`app/(public)/app.tsx`). Cada uma tem o seu limite.
+ */
+const FIRST_SCREENS = [
+  { name: 'página pública (/)', routes: ['_layout', 'index'] },
+  { name: 'casa do App (/app, o PWA)', routes: ['_layout', 'app'] },
+];
 
 const CHUNK_DIR = '_expo/static/js/web';
 
@@ -27,21 +34,25 @@ function asyncChunksOf(bundle) {
 }
 
 /**
- * O chunk de cada rota da primeira tela, pelo nome que o Metro dá (`<rota>-<hash>.js`),
- * entre os chunks de rota (`asyncChunksOf` do `entry`). Falha se uma rota não tem
- * chunk ou tem mais de um: aí o nome não basta e o script precisa de outro critério,
- * em vez de medir errado.
+ * Os chunks de cada rota de uma primeira tela, pelo nome que o Metro dá
+ * (`<rota>-<hash>.js`), entre os chunks de rota (`asyncChunksOf` do `entry`). Uma
+ * rota com versão web e nativa (`index.web.tsx` e `index.tsx`, 6.1) tem dois chunks
+ * no export, e o navegador baixa só um: entram os dois, e a conta erra para cima,
+ * pelo tamanho do outro. Falha se uma rota não tem chunk ou tem mais de dois (o par
+ * web/nativo): aí o nome não basta e o script precisa de outro critério, em vez de
+ * medir errado.
  */
-function routeChunks(files, routes = FIRST_SCREEN_ROUTES) {
-  return routes.map((route) => {
+function routeChunks(files, routes) {
+  return routes.flatMap((route) => {
     const pattern = new RegExp(`^${route}-[0-9a-f]+\\.js$`);
     const found = files.filter((file) => pattern.test(file));
-    if (found.length !== 1) {
+    if (found.length === 0) throw new Error(`Rota "${route}": nenhum chunk em ${CHUNK_DIR}.`);
+    if (found.length > 2) {
       throw new Error(
-        `Rota "${route}": ${found.length} chunks em ${CHUNK_DIR} (${found.join(', ') || 'nenhum'}); esperado 1.`,
+        `Rota "${route}": ${found.length} chunks em ${CHUNK_DIR} (${found.join(', ')}); esperado 1, ou 2 com a versão web e a nativa.`,
       );
     }
-    return `${CHUNK_DIR}/${found[0]}`;
+    return found.map((file) => `${CHUNK_DIR}/${file}`);
   });
 }
 
@@ -69,22 +80,64 @@ function pwaProblems(html, hasManifest) {
   return problems;
 }
 
+/**
+ * Marcas dos textos legais (1.21): as strings longas (60+ caracteres, em aspas simples ou duplas) do fonte de
+ * `src/legal/privacy.ts` ou `terms.ts`, os parágrafos. Nenhuma pode estar numa
+ * primeira tela (6.1).
+ */
+function legalMarkers(source) {
+  // Aspas simples ou duplas: o Prettier usa as duplas quando o texto tem apóstrofo.
+  return [...source.matchAll(/(['"])((?:(?!\1)[^\\\n]|\\.){60,})\1/g)].map((match) =>
+    match[2].replace(/\\(['"])/g, '$1'),
+  );
+}
+
+/** Escapa o não-ASCII como o minificador: `\xNN` até U+00FF (se `latin`), senão `\uNNNN`. */
+function escapeNonAscii(text, { latin, upper }) {
+  return text.replace(/[^\x00-\x7f]/g, (char) => {
+    const code = char.charCodeAt(0);
+    const hex = code.toString(16).padStart(latin && code <= 0xff ? 2 : 4, '0');
+    const escaped = latin && code <= 0xff ? `\\x${hex}` : `\\u${hex}`;
+    return upper ? escaped.replace(hex, hex.toUpperCase()) : escaped;
+  });
+}
+
+/** A string como o bundle pode trazê-la: crua ou com o não-ASCII em `\xNN`/`\uNNNN`. */
+function encodings(text) {
+  const forms = [text];
+  for (const latin of [false, true])
+    for (const upper of [false, true]) forms.push(escapeNonAscii(text, { latin, upper }));
+  return [...new Set(forms)];
+}
+
+/** Os arquivos que contêm alguma marca dos textos legais. `read(path)` devolve o conteúdo. */
+function legalLeaks(paths, read, markers) {
+  const forms = markers.flatMap(encodings);
+  return [...new Set(paths)].filter((path) => {
+    const content = read(path).toString();
+    return forms.some((form) => content.includes(form));
+  });
+}
+
 const kb = (bytes) => `${(bytes / 1000).toFixed(1)} KB`;
 
-/** O relatório que o script imprime. */
-function report({ files, total, limit, ok }) {
+/** O relatório que o script imprime, de uma primeira tela. */
+function report({ files, total, limit, ok }, name = 'primeira tela') {
   const lines = files.map((file) => `  ${kb(file.gzip).padStart(10)}  ${file.path}`);
-  lines.push(`  ${kb(total).padStart(10)}  total da primeira tela (limite ${kb(limit)}, gzip)`);
-  lines.unshift(ok ? 'Orçamento do web: dentro do limite.' : 'Orçamento do web: ESTOUROU o limite.');
+  lines.push(`  ${kb(total).padStart(10)}  total da ${name} (limite ${kb(limit)}, gzip)`);
+  lines.unshift(ok ? `Orçamento do web, ${name}: dentro do limite.` : `Orçamento do web, ${name}: ESTOUROU o limite.`);
   return lines.join('\n');
 }
 
 module.exports = {
   asyncChunksOf,
   CHUNK_DIR,
-  FIRST_SCREEN_ROUTES,
+  encodings,
+  FIRST_SCREENS,
   LIMIT,
   gzipSize,
+  legalLeaks,
+  legalMarkers,
   measure,
   pwaProblems,
   report,

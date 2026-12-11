@@ -3,7 +3,7 @@ import { act, renderRouter, screen, waitFor } from 'expo-router/testing-library'
 import { AppState, type AppStateStatus } from 'react-native';
 
 import { RootStack } from '../../app/_layout';
-import Root, { WELCOME_TITLE } from '../../app/(public)/index';
+import Root, { WELCOME_TITLE } from '../../app/(public)/app';
 import UpdateRequired, { UPDATE_BODY, UPDATE_BUTTON, UPDATE_TITLE } from '../../app/atualize';
 import { appVersion } from '../api/client';
 import { AppProviders, createQueryClient } from '../AppProviders';
@@ -33,10 +33,10 @@ async function openApp() {
           <RootStack />
         </AppProviders>
       ),
-      '(public)/index': Root,
+      '(public)/app': Root,
       atualize: UpdateRequired,
     },
-    { initialUrl: '/' },
+    { initialUrl: '/app' },
   );
 }
 
@@ -57,7 +57,7 @@ describe('versão do App na abertura (AD-11)', () => {
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());
     expect(await screen.findByText(WELCOME_TITLE)).toBeTruthy();
     expect(screen.queryByText(UPDATE_TITLE)).toBeNull();
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/app');
   });
 
   it('versão antiga: tela "Atualize o app" bloqueante, sem rota para voltar', async () => {
