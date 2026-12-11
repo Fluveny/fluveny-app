@@ -133,11 +133,6 @@ jobs:
         env:
           EXPO_PUBLIC_API_URL: ${{ vars.FLUVENY_WEB_ORIGIN }}
           EXPO_PUBLIC_SENTRY_ENVIRONMENT: homolog
-          # Atalhos de Entrar no Painel (só e-mail; as contas são criadas à mão pelo Painel).
-          # Opcionais: sem a variável, o botão não aparece. O App só os mostra com
-          # EXPO_PUBLIC_SENTRY_ENVIRONMENT=homolog (src/dev/accounts.ts).
-          EXPO_PUBLIC_PANEL_ADMIN_EMAIL: ${{ vars.PANEL_ADMIN_EMAIL }}
-          EXPO_PUBLIC_PANEL_CREATOR_EMAIL: ${{ vars.PANEL_CREATOR_EMAIL }}
         run: |
           npm ci
           npx expo export -p web

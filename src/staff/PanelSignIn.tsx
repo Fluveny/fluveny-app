@@ -29,8 +29,8 @@ export const PASSWORD_EMPTY = 'Digite sua senha.';
 export const SESSION_ENDED = 'Sua sessão terminou. Entre de novo.';
 /** O aviso da conta desativada no meio do uso (4.3, UX-DR157). */
 export const ACCOUNT_DEACTIVATED_NOTICE = 'Sua conta foi desativada.';
-/** Os atalhos das contas de teste: no desenvolvimento e na homologação (`src/dev/accounts.ts`). */
-export const DEV_ACCOUNTS_TITLE = 'Contas de teste';
+/** Os atalhos das contas locais, só no desenvolvimento (`src/dev/accounts.ts`). */
+export const DEV_ACCOUNTS_TITLE = 'Contas de teste (só no desenvolvimento)';
 
 /** O limite do contrato (`LoginRequest`). */
 const EMAIL_MAX = 254;
