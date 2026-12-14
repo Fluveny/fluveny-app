@@ -226,4 +226,53 @@ export const layout = {
   panelMargin: 32,
 } as const;
 
+/**
+ * Página pública do web (6.1; DESIGN.md, Layout & Spacing, "Página pública"): a
+ * única superfície do Aluno em largura total. Seções de ponta a ponta, conteúdo
+ * em até 1180 px com margem de 24 px; o hero em duas colunas a partir de 960 px.
+ */
+export const landing = {
+  contentMax: 1180,
+  marginX: 24,
+  /** Abaixo disto, as colunas do hero e os cartões empilham. */
+  wideMin: 960,
+  /** Espaço entre seções: 56 a 96 px. */
+  sectionGapMin: 56,
+  sectionGapMax: 96,
+  /** Bordas superiores da cena do quarto no hero. */
+  sceneRadius: 32,
+  /** Altura da cena do hero no desktop e empilhada [ASSUMPTION: 470 como no mock; 360 empilhada]. */
+  sceneHeight: 470,
+  sceneHeightStacked: 360,
+  /** Alex acenando na cena do hero [ASSUMPTION: 300 como no mock; 220 empilhada]. */
+  heroAlex: 300,
+  heroAlexStacked: 220,
+  /** Alex `cheer` na faixa final e `listen` na amostra da Fala [ASSUMPTION: como no mock]. */
+  bandAlex: 130,
+  sampleAlex: 110,
+  /** Microfone desenhado na amostra da Fala [ASSUMPTION: 88 como no mock]. */
+  sampleMic: 88,
+  sampleMicIcon: 36,
+  /** Altura mínima da área da amostra nos cartões [ASSUMPTION: 200 como no mock]. */
+  sampleHeight: 200,
+  /** Largura do logo na pastilha do cabeçalho. */
+  logoWidth: 120,
+  /** Largura máxima do texto do hero e da lista de perguntas. */
+  heroTextMax: 560,
+  sectionHeadMax: 640,
+  faqMax: 820,
+  /** Largura máxima do balão de Alex na cena do hero [ASSUMPTION: 300]. */
+  heroBubbleMax: 300,
+} as const;
+
+/** Tipos da página pública que não existem no App (DESIGN.md, Layout & Spacing, "Página pública"). */
+export const landingType = {
+  /** Título do hero no desktop: 64/68, peso 900, −1,5 px. No celular, `typography.display`. */
+  hero: type(900, 64, 68, -1.5),
+  /** Títulos de seção: 34 a 40 px, peso 900. */
+  section: type(900, 36, 42, -0.6),
+  /** Texto do hero [ASSUMPTION: 19/30, peso 600, como no mock]. */
+  lead: type(600, 19, 30),
+} as const satisfies Record<string, TextStyle>;
+
 export { solid, sunk, type SolidStyle } from './shadow';

@@ -117,7 +117,8 @@ export type StartPhase = 'splash' | 'cold' | 'app';
  * Na política ou nos termos (1.21) e na página pública do web (6.1, que nem
  * busca o /meta), a pilha aparece sem esperar o /meta, só as fontes; a dispensa vale só enquanto a rota
  * for uma delas: saindo com o /meta pendente, volta a espera (a splash e, no
- * teto, a tela azul).
+ * teto, a tela azul), e a pilha remonta. Por isso a página pública espera o
+ * /meta (`ensureMeta`) antes de sair pelo TRY IT NOW, SIGN IN e CREATE ACCOUNT.
  */
 function SplashGate() {
   const pathname = usePathname();
@@ -133,7 +134,7 @@ function SplashGate() {
   const answered = meta.isSuccess || (meta.isError && !isNoResponse(meta.error));
 
   // O prazo corre só com o /meta sendo buscado: na página pública ele não sai, e o
-  // prazo começa ao sair dela (senão OPEN THE APP cairia direto na tela azul).
+  // prazo começa ao sair dela (senão TRY IT NOW, SIGN IN e CREATE ACCOUNT cairiam direto na tela azul).
   useEffect(() => {
     if (publicPage) return;
     const timer = setTimeout(() => setTimedOut(true), META_SPLASH_TIMEOUT_MS);
@@ -159,8 +160,10 @@ function SplashGate() {
 
   if (!visible) return null;
 
-  // A coluna de 440 px vale fora do Painel; no Painel (4.2), a largura toda.
-  return <Column wide={isPanelPath(pathname)}>{phase === 'cold' ? <ColdStartScreen /> : <RootStack />}</Column>;
+  // A coluna de 440 px vale fora do Painel e da página pública; neles (4.2, 6.1), a largura toda.
+  return (
+    <Column wide={isPanelPath(pathname) || publicPage}>{phase === 'cold' ? <ColdStartScreen /> : <RootStack />}</Column>
+  );
 }
 
 /**

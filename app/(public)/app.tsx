@@ -1,6 +1,5 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AccessibilityInfo, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -11,10 +10,9 @@ import { StudentDashboard } from '../../src/dashboard/StudentDashboard';
 import { PRIVACY_LINK, PRIVACY_PATH, TERMS_LINK, TERMS_PATH } from '../../src/legal/paths';
 import { useOnline } from '../../src/network/useOnline';
 import { OFFLINE_TEXT } from '../../src/network/text';
-import { checkVisitorStageComplete } from '../../src/player/stageComplete';
 import { AlexWave, Button, Room, StatusBanner, sceneHeight, TextLink } from '../../src/ui';
 import { color, size, spacing, typography } from '../../src/ui/tokens';
-import { openPlayer } from '../../src/visitor/events';
+import { useTryNow } from '../../src/visitor/useTryNow';
 
 // Copy da boas-vindas (EXPERIENCE.md, Voice and Tone).
 export const WELCOME_TITLE = 'Your first day at college. In English.';
@@ -27,48 +25,8 @@ export const SIGN_UP = 'CREATE ACCOUNT';
 export const SIGN_IN = 'SIGN IN';
 /** O aviso depois da exclusão da conta (`motivo=conta-excluida`, 2.10). [ASSUMPTION: copy] */
 export const ACCOUNT_DELETED = 'Your account was deleted.';
-/** O convite ao cadastro, no lugar do Estágio 2 (1.20). */
-export const INVITE_PATH = '/convite';
 /** O cadastro (2.1). */
 export const SIGN_UP_PATH = '/cadastro';
-
-/**
- * Para onde o EXPERIMENTAR AGORA leva: com o Estágio 1 completo no aparelho, ao
- * convite (o "Estágio 2" do Visitante, 1.20); senão, ao player. Sem rede, direto
- * ao player (que mostra o aviso). Se a API falhar, ao player, que mostra o erro
- * e o TENTAR DE NOVO; se a loja falhar, também, e a falha vai ao Sentry. A
- * conferência tem um prazo único (`REQUEST_TIMEOUT_MS`); estourado, ao player.
- * Se a boas-vindas sair da tela no meio, não faz nada.
- */
-function useTryNow(online: boolean) {
-  const router = useRouter();
-  const client = useQueryClient();
-  const [busy, setBusy] = useState(false);
-  const running = useRef(false);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-  const tryNow = useCallback(async () => {
-    if (running.current) return;
-    if (!online) {
-      openPlayer(router);
-      return;
-    }
-    running.current = true;
-    setBusy(true);
-    const done = await checkVisitorStageComplete(client);
-    running.current = false;
-    if (!mounted.current) return;
-    setBusy(false);
-    if (done) router.navigate(INVITE_PATH);
-    else openPlayer(router);
-  }, [client, router, online]);
-  return { tryNow, busy };
-}
 
 /**
  * A casa do App em `/app` (2.1; na raiz até a 6.1, que pôs lá a página pública

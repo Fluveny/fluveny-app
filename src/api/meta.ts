@@ -1,7 +1,7 @@
 // `GET /api/v1/meta` na abertura do App (AD-11). Abaixo do `minAppVersion`, o App
 // fica preso na tela "Atualize o app". Se o /meta falhar (rede ou 5xx), o App
 // segue sem bloquear; o erro vai para o log e o Sentry.
-import { focusManager, useQuery } from '@tanstack/react-query';
+import { focusManager, useQuery, type QueryClient } from '@tanstack/react-query';
 import { AppState, Platform } from 'react-native';
 
 import { captureError } from '../observability/sentry';
@@ -70,6 +70,22 @@ export function watchAppFocus(): () => void {
   return () => focusManager.setEventListener(() => () => {});
 }
 
+/** A chave, a busca e o `staleTime` do /meta, comuns ao `useMeta` e ao `ensureMeta`. */
+const META_QUERY = { queryKey: META_QUERY_KEY, queryFn: fetchMeta, staleTime: Infinity } as const;
+
+/**
+ * Espera o /meta responder ou falhar, sem repetir e sem pausar sem rede (uma
+ * falha de rede volta na hora). Nunca rejeita. A página pública (6.1), que não
+ * busca o /meta ao abrir, chama antes de sair para uma rota dentro do gate de versão.
+ */
+export async function ensureMeta(client: QueryClient): Promise<void> {
+  try {
+    await client.fetchQuery({ ...META_QUERY, retry: false, networkMode: 'always' });
+  } catch {
+    // A falha fica no cache (o `onError` do QueryCache a reporta); o gate segue sem bloquear.
+  }
+}
+
 /**
  * O /meta é refeito sempre que o App volta ao primeiro plano. Com `enabled`
  * falso (a página pública do web, 6.1, que não chama a API), não busca: fica
@@ -77,10 +93,8 @@ export function watchAppFocus(): () => void {
  */
 export function useMeta(enabled = true) {
   const query = useQuery({
-    queryKey: META_QUERY_KEY,
-    queryFn: fetchMeta,
+    ...META_QUERY,
     enabled,
-    staleTime: Infinity,
     // O SplashGate e a pilha usam o hook: montar a pilha não refaz o /meta,
     // nem depois de uma falha (retryOnMount); só a volta ao primeiro plano refaz.
     refetchOnMount: false,
