@@ -202,4 +202,4 @@ Toda requisição leva `X-App-Version` com o `version` do `app.json`. Na abertur
 
 ## Contribuindo
 
-Fluxo de branches, commits e PR no [`CONTRIBUTING.md`](CONTRIBUTING.md).
+Fluxo de commits e push no [`CONTRIBUTING.md`](CONTRIBUTING.md).

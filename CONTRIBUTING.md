@@ -21,44 +21,19 @@ npx expo start --web         # em outro terminal: http://localhost:8081
 - Sem Docker ou sem a API, `EXPO_PUBLIC_API_MOCK=1 npx expo start --web` abre o App com os mocks.
 - Android: instale o APK de desenvolvimento do [README](README.md#android-eas) e rode `npx expo start`.
 
-## Fluxo: trunk-based com squash
+## Fluxo: push direto na `main`
 
-- A `main` é o tronco e está sempre pronta para deploy. Nunca dê push direto nela.
-- Cada história (ou parte dela) vira uma branch curta a partir da `main`, um PR e um squash na `main`. Rebaseie na `main` em vez de fazer merge dela na branch.
-- O merge exige a CI verde e 1 aprovação humana (AD-2).
-- Depois do merge, apague a branch, mude o status da história no `sprint-status.yaml` do planejamento e mova o card no Project.
+- A `main` é o tronco e está sempre pronta para deploy. Desde 05/12, commit e push direto nela, sem branch nem PR.
+- Antes do push, `mise run check` (abaixo). Depois, acompanhe a CI (`gh run list`) até `Verificação`, `Segredos` e `Deploy em homologação` passarem (AD-2). CI vermelha: conserte na hora, com um commit novo na `main`.
+- Depois do push, mude o status da história no `sprint-status.yaml` do planejamento e mova o card no Project.
 
-### Nome das branches
+### Commits
 
-`<tipo>/<história>-<resumo-curto>`, em minúsculas e kebab-case, com a história no formato da chave do `sprint-status.yaml` (`1-4`, não `1.4`):
-
-| Tipo       | Quando                                  | Exemplo                                 |
-| ---------- | --------------------------------------- | --------------------------------------- |
-| `feat`     | funcionalidade de uma história          | `feat/1-9-kit-balao-cena-campos-faixas` |
-| `fix`      | correção de bug                         | `fix/2-3-sessao-expirada`               |
-| `chore`    | build, CI, dependências, ferramentas    | `chore/atualiza-expo`                   |
-| `docs`     | só documentação                         | `docs/readme-ambiente-local`            |
-| `refactor` | mudança interna sem mudar comportamento | `refactor/api-client`                   |
-
-Trabalho fora de uma história fica sem o número.
-
-### Commits e título do PR
-
-- O título do PR vira a mensagem do squash: `<tipo>: <o que muda> (história X.Y)`, em português, por exemplo `feat: ambiente local em um comando (história 1.4)`.
-- Dentro da branch, os commits são livres. Formatação em massa vai num commit só de formatação, separado do resto.
+- Mensagem: `<tipo>: <o que muda> (história X.Y)`, em português, por exemplo `feat: ambiente local em um comando (história 1.4)`. Tipos: `feat`, `fix`, `chore`, `docs`, `refactor`. Trabalho fora de uma história fica sem o número.
+- Um commit por história (ou parte dela), com o que ela muda. Formatação em massa vai num commit só de formatação, separado do resto.
 - O lefthook formata os arquivos staged com o Prettier a cada commit. A CI roda `mise run check`, que falha se algum arquivo estiver fora do formato (`mise run format` corrige).
 
-### Template de PR
-
-O [`.github/pull_request_template.md`](.github/pull_request_template.md) já vem no corpo de todo PR. Preencha:
-
-- **História:** a chave do `sprint-status.yaml` e o link do card.
-- **O que muda:** duas ou três frases.
-- **Critérios de aceite:** copiados do `epics.md`, com o estado de cada um e o que ficou de fora.
-- **Como testar:** os passos para quem revisa.
-- **Checklist:** CI verde, `bmad-code-review` num contexto novo, nada contra as AD-1 a AD-19, nenhum segredo, README atualizado.
-
-## Antes de abrir o PR
+## Antes do push
 
 ```bash
 mise run check
