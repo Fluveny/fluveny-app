@@ -1,5 +1,5 @@
 <!-- bmad:context -->
-<!-- Verified 2026-11-16 against 50de7eb449f051f257693543a53f906f856e089d (main). Managed by bmad-project-context; edits inside this block are replaced on refresh. Keep anything you want preserved outside the markers. -->
+<!-- Verified 2026-12-15 against d28e9506a0866dee8be796331f6391a17572e734 (main). Managed by bmad-project-context; edits inside this block are replaced on refresh. Keep anything you want preserved outside the markers. -->
 
 ## fluveny-app
 
@@ -7,7 +7,7 @@ App do Fluveny: um único projeto Expo (SDK 58, Expo Router, TypeScript ~6.0) pa
 
 ## Policy
 
-- Nunca dê push na `main`. Branch curta, PR e squash na `main`. A `main` do App não é protegida: antes de mesclar, confira que `Verificação` e `Segredos` passaram (AD-2). Com a CI verde, mescle sem esperar pedido.
+- Commit e push direto na `main`, sem PR (desde 05/12). Antes do push, `mise run check`; depois, acompanhe a CI (`gh run list`) até `Verificação`, `Segredos` e `Deploy em homologação` passarem (AD-2). CI vermelha: conserte na hora, com um commit novo.
 - Não copie o estado, a navegação nem o conteúdo do protótipo (`prototipo-fluveny`). Ele é só referência visual.
 - O Expo muda a cada SDK: antes de usar uma API do Expo ou do React Native, confira a documentação da versão do `package.json` (https://docs.expo.dev/versions/v58.0.0/). Instale pacotes com `npx expo install`.
 - Nunca grave segredo em arquivo. `EXPO_PUBLIC_*` entra no bundle.
@@ -15,7 +15,7 @@ App do Fluveny: um único projeto Expo (SDK 58, Expo Router, TypeScript ~6.0) pa
 
 ## Running and verifying
 
-- Antes de abrir PR: `mise run check`, o mesmo que a CI (inclui `npm ci`, `prettier --check` e o export web). Node 24 e lefthook vêm do `mise.toml`. Formato fora do padrão: `mise run format`.
+- Antes do push: `mise run check`, o mesmo que a CI (inclui `npm ci`, `prettier --check` e o export web). Node 24 e lefthook vêm do `mise.toml`. Formato fora do padrão: `mise run format`.
 - Web: `mise run api` (API no sha do lock + Mongo, via Docker) e `npx expo start --web`. Sem a API: `EXPO_PUBLIC_API_MOCK=1 npx expo start --web`.
 - Com o mock ligado, mantenha `EXPO_PUBLIC_API_URL` preenchido: no Android o MSW só intercepta URL absoluta.
 - Android: APK de desenvolvimento gerado localmente com `npx expo run:android` (Android SDK com NDK, JDK 17, `adb`), depois `npx expo start`. Para um `.apk` instalável: `npx eas-cli build --profile development -p android --local`. Nunca na nuvem do EAS sem pedido do Lucas.
@@ -27,19 +27,18 @@ App do Fluveny: um único projeto Expo (SDK 58, Expo Router, TypeScript ~6.0) pa
 - Erros: mostre `messageFor(error.code)` (`src/api/errors.ts`), nunca `detail` nem a mensagem crua.
 - Idioma (1.23): toda copy do App do Aluno é em inglês simples, em segunda pessoa (tela, botão, erro, rótulo de acessibilidade, `ERROR_MESSAGES`, PWA com `lang="en"`), pela Voice and Tone e pelas State Patterns do EXPERIENCE.md. Sem camada de i18n: a copy fica em constantes junto da tela. O Painel da equipe (`(panel)`) é em pt-BR. Comentários, nomes de teste e erros internos (`throw new Error`) seguem em pt-BR. O texto jurídico (`src/legal/privacy.ts` e `terms.ts`) vale e fica só em pt-BR, sem versão em inglês (decisão de 25/11); só a moldura da `LegalScreen` (título, aviso de idioma, BACK) é em inglês.
 - Cores, tipografia, raios, espaços e sombra sólida só de `src/ui/tokens`. Hex ou `rgb()` fora dos tokens e de `src/ui/art` falha o lint (`fluveny/no-hex-color`). Mudou o DESIGN.md: `npm run design:sync`, atualize `src/ui/tokens/index.ts` e rode o teste dos tokens.
-- Só Montserrat 500–900 (família por peso, `Montserrat_900Black`), sem modo escuro, sem gradiente (o degradê do wordmark no logo é a única exceção), só retrato, coluna de até 440 dp sem `minWidth` (360 dp é a menor largura suportada, não um piso).
+- Só Montserrat 500–900 (família por peso, `Montserrat_900Black`), sem modo escuro, sem gradiente (o degradê do wordmark no logo é a única exceção), só retrato, coluna de até 440 dp sem `minWidth` (360 dp é a menor largura suportada, não um piso). Exceção: no web, com a janela a partir de 960 px, vale o layout de computador (seções 7.1 a 7.3). O limite só se lê pelo `useDesktopLayout()` de `src/ui`, nunca medindo a janela na tela.
 - Testes com jest-expo e Testing Library v14: `render` e `renderRouter` são assíncronos (`await`).
 
 ## Known pitfalls
 
 - O `openapi-typescript` 7.13 pede `typescript ^5`; o projeto usa o 6. Ele fica em `tools/openapi-types` (versões no lock dela; instale com `npm run api:tools`). Rode só pelos scripts, nunca instale no `package.json` da raiz.
-- O header `X-App-Version` faz o navegador mandar preflight `OPTIONS`. Até a API tratar CORS (história 4.2), o `/meta` falha no web contra a API real e o App segue sem checar a versão.
 
 <!-- /bmad:context -->
 
 ## Kit de UI
 
-- Telas usam as peças de `src/ui` (importe de `src/ui/index.ts`): `Button`, `Card`, `WordChip`, `XpChip`, `ProgressBar`, `ModeTag`, `SpeechBubble`, `SceneFrame`, `AlexAvatar`, `AvatarPortrait`, `TextField`, `Checkbox`, `ChoiceCard`, `TrueFalseRow`, `MatchCard`, `GapSlot`, `StatusBanner`, `ExpressionCard`, `ExpressionSheet`, `MicButton`, `TextLink`, `NoticeSheet`, `Confetti`, `BadgeToast`. Nada de estilo de botão, cartão ou chip solto numa tela nem `Pressable` com `solid()`/`sunk()` à mão; peça nova do kit usa `Pressable3D`. Regras, variantes e copy em `src/ui/README.md`; catálogo em `/kit` (só com `__DEV__`).
+- Telas usam as peças de `src/ui` (importe de `src/ui/index.ts`): `Button`, `Card`, `WordChip`, `XpChip`, `ProgressBar`, `ModeTag`, `SpeechBubble`, `SceneFrame`, `AlexAvatar`, `AvatarPortrait`, `TextField`, `Checkbox`, `ChoiceCard`, `TrueFalseRow`, `MatchCard`, `GapSlot`, `StatusBanner`, `ExpressionCard`, `ExpressionSheet`, `MicButton`, `TextLink`, `NoticeSheet`, `Confetti`, `BadgeToast`, `StudentShell`, `EndCard`, `Kbd`. Nada de estilo de botão, cartão ou chip solto numa tela nem `Pressable` com `solid()`/`sunk()` à mão; peça nova do kit usa `Pressable3D`. Regras, variantes e copy em `src/ui/README.md`; catálogo em `/kit` (só com `__DEV__`).
 
 ## Build do EAS só sob pedido
 
@@ -100,11 +99,38 @@ App do Fluveny: um único projeto Expo (SDK 58, Expo Router, TypeScript ~6.0) pa
 
 ## Página pública e casa do App (6.1)
 
-- No web, `/` é a página pública (`app/(public)/index.web.tsx`), a landing do modelo A (EXPERIENCE.md, "Página pública (web)"): a única superfície do Aluno em largura total (conteúdo até 1180 px, tokens `landing` e `landingType` de `src/ui/tokens`), com cabeçalho (âncoras "How it works" e "FAQ" como `<a href="#…">` que rolam até a seção, SIGN IN), hero em duas colunas a partir de 960 px (`useWindowDimensions`; abaixo, empilha texto, ações, cena), How it works com amostras estáticas do kit (ocultas do leitor), Who makes it, FAQ em acordeão (`aria-expanded`, a primeira aberta), faixa `ink` e rodapé com a política e os termos (`Link` do expo-router). Um só `h1`; seções `h2` e cartões/perguntas `h3` (`aria-level`). "Also on Google Play." só com `EXPO_PUBLIC_PLAY_LISTING_URL`. Em inglês, sem números (UX-DR148), igual com ou sem sessão: não lê a sessão nem chama a API ao abrir, nem o `/meta` (o `useMeta(false)` do `_layout`). Fica fora dos guards de versão e abre só com as fontes, como `/privacidade` (`isPublicPagePath`, em `src/navigation/home.ts`). Copy `[ASSUMPTION: copy]`.
+- No web, `/` é a página pública (`app/(public)/index.web.tsx`), a landing do modelo A (EXPERIENCE.md, "Página pública (web)"): a única superfície do Aluno em largura total (conteúdo até 1180 px, tokens `landing` e `landingType` de `src/ui/tokens`), com cabeçalho (âncoras "How it works" e "FAQ" como `<a href="#…">` que rolam até a seção, SIGN IN), hero em duas colunas a partir de 960 px (`useDesktopLayout`; abaixo, empilha texto, ações, cena), How it works com amostras estáticas do kit (ocultas do leitor), Who makes it, FAQ em acordeão (`aria-expanded`, a primeira aberta), faixa `ink` e rodapé com a política e os termos (`Link` do expo-router). Um só `h1`; seções `h2` e cartões/perguntas `h3` (`aria-level`). "Also on Google Play." só com `EXPO_PUBLIC_PLAY_LISTING_URL`. Em inglês, sem números (UX-DR148), igual com ou sem sessão: não lê a sessão nem chama a API ao abrir, nem o `/meta` (o `useMeta(false)` do `_layout`). Fica fora dos guards de versão e abre só com as fontes, como `/privacidade` (`isPublicPagePath`, em `src/navigation/home.ts`). Copy `[ASSUMPTION: copy]`.
 - TRY IT NOW (os dois da landing e o da boas-vindas) usa o `useTryNow` (`src/visitor/useTryNow.ts`, com o `INVITE_PATH`): Estágio 1 completo no aparelho → `/convite`; senão, `openPlayer`. Na landing, com `replace`: fechar o player ou o convite cai em `/app`, não nela. Enquanto confere, CREATE ACCOUNT e SIGN IN ficam desabilitados.
 - No nativo, `app/(public)/index.tsx` só redireciona para `/app` e fica dentro do guard.
 - A casa do App (boas-vindas e painel) é `/app` (`app/(public)/app.tsx`). Todo "voltar ao início" usa `HOME_PATH` (`src/navigation/home.ts`), nunca `'/'`: `Redirect`, `replace`, `dismissTo`, o `RETURN_PATHS`/`returnPath` e o `motivo=conta-excluida`. O PWA abre em `/app` (`start_url`; o `scope` segue `/`).
 - Orçamento (`scripts/lib/budget.cjs`, `FIRST_SCREENS`): a página pública (`_layout` + `index`) e a casa do App (`_layout` + `app`) cabem, cada uma, em 500 KB com gzip. O export web traz o chunk do `index.tsx` e o do `index.web.tsx`, e a conta soma os dois (erra para cima).
+
+## Layout de computador (7.1)
+
+- `useDesktopLayout()` (`src/ui/layout.ts`, no barrel): `Platform.OS === 'web'` e janela de pelo menos `layout.desktopMin` (960). `isDesktopWidth(width)` é o mesmo limite sem a plataforma. Abaixo de 960 e no Android, nada muda. Tudo do épico 7 é `[ASSUMPTION]` até a Q17.
+- Trocar de layout nunca remonta a pilha nem a tela: o `Column` só troca de estilo (no computador e sem `wide`, cartão central de 440 com borda `line`, raio `xl` e margem de 32), e as telas mantêm os filhos na mesma posição da árvore (a faixa do e-mail, a pesquisa e as consultas do painel sobrevivem ao redimensionar).
+- `SplashGate` (`app/_layout.tsx`): `wide` também com `useDesktopLayout()` e `isStudentShellPath(pathname, Aluno no cache)` (`src/navigation/home.ts`): `/badges` e `/conta` sempre, `/app` só com o Aluno no cache (`useCachedStudent`). O Visitante e os formulários ficam no cartão central.
+- `StudentShell` (kit, `src/ui/StudentShell.tsx`): no computador, a navegação lateral de 264 px (logo, HOME, BADGES, ACCOUNT, `Pressable3D` com `ariaCurrent="page"` no atual) e o conteúdo; fora, só os filhos. A navegação: da HOME, `navigate`; para a HOME, `dismissTo(HOME_PATH)`; entre BADGES e ACCOUNT, `replace`. A largura do conteúdo vem do `maxWidth` da casca pelo `useShellContentStyle()`, que a tela soma ao `contentContainerStyle` do próprio `ScrollView` (`null` fora do computador). Painel até `layout.desktopContentMax` (1100); Badges e Conta até `layout.desktopPageMax` (560), inclusive carregando e erro.
+- Tela inicial (`StudentDashboard`): no computador, sem o ícone da Conta; cabeçalho em cartão azul com o quarto e Alex `wave` decorativos; colunas 2:1 que quebram linha (Unidade, pesquisa, STAGES e os Cartões de Estágio em 2 colunas | os 4 números, LATEST BADGE, as Unidades em breve com `Card dashed`). O LATEST BADGE é o maior `earnedAt` (`latestBadge`) de `GET /students/me/badges`, pedido só com `badgeCount > 0` e só no computador (`useBadges(enabled)`); sem dados, o cartão some. Um só `h1`.
+- Logo: o id do degradê é único por instância (`useId`); no web a tela de baixo da pilha fica no DOM, e um id repetido apagava o wordmark da navegação lateral.
+- Testes: `src/__tests__/desktop-shell.test.tsx` troca a janela por `Dimensions.set` (o `useWindowDimensions` ouve o `change`) e `Platform.OS = 'web'`.
+
+## Player no computador (7.2)
+
+- O layout do player é opt-in: `PlayerFrame desktop` (o `player.tsx` liga com `useDesktopLayout()`) e `ExpressionsProvider dialog`. A prévia do Painel nunca liga. `/player`, `/convite` e `/pesquisa` ficam em largura total no computador (`isPlayerSurfacePath`, `src/navigation/home.ts`).
+- A cena fica à esquerda e o painel de `layout.playerPanel` (460) à direita, com o rodapé e a folha de feedback (`inPanel`: sem o Alex que espia nem as bordas laterais). A cena tem a altura da linha, nunca um mínimo fixo: numa janela baixa o rodapé tem de caber.
+- Um Tipo com cena lê `useDesktopScene()` (`src/player/desktopScene.ts`). Se não for nulo, chama `report({scene, pose})` num efeito, não desenha o próprio `SceneFrame` e mantém o que tem estado na mesma posição da árvore. Contrato no `src/ui/README.md`.
+- Folhas no computador são diálogos de `layout.dialogMax` (480): `SheetModal dialog`, `ExpressionSheet` e `NoticeSheet`. As telas de fim (Resumo, Unidade concluída, convite, pesquisa) ficam no `EndCard` (560, Alex `cheer`).
+- Testes: `src/__tests__/desktop-player.test.tsx`.
+
+## Teclado no web (7.3)
+
+- Só no web: no player (`useKeyboardShortcuts`, `src/player/keyboard.ts`, `keydown` no documento na captura) e no Enter da tela inicial. A decisão fica na função pura `keyAction`: teste a matriz em `src/player/__tests__/keyboard.test.ts` e o fluxo em `src/__tests__/desktop-keyboard.test.tsx`, que captura o handler (o jest não tem DOM).
+- Atalho chama o mesmo handler do toque, com as mesmas travas (desabilitado, `busy`, sem rede); nunca com Ctrl, Cmd ou Alt, nem durante composição (IME).
+- Atividade nova com atalho registra pelo `useKeyTarget('choose' | 'mic', handler | null)` (`src/player/keyTargets.ts`), só enquanto o aluno responde; o handler devolve `false` quando nada aconteceu.
+- Marcas: o cartão de escolha leva `KEY_PASS` (Enter com o foco nele vai ao primário); campo que já se envia (o nome do Diálogo) leva `KEY_SUBMIT`, e a camada não age no Enter dele. Um `onSubmitEditing` novo sem `KEY_SUBMIT` dispara duas vezes.
+- O Esc do `Modal` do react-native-web vem no `keyup`; a camada não age com `[aria-modal="true"]` no documento. Com a folha de feedback aberta, o topo e o conteúdo ficam `inert`.
+- Dicas com o `Kbd` só no layout de computador. A caixa KEYBOARD da navegação lateral só aparece com `useShellKeysHint(true)`, ligado pela tela que tem a ação.
 
 ## Política e termos (1.21)
 
@@ -175,7 +201,7 @@ App do Fluveny: um único projeto Expo (SDK 58, Expo Router, TypeScript ~6.0) pa
 
 ## Conta (2.9)
 
-- `/conta` (`app/(student)/conta.tsx`, `src/auth/AccountScreen.tsx`): logada (sem sessão, `Redirect` para `/app`), aberta pelo ícone `user` de 48 dp no cabeçalho do painel (rótulo "Conta"; o painel só importa `src/auth/accountPaths.ts`). Seções em `Card`: Seus dados (nome com `accountNameOk`, até 60, vazio envia `null`; país por `WordChip`; SALVAR só com mudança, PATCH só com o que mudou), Pronomes (cartões `radio`, gravam ao tocar; falha volta a anterior), E-mail (faixa `quiet` do `pendingEmail` com "Enviar de novo", que pede a senha de novo), Senha; depois o `SignOut` e o espaço da exclusão (2.10). Cada botão com `busy` e trava de toque duplo. Textos `[ASSUMPTION: copy]`.
+- `/conta` (`app/(student)/conta.tsx`, `src/auth/AccountScreen.tsx`): logada (sem sessão, `Redirect` para `/app`), aberta pelo ícone `user` de 48 dp no cabeçalho do painel (no celular; no computador, pelo ACCOUNT da navegação lateral, 7.1) (rótulo "Conta"; o painel só importa `src/auth/accountPaths.ts`). Seções em `Card`: Seus dados (nome com `accountNameOk`, até 60, vazio envia `null`; país por `WordChip`; SALVAR só com mudança, PATCH só com o que mudou), Pronomes (cartões `radio`, gravam ao tocar; falha volta a anterior), E-mail (faixa `quiet` do `pendingEmail` com "Enviar de novo", que pede a senha de novo), Senha; depois o `SignOut` e o espaço da exclusão (2.10). Cada botão com `busy` e trava de toque duplo. Textos `[ASSUMPTION: copy]`.
 - `src/auth/account.ts`: `updateProfile` (perfil devolvido no cache e o painel invalidado), `changePassword` (204; a sessão segue), `requestEmailChange` (202 e `refetchQueries` do perfil). `CURRENT_PASSWORD_INVALID` é 400, nunca 401: vai ao campo da senha atual.
 - `/confirmar-novo-email?token=…` (`app/(public)/confirmar-novo-email.tsx`, `src/auth/emailChange.ts`): o molde da 2.2 (token só em memória, tirado da URL, POST ao abrir). 204 "E-mail trocado." e o perfil invalidado; 410, 400 `VALIDATION_FAILED`, sem token ou >128: link inválido (o texto do `EMAIL_CHANGE_LINK_INVALID`); o token é esquecido quando a tela sai (`holdChangeToken`); 409: e-mail tomado; outro erro: TENTAR DE NOVO com o mesmo token.
 - Diálogo: no modo Aluno do player, CONTINUAR do `ask` faz `PUT /students/me/dialogue-answers` (`putNoContent` do `client.ts`) e, no 204, põe o valor no perfil em cache; o pré-preenchimento vem da conta. Falha: `messageFor(code)` e a pergunta fica. O Visitante segue gravando nome e país na loja do aparelho (`setVariable`), sem rede. O Aluno pré-preenche só da conta, nunca das Variáveis do aparelho. O `withStudent` usa também o `country` da conta.
