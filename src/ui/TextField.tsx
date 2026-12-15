@@ -18,6 +18,11 @@ export type TextFieldProps = Omit<
   error?: string;
   /** `alert`: o erro entra com `role=alert` (Painel e "Definir senha", UX-DR145). Sem ele, só a região viva. */
   errorRole?: 'alert';
+  /**
+   * `data-*` no web (o `dataSet` do react-native-web): a marca `keySubmit` da
+   * camada de teclado do player (7.3), para o campo que envia sozinho no Enter.
+   */
+  dataSet?: Record<string, string>;
 };
 
 /** Anel de foco do `text-field`: `0 0 0 4px` azul a 14%, sem desfoque. */
@@ -39,6 +44,7 @@ export function TextField({
   error,
   errorRole,
   testID = 'text-field',
+  dataSet,
   ...input
 }: TextFieldProps) {
   const [focused, setFocused] = useState(false);
@@ -51,6 +57,7 @@ export function TextField({
       </Text>
       <TextInput
         {...input}
+        {...(dataSet ? ({ dataSet } as Record<string, unknown>) : null)}
         ref={inputRef}
         multiline={multiline}
         testID={testID}

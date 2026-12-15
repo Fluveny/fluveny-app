@@ -22,6 +22,8 @@ type Common = {
   tone?: CardTone;
   /** `sheet`: cantos de 28 (`rounded.sheet`), só o cartão do swipe (UX-DR56). Padrão: 20. */
   shape?: 'sheet';
+  /** `data-*` no web, só no cartão tocável (o `dataSet` do `Pressable3D`). */
+  dataSet?: Record<string, string>;
   testID?: string;
 };
 
@@ -114,6 +116,7 @@ export function Card(props: CardProps) {
       border={{ color: look.border, width: size.border }}
       minHeight={size.touchMin}
       style={[styles.card, corner, { backgroundColor: look.background }]}
+      dataSet={props.dataSet}
       testID={testID}
     >
       {body}

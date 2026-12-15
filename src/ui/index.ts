@@ -57,6 +57,7 @@ export {
 } from './GapSlot';
 export { Icon, type IconName } from './icons';
 export { InteractionContext, useInteraction } from './interaction';
+export { Kbd } from './Kbd';
 export { isDesktopWidth, useDesktopLayout } from './layout';
 export { Logo } from './Logo';
 export { MATCH_LINKED, MATCH_STATES, MatchCard, type MatchCardProps, type MatchState } from './MatchCard';
@@ -79,10 +80,14 @@ export { SheetModal, type SheetModalProps } from './SheetModal';
 export { SceneFrame, sceneHeight, type SceneFrameProps } from './SceneFrame';
 export { SpeechBubble, type SpeechBubbleProps, type SpeechBubbleTail } from './SpeechBubble';
 export {
+  NAV_KEYS_AFTER,
+  NAV_KEYS_BEFORE,
+  NAV_KEYS_TITLE,
   STUDENT_NAV,
   STUDENT_NAV_LABEL,
   StudentShell,
   useShellContentStyle,
+  useShellKeysHint,
   type StudentShellArea,
 } from './StudentShell';
 export { STATUS_BANNER_TONES, StatusBanner, type StatusBannerProps, type StatusBannerTone } from './StatusBanner';

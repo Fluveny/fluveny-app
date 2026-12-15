@@ -209,6 +209,19 @@ Peças da Fala (1.15).
 
 As telas de fim no computador (7.2: Resumo do Estágio, conclusão da Unidade, convite, pesquisa): cartão central até 560 sobre `canvas`, margens de 32, cantos `xl`, borda em `line`, com o fundo da tela (`background`). Com `alex`, Alex `cheer` de 120 no topo, decorativo, para a tela que não tem um. Abaixo de 960 px e no Android, só os filhos, com a mesma árvore.
 
+### `Kbd`
+
+A tecla da dica de teclado (7.3; DESIGN.md, "Dica de teclado"): fundo `surface`, borda de 2 em `line-dk` com 4 embaixo, raio 8, texto em 800 de 12. É um `Text`, para ir dentro da frase da dica ("Press <Kbd>Enter</Kbd> to continue where you stopped."). Só no layout de computador (`useDesktopLayout`): no Android não há atalho nem dica. As dicas ficam na navegação lateral (na tela inicial), sob o microfone da Fala e no rodapé do player. Copy das dicas `[ASSUMPTION: copy]`, do mock.
+
+#### A camada de teclado do player (7.3)
+
+Só no web (`src/player/keyboard.ts`). O player liga Enter (ação principal), Esc (o ✕) e repassa à Atividade o número/letra e o Espaço:
+
+- A Atividade registra com `useKeyTarget('choose' | 'mic', handler | null)` (`src/player/keyTargets.ts`), com o handler só enquanto responde (fora disso, `null`). O handler devolve `false` quando nada aconteceu (Item travado, número além das opções, sem microfone): aí a camada não tira o padrão da tecla.
+- `keyPass` (`KEY_PASS` do `ChoiceCard`, pelo `dataSet` do `Card`/`Pressable3D`): com o foco no controle marcado, o Enter não o aciona de novo e vai à ação principal (o CHECK depois de clicar na alternativa). O `ChoiceCard` e a `TrueFalseRow` usam.
+- `keySubmit` (`KEY_SUBMIT` de `src/player/keyboard.ts`, pelo `dataSet` do `TextField`): o campo que envia sozinho no Enter (`onSubmitEditing`); a camada deixa o Enter dele em paz, e o envio é um só.
+- Num campo, Esc só tira o foco (o texto fica) `[ASSUMPTION]`; Shift+Enter não age.
+
 ### `Confetti`
 
 Confete do Resumo do Estágio (UX-DR104, UX-DR132; história 1.20): 18 papéis chapados de 10 × 16 dp (cantos de 3) nas cores da marca (`red`, `gold`, `blue`, `teal`) caem uma vez do topo da caixa, giram e somem: cada papel cai em 1,8 a 3 s (`motion.confettiMs`, `confettiStepMs`) e começa com até 680 ms de atraso (`confettiStaggerMs`, 40 ms por papel), e a chuva toda dura até cerca de 3,7 s. Fica por cima (`position: absolute`), sem toque e oculto do leitor de tela. `height` é quanto cai (padrão `size.confettiFall`, 420). Com "remover animações" (ou `prefers-reduced-motion` no web), e enquanto essa configuração não foi lida, não desenha nada (UX-DR143). É a exceção ao `useReducedMotion()`: ele começa em `false` antes de ler a preferência, e o confete cairia por um instante para quem pediu sem animações; por isso o `Confetti` lê o `AccessibilityInfo` e ouve a mudança por conta própria, começando em "não sei". Medidas e tempos `[ASSUMPTION]`, como no protótipo.

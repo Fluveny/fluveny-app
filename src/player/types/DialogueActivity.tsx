@@ -14,6 +14,7 @@ import { color, spacing, typography } from '../../ui/tokens';
 import { useVisitor } from '../../visitor/useVisitor';
 import countries from '../countries.json';
 import { useDesktopScene } from '../desktopScene';
+import { KEY_SUBMIT } from '../keyboard';
 import { usePlayerSession } from '../playerSession';
 import type { ActivityProps, ActivityView } from '../registry';
 
@@ -237,6 +238,9 @@ export function DialogueActivity({ activity, versionId, setFooter, advance }: Ac
             onSubmitEditing={() => {
               if (validName(name) && !saving) void onContinue();
             }}
+            // O campo envia sozinho no Enter (também no teclado virtual do web, que a camada ignora
+            // como IME): a camada de teclado do player (7.3) deixa o Enter dele em paz. Um disparo só.
+            dataSet={KEY_SUBMIT}
             testID="dialogue-name"
           />
         </View>

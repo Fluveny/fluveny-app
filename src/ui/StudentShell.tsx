@@ -1,11 +1,12 @@
 import { useRouter } from 'expo-router';
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 import { ACCOUNT_PATH } from '../auth/accountPaths';
 import { BADGES_ROUTE } from '../badges/paths';
 import { HOME_PATH } from '../navigation/home';
 import { Icon, type IconName } from './icons';
+import { Kbd } from './Kbd';
 import { useDesktopLayout } from './layout';
 import { Logo } from './Logo';
 import { Pressable3D } from './Pressable3D';
@@ -13,6 +14,11 @@ import { color, layout, rounded, size, spacing, typography } from './tokens';
 
 // Copy da navegação lateral (7.1; EXPERIENCE.md, "App do Aluno no computador"). [ASSUMPTION: copy]
 export const STUDENT_NAV_LABEL = 'Main';
+
+/** A dica de teclado no pé da navegação, na tela inicial (7.3; mock aprovado). [ASSUMPTION: copy] */
+export const NAV_KEYS_TITLE = 'KEYBOARD';
+export const NAV_KEYS_BEFORE = 'Press ';
+export const NAV_KEYS_AFTER = ' to continue where you stopped.';
 
 export type StudentShellArea = 'home' | 'badges' | 'account';
 
@@ -38,6 +44,22 @@ const NAV_EDGE = 3;
 
 /** A largura do conteúdo da casca; só existe no computador. */
 const ShellContext = createContext<{ maxWidth: number } | null>(null);
+
+/** Liga a dica de teclado do pé da navegação (7.3); fora da casca, nada. */
+const ShellKeysContext = createContext<((active: boolean) => void) | null>(null);
+
+/**
+ * A tela diz à casca se o Enter faz algo agora (na tela inicial, o START/CONTINUE
+ * com `next` e rede): só aí a dica "Press Enter…" aparece. Ao sair, apaga.
+ */
+export function useShellKeysHint(active: boolean) {
+  const set = useContext(ShellKeysContext);
+  useEffect(() => {
+    if (!set) return;
+    set(active);
+    return () => set(false);
+  }, [set, active]);
+}
 
 /**
  * O estilo do conteúdo dentro da casca no computador: centrado até o `maxWidth`
@@ -66,8 +88,9 @@ export function useShellContentStyle(): ViewStyle | null {
 
 /**
  * A casca do Aluno com conta no computador (7.1): a navegação lateral de 264 px
- * (logo, HOME, BADGES e ACCOUNT; a atual marcada com `aria-current`) e o
- * conteúdo ao lado, centrado até `maxWidth` (pelo `useShellContentStyle`).
+ * (logo, HOME, BADGES e ACCOUNT; a atual marcada com `aria-current`; na tela
+ * inicial, a dica de teclado no pé quando o Enter age, 7.3) e o conteúdo ao lado, centrado até
+ * `maxWidth` (pelo `useShellContentStyle`).
  * Abaixo de 960 px e no Android, só os filhos, como no celular. Os filhos ficam
  * sempre na mesma posição da árvore: trocar de layout não os remonta.
  */
@@ -83,17 +106,20 @@ export function StudentShell({
 }) {
   const desktop = useDesktopLayout();
   const value = useMemo(() => (desktop ? { maxWidth } : null), [desktop, maxWidth]);
+  const [keysHint, setKeysHint] = useState(false);
   return (
     <View style={desktop ? styles.row : styles.fill} testID="student-shell">
-      {desktop ? <SideNav current={current} /> : null}
+      {desktop ? <SideNav current={current} keysHint={keysHint} /> : null}
       <View style={styles.fill} testID="student-shell-content">
-        <ShellContext.Provider value={value}>{children}</ShellContext.Provider>
+        <ShellKeysContext.Provider value={setKeysHint}>
+          <ShellContext.Provider value={value}>{children}</ShellContext.Provider>
+        </ShellKeysContext.Provider>
       </View>
     </View>
   );
 }
 
-function SideNav({ current }: { current: StudentShellArea }) {
+function SideNav({ current, keysHint }: { current: StudentShellArea; keysHint: boolean }) {
   return (
     <View style={styles.nav} accessibilityRole="navigation" accessibilityLabel={STUDENT_NAV_LABEL} testID="student-nav">
       <View style={styles.logo}>
@@ -104,6 +130,17 @@ function SideNav({ current }: { current: StudentShellArea }) {
           <NavItem key={item.key} item={item} current={current} />
         ))}
       </View>
+      {/* Só na tela inicial e só quando o Enter aciona o START/CONTINUE (7.3: com `next` e rede). */}
+      {current === 'home' && keysHint ? (
+        <View style={styles.keys} testID="student-nav-keys">
+          <Text style={styles.keysTitle}>{NAV_KEYS_TITLE}</Text>
+          <Text style={styles.keysText}>
+            {NAV_KEYS_BEFORE}
+            <Kbd>Enter</Kbd>
+            {NAV_KEYS_AFTER}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -164,4 +201,8 @@ const styles = StyleSheet.create({
   // A borda de 2 do atual sai do recuo, para o ícone e o rótulo não pularem.
   itemCurrent: { backgroundColor: color.blueLt, paddingHorizontal: spacing[4] - size.border },
   itemText: { ...NAV_LABEL_TYPE },
+  // A caixa da dica, no pé da navegação.
+  keys: { marginTop: 'auto', backgroundColor: color.canvas, borderRadius: rounded.md, padding: 14, gap: 6 },
+  keysTitle: { ...typography.eyebrow, color: color.mutedStrong },
+  keysText: { ...typography.caption, fontSize: 13, lineHeight: 19, color: color.mutedStrong },
 });

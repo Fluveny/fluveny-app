@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { captureError } from '../../observability/sentry';
@@ -22,6 +22,7 @@ import {
   type TrueFalseKey,
 } from '../../ui';
 import { color, spacing, typography } from '../../ui/tokens';
+import { useKeyTarget } from '../keyTargets';
 import type { ActivityProps, ActivityView } from '../registry';
 import { useEvaluation, type Answer, type AttemptResult } from '../useEvaluation';
 
@@ -62,6 +63,12 @@ function expectedItems(expected: Answer | undefined): { itemKey: string; optionK
   return expected?.type === 'choice' && 'items' in expected && Array.isArray(expected.items)
     ? (expected.items as { itemKey: string; optionKey: string }[])
     : [];
+}
+
+/** Se o nó do Item (no web, o elemento do DOM) contém o elemento com o foco. */
+function containsNode(node: unknown, active: unknown): boolean {
+  const host = node as { contains?: (other: unknown) => boolean } | undefined;
+  return typeof host?.contains === 'function' && host.contains(active);
 }
 
 /** Põe um prefixo em todas as variantes do texto ("1. Good morning"). */
@@ -131,6 +138,30 @@ export function ChoiceActivity({ activity, versionId, setFooter, setSheet, advan
     expectedLines,
   });
 
+  // Teclado (7.3): 1–4 e A–D escolhem como o toque, no Item com o foco dentro; sem foco num Item,
+  // no primeiro ainda sem resposta; com um só Item destravado, nele (a tecla troca a resposta, como
+  // o toque). Item travado e número além das opções: nada. O V/F (sem letras) fica fora dos
+  // números [ASSUMPTION].
+  const itemNodes = useRef(new Map<string, unknown>());
+  const chooseByKey = useCallback(
+    (index: number): boolean => {
+      if (variant === 'truefalse') return false;
+      const active = typeof document === 'undefined' ? null : document.activeElement;
+      const focused = active
+        ? items.find((item) => containsNode(itemNodes.current.get(item.itemKey), active))
+        : undefined;
+      const open = items.filter((entry) => !kept.has(entry.itemKey));
+      const item = focused ?? open.find((entry) => !chosen[entry.itemKey]) ?? (open.length === 1 ? open[0] : undefined);
+      if (!item || kept.has(item.itemKey)) return false;
+      const option = (Array.isArray(item.options) ? item.options : [])[index];
+      if (!option) return false;
+      setChosen((previous) => ({ ...previous, [item.itemKey]: option.optionKey }));
+      return true;
+    },
+    [variant, items, chosen, kept],
+  );
+  useKeyTarget('choose', phase === 'answering' && !locked ? chooseByKey : null);
+
   const stateOf = (item: ChoiceItem, optionKey: string): ChoiceState => {
     const picked = chosen[item.itemKey] === optionKey;
     const graded = result?.items.find((entry) => entry.itemKey === item.itemKey);
@@ -165,7 +196,15 @@ export function ChoiceActivity({ activity, versionId, setFooter, setSheet, advan
         const choose = (optionKey: string) => setChosen((previous) => ({ ...previous, [item.itemKey]: optionKey }));
         const itemLocked = locked || kept.has(item.itemKey);
         return (
-          <View key={item.itemKey} style={styles.item} testID={`choice-item-${item.itemKey}`}>
+          <View
+            key={item.itemKey}
+            ref={(node) => {
+              if (node) itemNodes.current.set(item.itemKey, node);
+              else itemNodes.current.delete(item.itemKey);
+            }}
+            style={styles.item}
+            testID={`choice-item-${item.itemKey}`}
+          >
             <RenderedText style={styles.question} text={item.question} vars={context.vars} pronoun={context.pronoun} />
             {variant === 'truefalse' ? (
               <TrueFalseRow

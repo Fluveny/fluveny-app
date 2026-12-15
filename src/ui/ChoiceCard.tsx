@@ -53,6 +53,12 @@ export type ChoiceCardProps = {
  * Who, a imagem. O leitor de tela ouve a letra, o texto e o estado ("B, I'm
  * from Brazil., wrong"); com imagem, o `alt` dela vem no texto.
  */
+/**
+ * Marca da camada de teclado do player (7.3): com o foco no cartão (depois do
+ * clique), Enter não o toca de novo e segue para a ação principal (CHECK).
+ */
+export const KEY_PASS = { keyPass: 'enter' };
+
 export function ChoiceCard({
   index,
   label,
@@ -71,6 +77,7 @@ export function ChoiceCard({
       accessibilityLabel={letter ? `${letter}, ${label}` : label}
       onPress={onPress}
       disabled={locked}
+      dataSet={KEY_PASS}
       testID={testID ?? `choice-${letter ?? index}`}
     >
       <View style={styles.row}>

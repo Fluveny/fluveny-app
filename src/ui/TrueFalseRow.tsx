@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { withState } from './a11y';
 import { CARD_TONES } from './Card';
-import type { ChoiceState } from './ChoiceCard';
+import { KEY_PASS, type ChoiceState } from './ChoiceCard';
 import { Icon } from './icons';
 import { Pressable3D } from './Pressable3D';
 import { color, edge, rounded, size, spacing, typography } from './tokens';
@@ -57,6 +57,7 @@ export function TrueFalseRow({
               border={{ color: look.border, width: size.border }}
               minHeight={size.touchMin}
               style={[styles.button, { backgroundColor: look.background }]}
+              dataSet={KEY_PASS}
               testID={`${testID}-${optionKey}`}
             >
               <View style={styles.face}>

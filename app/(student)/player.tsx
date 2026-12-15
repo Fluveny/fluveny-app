@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiError } from '../../src/api/client';
@@ -20,6 +20,8 @@ import { captureError } from '../../src/observability/sentry';
 import { ActivityTransition } from '../../src/player/ActivityTransition';
 import { useBadgeQueue } from '../../src/player/badgeQueue';
 import { needsCompletion, useCompletion, type UngradedOutcome } from '../../src/player/completion';
+import { useKeyboardShortcuts } from '../../src/player/keyboard';
+import { KeyTargetsContext, useKeyTargetsRegistry } from '../../src/player/keyTargets';
 import { PlayerSessionContext, type PlayerMode, type PlayerSession } from '../../src/player/playerSession';
 import { PlayerFooter, PlayerFrame, PlayerTop } from '../../src/player/PlayerFrame';
 import { playerTarget } from '../../src/player/playerRoute';
@@ -153,6 +155,11 @@ function useLeave() {
  * Computador (7.2): com o `useDesktopLayout`, a moldura ganha o layout do mock
  * (topo de largura total, a cena à esquerda e o painel de 460) e a Expressão
  * Útil abre num diálogo central. Redimensionar não remonta a Atividade.
+ *
+ * Teclado (7.3): no web, em qualquer largura, Enter aciona a ação principal
+ * habilitada, 1–4/A–D escolhem a alternativa, Espaço liga e desliga o microfone
+ * e Esc equivale ao ✕ (com a folha de feedback aberta, nada), pelos mesmos
+ * handlers do toque (`src/player/keyboard.ts`). No Android, nada muda.
  */
 export default function Player() {
   const router = useRouter();
@@ -490,6 +497,36 @@ export default function Player() {
     };
   }, [sheet, completing, completionError]);
 
+  // A camada de teclado do web (7.3): só com a Atividade na tela e o player em foco na pilha (o
+  // cadastro aberto por cima não o aciona). Enter é a ação principal habilitada: a primeira da
+  // folha de feedback ou a do rodapé (nunca o link, nem sem rede, desabilitada ou `busy`); Esc é o
+  // ✕, menos com a folha aberta. Escolher e o microfone são da Atividade (`KeyTargetsContext`).
+  const web = Platform.OS === 'web';
+  const focused = useIsFocused();
+  const { targets: keyTargets, handlers: keyHandlers } = useKeyTargetsRegistry();
+  const playing = !locked && !unitSummary && !summary && !loading && mode !== null && !missingStage && !!activity;
+  let primaryAction: (() => void) | null = null;
+  if (shownSheet) {
+    const first = shownSheet.actions[0];
+    if (first && !first.busy && !(first.network && !online)) primaryAction = first.onPress;
+  } else if (shownFooter && online && shownFooter.variant !== 'link' && !shownFooter.disabled && !shownFooter.busy) {
+    primaryAction = shownFooter.onPress;
+  }
+  useKeyboardShortcuts(
+    {
+      primary: primaryAction,
+      choose: (index) => keyHandlers.current.choose?.(index) ?? false,
+      mic: () => {
+        const mic = keyHandlers.current.mic;
+        mic?.();
+        return Boolean(mic);
+      },
+      close: leave,
+      feedback: shownSheet !== null,
+    },
+    web && focused && playing,
+  );
+
   // Quando a rede volta depois de uma falha que pode ser repetida (sem rede, 5xx ou 429), o player
   // repete sozinho a ação do rodapé, uma vez a cada volta, como um toque em TENTAR SALVAR DE NOVO.
   // Na volta, o Progresso que ainda não foi lido (o chip escondido) é buscado de novo.
@@ -611,46 +648,49 @@ export default function Player() {
   return (
     <PlayerSessionContext.Provider value={session}>
       <ExpressionsProvider expressions={usefulExpressions} disabled={shownSheet !== null} dialog={desktop}>
-        <PlayerFrame
-          desktop={desktop}
-          stageNumber={stageNumber}
-          stageTitle={stageTitle}
-          position={position + 1}
-          total={total}
-          xp={xp}
-          online={online}
-          footer={shownFooter}
-          sheet={shownSheet}
-          onClose={leave}
-          contentKey={current.activityKey}
-          bleed={Activity.bleed === true}
-          onInteraction={clock.touch}
-          overlay={
-            toast ? (
-              <BadgeToast
-                key={toast.badgeKey}
-                name={toast.name}
-                criteria={toast.criteria}
-                art={<MediaImage mediaKey={toast.mediaKey} alt={badgeLabel(toast)} size={BADGE_TOAST_ART} />}
-                onHide={hideToast}
-              />
-            ) : null
-          }
-        >
-          <ActivityTransition id={current.activityKey}>
-            {/* O componente vem do registro: um Tipo sem componente cai em "Atividade em preparação". */}
-            {createElement(Activity, {
-              key: current.activityKey,
-              activity: current,
-              versionId: stage.versionId,
-              setFooter,
-              setSheet,
-              advance: onAdvance,
-              complete: onComplete,
-              clearCompletionError,
-            })}
-          </ActivityTransition>
-        </PlayerFrame>
+        <KeyTargetsContext.Provider value={web ? keyTargets : null}>
+          <PlayerFrame
+            desktop={desktop}
+            keyboard={web}
+            stageNumber={stageNumber}
+            stageTitle={stageTitle}
+            position={position + 1}
+            total={total}
+            xp={xp}
+            online={online}
+            footer={shownFooter}
+            sheet={shownSheet}
+            onClose={leave}
+            contentKey={current.activityKey}
+            bleed={Activity.bleed === true}
+            onInteraction={clock.touch}
+            overlay={
+              toast ? (
+                <BadgeToast
+                  key={toast.badgeKey}
+                  name={toast.name}
+                  criteria={toast.criteria}
+                  art={<MediaImage mediaKey={toast.mediaKey} alt={badgeLabel(toast)} size={BADGE_TOAST_ART} />}
+                  onHide={hideToast}
+                />
+              ) : null
+            }
+          >
+            <ActivityTransition id={current.activityKey}>
+              {/* O componente vem do registro: um Tipo sem componente cai em "Atividade em preparação". */}
+              {createElement(Activity, {
+                key: current.activityKey,
+                activity: current,
+                versionId: stage.versionId,
+                setFooter,
+                setSheet,
+                advance: onAdvance,
+                complete: onComplete,
+                clearCompletionError,
+              })}
+            </ActivityTransition>
+          </PlayerFrame>
+        </KeyTargetsContext.Provider>
       </ExpressionsProvider>
     </PlayerSessionContext.Provider>
   );

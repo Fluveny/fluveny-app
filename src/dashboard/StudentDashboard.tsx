@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,6 +13,7 @@ import { MediaImage } from '../media/registry';
 import type { StudentProfile } from '../auth/student';
 import { useOnline } from '../network/useOnline';
 import { OFFLINE_LABEL, OFFLINE_TEXT } from '../network/text';
+import { useKeyboardShortcuts } from '../player/keyboard';
 import { playerHref } from '../player/playerRoute';
 import { reportReadFailure } from '../player/studentProgress';
 import { renderPlain, useRenderVars, type RenderContext } from '../renderer';
@@ -29,6 +30,7 @@ import {
   StatusBanner,
   StudentShell,
   useShellContentStyle,
+  useShellKeysHint,
   XpChip,
 } from '../ui';
 import { color, fontFamily, layout, rounded, size, spacing, typography } from '../ui/tokens';
@@ -150,6 +152,7 @@ function DashboardScreen({ student }: { student: StudentProfile }) {
   const shell = useShellContentStyle();
   const desktop = shell !== null;
   const { data, error, isPending, refetch, isFetching } = query;
+  const open = (href: ReturnType<typeof playerHref>) => router.navigate(href);
 
   // A falha da leitura vai ao Sentry (menos sem rede e o 401, que fica com o ponto único da 2.3).
   useEffect(() => {
@@ -164,6 +167,21 @@ function DashboardScreen({ student }: { student: StudentProfile }) {
     if (back) void refetch();
   }, [online, refetch]);
 
+  // Teclado no computador (7.3): Enter, com o foco fora de um controle, é o START/CONTINUE da Unidade
+  // em foco, com as mesmas travas (sem `next` ou sem rede, nada). Só com a tela inicial em foco na
+  // pilha: o player aberto por cima tem a própria camada.
+  const focused = useIsFocused();
+  const unit = focusUnit(data);
+  const next = unit?.next;
+  const play =
+    online && unit && next
+      ? () => open(playerHref({ unidade: unit.unitKey, estagio: next.stageKey, atividade: next.activityKey }))
+      : null;
+  useKeyboardShortcuts({ primary: play }, desktop && focused);
+  // A dica "Press Enter…" da navegação só quando o Enter age (sem rede, sem `next`, carregando ou
+  // na falha sem painel, ela some).
+  useShellKeysHint(play !== null && !(isPending && !error));
+
   if (isPending && !error) {
     return (
       <SafeAreaView style={[styles.screen, styles.center]} testID="dashboard-loading">
@@ -173,8 +191,6 @@ function DashboardScreen({ student }: { student: StudentProfile }) {
   }
 
   const name = data?.name ?? student.name;
-  const unit = focusUnit(data);
-  const open = (href: ReturnType<typeof playerHref>) => router.navigate(href);
   const banner = online ? null : <StatusBanner tone="offline" text={OFFLINE_TEXT} />;
 
   return (

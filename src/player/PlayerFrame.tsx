@@ -8,6 +8,7 @@ import {
   useState,
   type ComponentRef,
   type ReactNode,
+  type Ref,
 } from 'react';
 import {
   Keyboard,
@@ -27,6 +28,7 @@ import {
   Button,
   Icon,
   InteractionContext,
+  Kbd,
   Pressable3D,
   ProgressBar,
   SceneFrame,
@@ -44,6 +46,9 @@ import type { FooterAction, SheetSpec } from './registry';
 export const CLOSE_LABEL = 'Close';
 export { OFFLINE_LABEL };
 export const PROGRESS_LABEL = 'Position in the stage';
+/** A dica de teclado do rodapé no computador (7.3; mock aprovado) `[ASSUMPTION: copy]`. */
+export const FOOTER_KEYS_CLOSE = ' closes · ';
+export const FOOTER_KEYS_CONTINUE = ' continues after the feedback';
 
 /** O teclado empurra o conteúdo e o rodapé só no nativo; no web, o navegador cuida. */
 const KEYBOARD_AVOIDING = Platform.OS !== 'web';
@@ -125,6 +130,7 @@ export function PlayerTop({
   progress,
   xp,
   desktop = false,
+  inert = false,
 }: {
   /** Sem ele (a prévia do Painel, 4.4), o topo fica sem o ✕. */
   onClose?: () => void;
@@ -132,9 +138,11 @@ export function PlayerTop({
   progress?: number;
   xp?: number;
   desktop?: boolean;
+  /** Fora do alcance do foco (no web, com a folha de feedback aberta, 7.3). */
+  inert?: boolean;
 }) {
   return (
-    <View testID="player-top" style={desktop ? styles.topBand : null}>
+    <View testID="player-top" style={desktop ? styles.topBand : null} {...inertProps(inert)}>
       <View style={desktop ? styles.topInner : null}>
         {online ? null : (
           <View style={[styles.banner, desktop ? styles.bannerDesktop : null]}>
@@ -161,6 +169,26 @@ export function PlayerTop({
 }
 
 /**
+ * `inert` no web (o `View` do react-native-web o repassa): nem Tab nem clique
+ * chegam ao trecho. No Android, nada.
+ */
+function inertProps(on: boolean): Record<string, unknown> {
+  return on && Platform.OS === 'web' ? { inert: true } : {};
+}
+
+/** A dica de teclado do rodapé do player no computador (7.3): "[Esc] closes · [Enter] continues after the feedback". */
+function FooterKeys() {
+  return (
+    <Text style={styles.keys} testID="player-keys">
+      <Kbd>Esc</Kbd>
+      {FOOTER_KEYS_CLOSE}
+      <Kbd>Enter</Kbd>
+      {FOOTER_KEYS_CONTINUE}
+    </Text>
+  );
+}
+
+/**
  * Rodapé fixo com o único botão primário, ou com um link de texto (`variant:
  * 'link'`). Sem rede, vira "SEM CONEXÃO" desabilitado, e a mensagem some
  * (menos a de `messageOffline`, o "salvar falhou" do Aluno, 2.4).
@@ -169,16 +197,29 @@ export function PlayerFooter({
   footer,
   online,
   desktop = false,
+  keys = false,
+  ref,
 }: {
   footer: FooterAction | null;
   online: boolean;
   /** No painel do computador (7.2): o recuo de 32 do painel. */
   desktop?: boolean;
+  /** A dica de teclado abaixo da ação (o player no computador, 7.3). */
+  keys?: boolean;
+  /** O nó do rodapé (a moldura devolve o foco ao botão quando a folha fecha, 7.3). */
+  ref?: Ref<ComponentRef<typeof View>>;
 }) {
   const style = [styles.footer, desktop ? styles.footerDesktop : null];
-  if (!footer) return <View style={style} testID="player-footer" />;
+  const hint = keys ? <FooterKeys /> : null;
+  if (!footer) {
+    return (
+      <View ref={ref} style={style} testID="player-footer">
+        {hint}
+      </View>
+    );
+  }
   return (
-    <View style={style} testID="player-footer">
+    <View ref={ref} style={style} testID="player-footer">
       {(online || footer.messageOffline) && footer.message ? (
         <Text style={styles.message} accessibilityRole="alert" accessibilityLiveRegion="polite">
           {footer.message}
@@ -205,6 +246,7 @@ export function PlayerFooter({
       ) : (
         <Button label={OFFLINE_LABEL} disabled fullWidth testID="player-action" />
       )}
+      {hint}
     </View>
   );
 }
@@ -247,6 +289,13 @@ export type PlayerFrameProps = {
    * trocar não a remonta.
    */
   desktop?: boolean;
+  /**
+   * A camada de teclado do player do Aluno e do Visitante no web (7.3), só por
+   * opt-in (nunca a prévia do Painel): com a folha de feedback aberta, o topo e
+   * o conteúdo ficam `inert` e, ao fechar sem trocar de Atividade, o foco volta
+   * ao botão do rodapé; no computador, a dica de teclado no rodapé.
+   */
+  keyboard?: boolean;
   children: ReactNode;
 };
 
@@ -291,6 +340,7 @@ export function PlayerFrame({
   onInteraction = noInteraction,
   overlay = null,
   desktop = false,
+  keyboard = false,
   children,
 }: PlayerFrameProps) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -345,6 +395,30 @@ export function PlayerFrame({
   const scene = current ? current.scene : lastScene;
   const pose = desktopPose(current, sheet);
 
+  // No web, a folha de feedback prende o foco (7.3): o topo e o conteúdo ficam `inert` enquanto ela
+  // está aberta (a cena já é oculta), e o rodapé dá lugar a ela. Ao fechar sem trocar de Atividade
+  // (TRY AGAIN), o foco volta ao botão do rodapé, que ocupa o lugar de onde a folha saiu.
+  const sheetOpen = sheet !== null;
+  const trap = keyboard && sheetOpen;
+  const footerRef = useRef<ComponentRef<typeof View>>(null);
+  const sheetBefore = useRef({ open: sheetOpen, key: contentKey });
+  useEffect(() => {
+    const before = sheetBefore.current;
+    sheetBefore.current = { open: sheetOpen, key: contentKey };
+    if (!keyboard || Platform.OS !== 'web' || sheetOpen || !before.open || before.key !== contentKey) return;
+    focusFirstControl(footerRef.current);
+  }, [keyboard, sheetOpen, contentKey]);
+
+  // Na troca de Atividade (o CONTINUE da folha), o foco iria para o `body`: vai ao conteúdo novo,
+  // fora da ordem do Tab, para o próximo Tab seguir dali.
+  const bodyRef = useRef<ComponentRef<typeof View>>(null);
+  const shownKey = useRef(contentKey);
+  useEffect(() => {
+    if (shownKey.current === contentKey) return;
+    shownKey.current = contentKey;
+    if (keyboard && Platform.OS === 'web') focusHost(bodyRef.current);
+  }, [keyboard, contentKey]);
+
   useEffect(() => {
     if (!KEYBOARD_AVOIDING) return;
     let frame: number | null = null;
@@ -381,8 +455,13 @@ export function PlayerFrame({
           progress={total > 0 ? position / total : 0}
           xp={xp}
           desktop={desktop}
+          inert={trap}
         />
-        <View style={[styles.positionRow, desktop ? styles.positionRowDesktop : null]} testID="player-position">
+        <View
+          style={[styles.positionRow, desktop ? styles.positionRowDesktop : null]}
+          testID="player-position"
+          {...inertProps(trap)}
+        >
           <Text style={[styles.position, styles.stage]}>{stageLine(stageNumber, stageTitle)}</Text>
           <Text style={styles.position}>{positionLine(position, total)}</Text>
         </View>
@@ -409,7 +488,7 @@ export function PlayerFrame({
             </View>
           ) : null}
           <View style={desktop ? styles.panel : styles.grow} testID="player-panel">
-            <View style={styles.grow}>
+            <View ref={bodyRef} style={styles.grow} testID="player-body" {...inertProps(trap)}>
               <ScrollView
                 key={contentKey}
                 ref={scroll}
@@ -435,13 +514,67 @@ export function PlayerFrame({
             {sheet ? (
               <PlayerSheet sheet={sheet} online={online} offlineLabel={OFFLINE_LABEL} inPanel={desktop} />
             ) : (
-              <PlayerFooter footer={footer} online={online} desktop={desktop} />
+              <PlayerFooter
+                ref={footerRef}
+                footer={footer}
+                online={online}
+                desktop={desktop}
+                keys={desktop && keyboard}
+              />
             )}
           </View>
         </KeyboardAvoidingView>
       </InteractionContext.Provider>
     </SafeAreaView>
   );
+}
+
+/** O nó do `View` no web: o elemento do DOM, só com o que o foco usa. */
+type FocusHost = {
+  focus?: (options?: FocusOptions) => void;
+  querySelector?: (selector: string) => FocusHost | null;
+  hasAttribute?: (name: string) => boolean;
+  setAttribute?: (name: string, value: string) => void;
+  removeAttribute?: (name: string) => void;
+  addEventListener?: (type: 'blur', listener: () => void, options: { once: boolean }) => void;
+  style?: { outline?: string };
+};
+
+/**
+ * Foca o primeiro controle habilitado dentro do nó. Sem controle habilitado (o
+ * CHECK desabilitado depois do TRY AGAIN: `disabled` não recebe foco), foca o
+ * próprio nó, para o foco não cair no `body`.
+ */
+function focusFirstControl(node: unknown) {
+  const host = node as FocusHost | null;
+  const control = host?.querySelector?.(
+    'button:not([disabled]), a[href], [role="button"]:not([aria-disabled="true"]), [role="link"], [tabindex]:not([tabindex="-1"])',
+  );
+  if (control) control.focus?.({ preventScroll: true });
+  else focusHost(host);
+}
+
+/**
+ * Foca o próprio nó, fora da ordem do Tab (`tabindex=-1`) e sem contorno; ao
+ * perder o foco, ele volta a não ser focável.
+ */
+function focusHost(node: unknown) {
+  const host = node as FocusHost | null;
+  if (!host?.focus) return;
+  if (!host.hasAttribute?.('tabindex')) {
+    host.setAttribute?.('tabindex', '-1');
+    const outline = host.style?.outline;
+    if (host.style) host.style.outline = 'none';
+    host.addEventListener?.(
+      'blur',
+      () => {
+        host.removeAttribute?.('tabindex');
+        if (host.style) host.style.outline = outline ?? '';
+      },
+      { once: true },
+    );
+  }
+  host.focus({ preventScroll: true });
 }
 
 /** A largura do conteúdo no computador, com as margens laterais (7.2). */
@@ -529,4 +662,5 @@ const styles = StyleSheet.create({
   message: { ...typography.bodyStrong, color: color.red, paddingBottom: spacing[2] },
   footer: { paddingHorizontal: spacing.screenX, paddingTop: spacing[2], paddingBottom: spacing[4] },
   footerDesktop: { paddingHorizontal: layout.playerPanelPadding, paddingBottom: layout.playerPanelPadding },
+  keys: { ...typography.caption, color: color.mutedStrong, textAlign: 'center', marginTop: spacing.half },
 });

@@ -15,10 +15,11 @@ import {
   type RenderVars,
 } from '../../renderer';
 import { AVATAR_PREFIX, LIKES_PREFIX } from '../../renderer/useRenderVars';
-import { Card, MicButton, NoticeSheet, SceneFrame, SpeechBubble, TextLink } from '../../ui';
+import { Card, Kbd, MicButton, NoticeSheet, SceneFrame, SpeechBubble, TextLink } from '../../ui';
 import { color, fontFamily, spacing, typography } from '../../ui/tokens';
 import { useVisitor } from '../../visitor/useVisitor';
 import { useDesktopScene } from '../desktopScene';
+import { useKeyTarget } from '../keyTargets';
 import type { ActivityProps, ActivityView } from '../registry';
 import { useEvaluation, type Answer } from '../useEvaluation';
 import { privacyText } from '../speechPrivacy';
@@ -39,6 +40,9 @@ export const ALLOW_MIC_LABEL = 'Allow microphone';
 export const PRIVACY_SEEN_KEY = 'speech-privacy';
 /** O título do painel de expressões de apoio (3.6) `[ASSUMPTION]`. */
 export const EXPRESSIONS_TITLE = 'Expressions you can use';
+
+/** A dica de teclado sob o microfone, no computador (7.3; mock aprovado): "or press [Space]" `[ASSUMPTION: copy]`. */
+export const MIC_KEY_HINT = 'or press ';
 
 /** O balão de quem ouve a Fala, quando não é Alex (3.6, EXPERIENCE.md). */
 export function listeningLine(listener: string): string {
@@ -234,6 +238,11 @@ export function SpeechActivity({ activity, versionId, setFooter, setSheet, advan
     router.navigate(path);
   }, []);
 
+  // O microfone aceita o toque: o mesmo `onMic` vai para o Espaço do teclado (7.3), só enquanto o
+  // aluno responde; indisponível, nada.
+  const micEnabled = answering && phase !== 'checking' && mic.status !== 'checking' && !skipping;
+  useKeyTarget('mic', micEnabled && !unavailable ? onMic : null);
+
   const ready = mic.status === 'idle' || mic.status === 'listening';
   const noticeOpen = notice === 'pending' && ready;
   const denied = unavailable && mic.reason === 'denied' && Platform.OS !== 'web';
@@ -302,9 +311,15 @@ export function SpeechActivity({ activity, versionId, setFooter, setSheet, advan
         <MicButton
           listening={mic.status === 'listening'}
           disabled={unavailable}
-          onPress={answering && phase !== 'checking' && mic.status !== 'checking' && !skipping ? onMic : undefined}
+          onPress={micEnabled ? onMic : undefined}
           message={error ? messageFor(error) : (mic.message ?? undefined)}
         />
+        {desktopScene && !unavailable ? (
+          <Text style={styles.keys} testID="speech-keys">
+            {MIC_KEY_HINT}
+            <Kbd>Space</Kbd>
+          </Text>
+        ) : null}
         {denied ? (
           <TextLink
             label={ALLOW_MIC_LABEL}
@@ -366,4 +381,5 @@ const styles = StyleSheet.create({
   expression: { ...typography.bodyStrong, color: color.ink, marginTop: spacing[1] },
   mic: { alignItems: 'center', gap: spacing[2], paddingHorizontal: spacing.screenX },
   micDesktop: { alignItems: 'center', gap: spacing[2] },
+  keys: { ...typography.caption, color: color.mutedStrong, textAlign: 'center' },
 });

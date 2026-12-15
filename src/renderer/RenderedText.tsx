@@ -2,6 +2,7 @@ import { Fragment, useMemo, type ComponentRef, type Ref } from 'react';
 import { Platform, StyleSheet, Text, type StyleProp, type TextProps, type TextStyle } from 'react-native';
 
 import { captureError } from '../observability/sentry';
+import { focusRingProps } from '../ui/focusRing';
 import { color, fontFamily } from '../ui/tokens';
 import type { Pronoun } from '../visitor/types';
 import { EXPRESSION_HINT, useExpressions } from './expressions';
@@ -41,9 +42,13 @@ function runsOf(text: ContentText | undefined, vars?: RenderVars | null, pronoun
  */
 const WEB = Platform.OS === 'web';
 
-/** Props do trecho tocável só no web (o `Text` do RN não tipa `onKeyDown`). */
+/**
+ * Props do trecho tocável só no web (o `Text` do RN não tipa `onKeyDown`), com
+ * o anel de foco de 4 px do kit (7.3).
+ */
 function webButtonProps(onPress: () => void): Partial<TextProps> {
   return {
+    ...focusRingProps(),
     ref: (node: unknown) =>
       (node as { setAttribute?: (name: string, value: string) => void } | null)?.setAttribute?.('role', 'button'),
     focusable: true,

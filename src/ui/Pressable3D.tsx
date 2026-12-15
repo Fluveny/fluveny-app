@@ -77,6 +77,11 @@ export type Pressable3DProps = {
   accessibilityState?: AccessibilityState;
   /** A página atual numa navegação (`aria-current="page"` no web; a navegação lateral, 7.1). */
   ariaCurrent?: 'page';
+  /**
+   * Atributos `data-*` a mais no web (o `dataSet` do react-native-web), somados
+   * ao do anel de foco: a marca `keyPass` da camada de teclado do player (7.3).
+   */
+  dataSet?: Record<string, string>;
   testID?: string;
 };
 
@@ -99,6 +104,7 @@ export function Pressable3D({
   accessibilityHint,
   accessibilityState,
   ariaCurrent,
+  dataSet,
   testID,
 }: Pressable3DProps) {
   const [pressed, setPressed] = useState(false);
@@ -110,7 +116,7 @@ export function Pressable3D({
   const state: AccessibilityState = { ...accessibilityState, disabled: inert };
   return (
     <Pressable
-      {...focusRingProps()}
+      {...withDataSet(focusRingProps(), dataSet)}
       {...ariaStateProps(accessibilityRole, state)}
       {...(ariaCurrent ? { 'aria-current': ariaCurrent } : null)}
       accessibilityRole={accessibilityRole}
@@ -133,4 +139,10 @@ export function Pressable3D({
       {children}
     </Pressable>
   );
+}
+
+/** Soma o `dataSet` da peça ao do anel de foco (só no web: no Android, `focusRingProps` é vazio). */
+function withDataSet(ring: Record<string, unknown>, extra: Record<string, string> | undefined) {
+  if (!extra || !ring.dataSet) return ring;
+  return { ...ring, dataSet: { ...(ring.dataSet as Record<string, string>), ...extra } };
 }
