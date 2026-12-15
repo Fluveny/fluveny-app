@@ -56,6 +56,7 @@ export {
 } from './GapSlot';
 export { Icon, type IconName } from './icons';
 export { InteractionContext, useInteraction } from './interaction';
+export { isDesktopWidth, useDesktopLayout } from './layout';
 export { Logo } from './Logo';
 export { MATCH_LINKED, MATCH_STATES, MatchCard, type MatchCardProps, type MatchState } from './MatchCard';
 export {
@@ -76,6 +77,13 @@ export { RATING_POINTS, RatingScale, ratingLabel, type RatingPoint, type RatingS
 export { SheetModal, type SheetModalProps } from './SheetModal';
 export { SceneFrame, sceneHeight, type SceneFrameProps } from './SceneFrame';
 export { SpeechBubble, type SpeechBubbleProps, type SpeechBubbleTail } from './SpeechBubble';
+export {
+  STUDENT_NAV,
+  STUDENT_NAV_LABEL,
+  StudentShell,
+  useShellContentStyle,
+  type StudentShellArea,
+} from './StudentShell';
 export { STATUS_BANNER_TONES, StatusBanner, type StatusBannerProps, type StatusBannerTone } from './StatusBanner';
 export { TextLink, type TextLinkProps } from './TextLink';
 export { TRUE_FALSE, TrueFalseRow, type TrueFalseKey, type TrueFalseRowProps } from './TrueFalseRow';

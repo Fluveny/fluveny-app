@@ -224,18 +224,37 @@ export const layout = {
   panelNav: 240,
   /** Painel da equipe: margem do conteúdo. */
   panelMargin: 32,
+  /**
+   * Layout de computador do App do Aluno (7.1): só no web, com a janela a partir
+   * daqui. Abaixo, e sempre no Android, a coluna de 440. A página pública (6.1)
+   * usa o mesmo limite para o hero em duas colunas. Leia pelo `useDesktopLayout`.
+   */
+  desktopMin: 960,
+  /** A navegação lateral do Aluno (HOME, BADGES, ACCOUNT). */
+  sideNav: 264,
+  /** O conteúdo da tela inicial no computador, sem as margens. */
+  desktopContentMax: 1100,
+  /** Badges e Conta no computador, sem as margens. */
+  desktopPageMax: 560,
+  /** Margens do conteúdo no computador: 32 no topo (e no cartão central), 40 nas laterais. */
+  desktopMarginTop: 32,
+  desktopMarginX: 40,
+  /** Espaço entre os blocos no computador. */
+  desktopGap: 24,
+  /** O cabeçalho azul da tela inicial no computador: altura mínima e Alex `wave` no quarto. */
+  heroMin: 240,
+  heroAlex: 190,
 } as const;
 
 /**
  * Página pública do web (6.1; DESIGN.md, Layout & Spacing, "Página pública"): a
  * única superfície do Aluno em largura total. Seções de ponta a ponta, conteúdo
- * em até 1180 px com margem de 24 px; o hero em duas colunas a partir de 960 px.
+ * em até 1180 px com margem de 24 px; o hero em duas colunas no layout de computador
+ * (`layout.desktopMin`, pelo `useDesktopLayout`).
  */
 export const landing = {
   contentMax: 1180,
   marginX: 24,
-  /** Abaixo disto, as colunas do hero e os cartões empilham. */
-  wideMin: 960,
   /** Espaço entre seções: 56 a 96 px. */
   sectionGapMin: 56,
   sectionGapMax: 96,

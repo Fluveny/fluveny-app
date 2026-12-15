@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import Svg, { Circle, Path, Polygon } from 'react-native-svg';
 
-export type IconName = 'check' | 'x' | 'star' | 'eye' | 'book' | 'mic' | 'lock' | 'user';
+export type IconName = 'check' | 'x' | 'star' | 'eye' | 'book' | 'mic' | 'lock' | 'user' | 'home' | 'badge';
 
 type Props = {
   name: IconName;
@@ -121,6 +121,31 @@ export function Icon({ name, size, color, testID }: Props) {
               stroke={color}
               strokeWidth={2.4}
               strokeLinecap="round"
+              fill="none"
+            />
+          </>
+        ) : null}
+        {name === 'home' ? (
+          // Casa: o telhado e a porta (a navegação lateral do Aluno no computador, 7.1).
+          <Path
+            d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"
+            stroke={color}
+            strokeWidth={2.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+          />
+        ) : null}
+        {name === 'badge' ? (
+          // Medalha: o disco e a fita (a navegação lateral do Aluno no computador, 7.1).
+          <>
+            <Circle cx={12} cy={9} r={6} stroke={color} strokeWidth={2.5} fill="none" />
+            <Path
+              d="M8.5 14L7 22l5-3 5 3-1.5-8"
+              stroke={color}
+              strokeWidth={2.5}
+              strokeLinecap="round"
+              strokeLinejoin="round"
               fill="none"
             />
           </>

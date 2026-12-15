@@ -27,12 +27,18 @@ type Common = {
 
 export type CardProps =
   | (Common & {
+      /**
+       * Borda de 2 tracejada em `lineDk`, sem sombra: o que ainda não está aberto
+       * (as Unidades "em breve" na tela inicial do computador, 7.1). Só no cartão sem toque.
+       */
+      dashed?: boolean;
       onPress?: undefined;
       accessibilityLabel?: undefined;
       accessibilityRole?: undefined;
       disabled?: undefined;
     })
   | (Common & {
+      dashed?: undefined;
       /** Cartão tocável: afunda como o botão. */
       onPress: () => void;
       /** Obrigatório quando tocável; o estado (certo/errado) é somado aqui. */
@@ -84,7 +90,7 @@ export function Card(props: CardProps) {
           styles.card,
           corner,
           { backgroundColor: look.background, borderWidth: size.border, borderColor: look.border },
-          solid(look.edge, edge.card + size.border),
+          props.dashed ? styles.dashed : solid(look.edge, edge.card + size.border),
         ]}
       >
         {body}
@@ -118,6 +124,7 @@ export function Card(props: CardProps) {
 const styles = StyleSheet.create({
   card: { borderRadius: rounded.lg, padding: size.cardPadding, alignSelf: 'stretch' },
   sheet: { borderRadius: rounded.sheet },
+  dashed: { borderStyle: 'dashed', borderColor: color.lineDk },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.half },
   content: { flex: 1 },
   icon: { flexShrink: 0 },

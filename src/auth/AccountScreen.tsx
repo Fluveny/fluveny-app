@@ -11,7 +11,7 @@ import { BADGES_ROUTE } from '../badges/paths';
 import { MediaImage } from '../media/registry';
 import countries from '../player/countries.json';
 import { reportReadFailure } from '../player/studentProgress';
-import { AvatarPortrait, Button, Card, StatusBanner, TextField, TextLink, WordChip } from '../ui';
+import { AvatarPortrait, Button, Card, StatusBanner, TextField, TextLink, useShellContentStyle, WordChip } from '../ui';
 import { color, spacing, typography } from '../ui/tokens';
 import {
   accountNameOk,
@@ -115,10 +115,17 @@ function useOnce() {
  */
 export function AccountScreen({ student }: { student: StudentProfile }) {
   const leave = useLeave();
+  // No computador (7.1), o conteúdo centrado até 560 na casca; no celular, nada muda.
+  const shell = useShellContentStyle();
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']} testID="account-screen">
       <KeyboardAvoidingView style={styles.grow} behavior="padding" enabled={KEYBOARD_AVOIDING}>
-        <ScrollView style={styles.grow} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          style={styles.grow}
+          contentContainerStyle={[styles.content, shell]}
+          keyboardShouldPersistTaps="handled"
+          testID="account-scroll"
+        >
           <View style={styles.top}>
             <TextLink label={BACK_LABEL} small onPress={leave} testID="account-back" />
           </View>

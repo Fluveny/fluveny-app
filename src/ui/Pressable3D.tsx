@@ -75,6 +75,8 @@ export type Pressable3DProps = {
   accessibilityLabel: string;
   accessibilityHint?: string;
   accessibilityState?: AccessibilityState;
+  /** A página atual numa navegação (`aria-current="page"` no web; a navegação lateral, 7.1). */
+  ariaCurrent?: 'page';
   testID?: string;
 };
 
@@ -96,6 +98,7 @@ export function Pressable3D({
   accessibilityLabel,
   accessibilityHint,
   accessibilityState,
+  ariaCurrent,
   testID,
 }: Pressable3DProps) {
   const [pressed, setPressed] = useState(false);
@@ -109,6 +112,7 @@ export function Pressable3D({
     <Pressable
       {...focusRingProps()}
       {...ariaStateProps(accessibilityRole, state)}
+      {...(ariaCurrent ? { 'aria-current': ariaCurrent } : null)}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}

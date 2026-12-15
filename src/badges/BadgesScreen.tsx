@@ -7,7 +7,7 @@ import { messageFor } from '../api/errors';
 import { useLeave } from '../auth/FormFrame';
 import { LockedBadgeArt, MediaImage } from '../media/registry';
 import { reportReadFailure } from '../player/studentProgress';
-import { Button, Card, TextLink } from '../ui';
+import { Button, Card, TextLink, useShellContentStyle } from '../ui';
 import { color, spacing, typography } from '../ui/tokens';
 import { badgeLabel, lockedBadgeLabel, useBadges, type BadgeCatalogEntry } from './badges';
 
@@ -44,9 +44,11 @@ export function BadgesScreen() {
     if (error) reportReadFailure(error);
   }, [error]);
   const catalog = catalogOf(data);
+  // No computador (7.1), o conteúdo centrado até 560 na casca; no celular, nada muda.
+  const shell = useShellContentStyle();
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']} testID="badges-screen">
-      <ScrollView style={styles.grow} contentContainerStyle={styles.content}>
+      <ScrollView style={styles.grow} contentContainerStyle={[styles.content, shell]} testID="badges-scroll">
         <View style={styles.top}>
           <TextLink label={BADGES_BACK} small onPress={leave} testID="badges-back" />
         </View>

@@ -39,9 +39,33 @@ export const badgeLabel = (badge: Pick<StudentBadge, 'name' | 'criteria'>) =>
 export const lockedBadgeLabel = (badge: Pick<BadgeCatalogEntry, 'name' | 'criteria'>) =>
   `Locked: ${badge.name}. ${badge.criteria}`.trim();
 
-/** Os Badges do Aluno da sessão (a Conta e a tela Badges). Sem `retry`: a falha só esconde a lista. */
-export function useBadges() {
+/**
+ * O Badge ganho mais recente (o maior `earnedAt`), para o cartão LATEST BADGE da
+ * tela inicial no computador (7.1); sem nenhum, `undefined`. Data ausente ou
+ * inválida perde para qualquer data válida.
+ */
+export function latestBadge(badges: readonly StudentBadge[] | null | undefined): StudentBadge | undefined {
+  if (!Array.isArray(badges)) return undefined;
+  const time = (badge: StudentBadge) => {
+    const value = Date.parse(badge.earnedAt);
+    return Number.isNaN(value) ? -Infinity : value;
+  };
+  let latest: StudentBadge | undefined;
+  for (const badge of badges) {
+    if (!badge || typeof badge.badgeKey !== 'string') continue;
+    // No empate, o último da lista (a API manda na ordem da concessão).
+    if (!latest || time(badge) >= time(latest)) latest = badge;
+  }
+  return latest;
+}
+
+/**
+ * Os Badges do Aluno da sessão (a Conta, a tela Badges e, com `enabled`, o
+ * LATEST BADGE da tela inicial no computador, 7.1). Sem `retry`: a falha só esconde a lista.
+ */
+export function useBadges(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: BADGES_QUERY_KEY,
     queryFn: ({ signal }: { signal: AbortSignal }) => get(BADGES_PATH, { signal }),
     retry: false,

@@ -9,14 +9,16 @@ import { useMeta, useVersionStatus } from '../src/api/meta';
 import { API_MOCK, startApiMocks } from '../src/api/mocks';
 import { AppProviders, createQueryClient } from '../src/AppProviders';
 import { useSessionExpiry } from '../src/auth/sessionEnd';
+import { useCachedStudent } from '../src/auth/student';
 import { ColdStartScreen, isNoResponse } from '../src/ColdStartScreen';
 import { isLegalPath } from '../src/legal/paths';
-import { isPublicPagePath } from '../src/navigation/home';
+import { isPublicPagePath, isStudentShellPath } from '../src/navigation/home';
 import { isPanelPath } from '../src/staff/paths';
 import { captureError, initSentry, wrapRoot } from '../src/observability/sentry';
 import { clearReloadMark } from './atualize';
 import { Column } from '../src/ui/Column';
 import { FONTS } from '../src/ui/fonts';
+import { useDesktopLayout } from '../src/ui/layout';
 import { color } from '../src/ui/tokens';
 
 // No web, o initSentry agenda o SDK para depois do primeiro render (1.22).
@@ -124,12 +126,17 @@ function SplashGate() {
   const pathname = usePathname();
   const publicPage = isPublicPagePath(pathname);
   const legal = isLegalPath(pathname) || publicPage;
+  // A casca do Aluno no computador (7.1): Badges, Conta e o painel em largura total.
+  const desktop = useDesktopLayout();
+  const signedIn = useCachedStudent() != null;
   const [fontsLoaded, fontError] = useFonts(FONTS);
   const fontsReady = fontsLoaded || fontError != null;
   // Na página pública, o /meta não sai (6.1): fica pendente, e a dispensa abaixo mostra a pilha.
   const meta = useMeta(!publicPage);
   const [timedOut, setTimedOut] = useState(false);
   const [phase, setPhase] = useState<StartPhase>('splash');
+  // Na partida a frio, a tela azul fica no cartão central, sem a casca.
+  const shell = phase !== 'cold' && desktop && isStudentShellPath(pathname, signedIn);
   // "Respondeu": chegou o /meta ou um erro do servidor. Sem resposta ainda: pendente ou NETWORK_ERROR.
   const answered = meta.isSuccess || (meta.isError && !isNoResponse(meta.error));
 
@@ -160,9 +167,13 @@ function SplashGate() {
 
   if (!visible) return null;
 
-  // A coluna de 440 px vale fora do Painel e da página pública; neles (4.2, 6.1), a largura toda.
+  // A coluna de 440 px vale fora do Painel, da página pública e da casca do Aluno no
+  // computador; neles (4.2, 6.1, 7.1), a largura toda. No computador, a coluna vira o
+  // cartão central (`Column`). Só o estilo muda: a pilha não remonta.
   return (
-    <Column wide={isPanelPath(pathname) || publicPage}>{phase === 'cold' ? <ColdStartScreen /> : <RootStack />}</Column>
+    <Column wide={isPanelPath(pathname) || publicPage || shell}>
+      {phase === 'cold' ? <ColdStartScreen /> : <RootStack />}
+    </Column>
   );
 }
 

@@ -3,6 +3,9 @@
 // nativo, `/` só redireciona para a casa. Todo "voltar ao início" usa `HOME_PATH`.
 import { Platform } from 'react-native';
 
+import { ACCOUNT_PATH } from '../auth/accountPaths';
+import { BADGES_ROUTE } from '../badges/paths';
+
 /** A casa do App: boas-vindas sem sessão, painel com sessão. */
 export const HOME_PATH = '/app';
 
@@ -17,4 +20,16 @@ export function isPublicPagePath(pathname: string): boolean {
   if (Platform.OS !== 'web') return false;
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   return path === PUBLIC_PAGE_PATH;
+}
+
+/**
+ * A rota abre na casca do Aluno no computador (7.1): a navegação lateral em
+ * largura total. Badges e a Conta sempre (logadas, também carregando); a casa do
+ * App (`/app`) só com o Aluno da sessão (o Visitante vê a boas-vindas no cartão
+ * central). Quem decide se é computador é o `useDesktopLayout` do kit.
+ */
+export function isStudentShellPath(pathname: string, signedIn: boolean): boolean {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  if (path === BADGES_ROUTE || path === ACCOUNT_PATH) return true;
+  return signedIn && path === HOME_PATH;
 }

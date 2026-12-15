@@ -6,7 +6,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
   type GestureResponderEvent,
   type LayoutChangeEvent,
@@ -25,6 +24,7 @@ import { Room } from '../../src/ui/art/Room';
 import { Button } from '../../src/ui/Button';
 import { Card } from '../../src/ui/Card';
 import { focusRingProps } from '../../src/ui/focusRing';
+import { useDesktopLayout } from '../../src/ui/layout';
 import { Icon } from '../../src/ui/icons';
 import { Logo } from '../../src/ui/Logo';
 import { SpeechBubble } from '../../src/ui/SpeechBubble';
@@ -152,8 +152,7 @@ export default function PublicPage() {
     [before, router],
   );
   const busy = trying || leaving;
-  const { width } = useWindowDimensions();
-  const wide = width >= landing.wideMin;
+  const wide = useDesktopLayout();
   useDocumentLang('en');
 
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);

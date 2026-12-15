@@ -7,7 +7,9 @@ import { ApiError } from '../api/client';
 import { messageFor } from '../api/errors';
 import { ACCOUNT_PATH } from '../auth/accountPaths';
 import { ConfirmationBanner, studentGreeting } from '../auth/StudentHome';
+import { badgeLabel, latestBadge, useBadges } from '../badges/badges';
 import { BADGES_ROUTE } from '../badges/paths';
+import { MediaImage } from '../media/registry';
 import type { StudentProfile } from '../auth/student';
 import { useOnline } from '../network/useOnline';
 import { OFFLINE_LABEL, OFFLINE_TEXT } from '../network/text';
@@ -16,8 +18,20 @@ import { reportReadFailure } from '../player/studentProgress';
 import { renderPlain, useRenderVars, type RenderContext } from '../renderer';
 import { SURVEY_PATH, TAKE_SURVEY } from '../survey/paths';
 import { useSurveyStatus } from '../survey/survey';
-import { Button, Card, Icon, Pressable3D, ProgressBar, StatusBanner, XpChip } from '../ui';
-import { color, fontFamily, size, spacing, typography } from '../ui/tokens';
+import {
+  AlexWave,
+  Button,
+  Card,
+  Icon,
+  Pressable3D,
+  ProgressBar,
+  Room,
+  StatusBanner,
+  StudentShell,
+  useShellContentStyle,
+  XpChip,
+} from '../ui';
+import { color, fontFamily, layout, rounded, size, spacing, typography } from '../ui/tokens';
 import {
   comingSoonUnits,
   focusUnit,
@@ -73,6 +87,9 @@ export const OPTIONAL_TRY = 'TRY IT';
 /** O que o leitor de tela ouve do TRY IT, para saber de qual Estágio é. */
 export const optionalLabel = (number: number, title: string) =>
   `Try the new optional activity in stage ${number}, ${title}`;
+/** O último Badge ganho, na tela inicial do computador (7.1). [ASSUMPTION: copy] */
+export const LATEST_BADGE = 'LATEST BADGE';
+export const latestBadgeLabel = (name: string) => `Latest badge: ${name}`;
 /** A entrada da pesquisa de satisfação (3.10, EXPERIENCE.md), até ser respondida. */
 export { TAKE_SURVEY };
 
@@ -89,6 +106,10 @@ export const stageLabel = (number: number, title: string, state: DashboardStage[
 
 /** O bloco de 50 px do Cartão de Estágio (DESIGN.md, Components). */
 const STAGE_BLOCK = 50;
+/** A arte do último Badge na tela inicial do computador (mock aprovado, 7.1). */
+const LATEST_BADGE_ART = 56;
+/** A saudação no cabeçalho do computador: 36/40, peso 900 (EXPERIENCE.md, 7.1). */
+const HERO_GREETING = { ...typography.display, fontSize: 36, lineHeight: 40 };
 /** Cartão bloqueado: 60% de opacidade (UX-DR47). */
 const LOCKED_OPACITY = 0.6;
 
@@ -108,12 +129,26 @@ function plain(text: DashboardUnit['title'], context: RenderContext): string {
  * "em breve" ("Finish Unit 1 to unlock" ou "Unlocked · coming soon", pelo
  * `locked` da API, 3.9) e o Sair (até a 2.9). Tudo vem do `GET /students/me/dashboard`.
  * Sem rede, o painel do cache fica, com a faixa offline e sem abrir o player.
+ * No computador (7.1), na casca com a navegação lateral (sem o ícone da Conta):
+ * o cabeçalho vira o cartão azul com o quarto e Alex, e o corpo, duas colunas 2:1
+ * (Unidade, pesquisa e Estágios | os números, o último Badge e o "em breve").
  */
 export function StudentDashboard({ student }: { student: StudentProfile }) {
+  return (
+    <StudentShell current="home" maxWidth={layout.desktopContentMax}>
+      <DashboardScreen student={student} />
+    </StudentShell>
+  );
+}
+
+function DashboardScreen({ student }: { student: StudentProfile }) {
   const router = useRouter();
   const online = useOnline();
   const query = useDashboard();
   const context = useRenderVars();
+  // Só existe dentro da casca no computador: é ele que liga o layout de computador aqui.
+  const shell = useShellContentStyle();
+  const desktop = shell !== null;
   const { data, error, isPending, refetch, isFetching } = query;
 
   // A falha da leitura vai ao Sentry (menos sem rede e o 401, que fica com o ponto único da 2.3).
@@ -140,56 +175,88 @@ export function StudentDashboard({ student }: { student: StudentProfile }) {
   const name = data?.name ?? student.name;
   const unit = focusUnit(data);
   const open = (href: ReturnType<typeof playerHref>) => router.navigate(href);
+  const banner = online ? null : <StatusBanner tone="offline" text={OFFLINE_TEXT} />;
 
   return (
     <SafeAreaView style={styles.screen} edges={['left', 'right', 'bottom']} testID="student-dashboard">
       <ScrollView contentContainerStyle={styles.scroll}>
-        <SafeAreaView style={styles.header} edges={['top']}>
-          {online ? null : <StatusBanner tone="offline" text={OFFLINE_TEXT} />}
-          <View style={styles.headerRow}>
-            <View style={styles.headerText}>
-              <Text style={styles.greeting} accessibilityRole="header">
-                {studentGreeting(name)}
-              </Text>
-              {unit?.next ? <Text style={styles.subtitle}>{DASHBOARD_SUBTITLE}</Text> : null}
+        <View style={desktop ? [shell, styles.desktopPage] : styles.page}>
+          {desktop ? (
+            <View style={styles.hero} testID="dashboard-hero">
+              <View style={styles.heroText}>
+                {banner}
+                <View style={styles.heroTitle}>
+                  <Text style={styles.heroGreeting} accessibilityRole="header">
+                    {studentGreeting(name)}
+                  </Text>
+                  {data ? <XpChip xp={data.xpTotal} /> : null}
+                </View>
+                {unit?.next ? <Text style={styles.subtitle}>{DASHBOARD_SUBTITLE}</Text> : null}
+              </View>
+              {/* O quarto com Alex acenando: decorativos, fora da árvore de acessibilidade. */}
+              <View
+                accessible={false}
+                importantForAccessibility="no-hide-descendants"
+                aria-hidden
+                style={styles.heroScene}
+                testID="dashboard-hero-scene"
+              >
+                <Room />
+                <View style={styles.heroAlex}>
+                  <AlexWave size={layout.heroAlex} />
+                </View>
+              </View>
             </View>
-            {data ? <XpChip xp={data.xpTotal} /> : null}
-            <Pressable3D
-              accessibilityLabel={ACCOUNT_LABEL}
-              onPress={() => router.navigate(ACCOUNT_PATH)}
-              edge={{ color: color.blue, height: 0 }}
-              minHeight={size.touchMin}
-              style={styles.account}
-              testID="dashboard-account"
-            >
-              <Icon name="user" size={ACCOUNT_ICON} color={color.surface} />
-            </Pressable3D>
-          </View>
-        </SafeAreaView>
-        <View style={styles.body}>
-          {student.emailConfirmed ? null : (
-            <ConfirmationBanner email={student.email} overdue={student.emailConfirmationOverdue} />
-          )}
-          {data ? (
-            <DashboardBody data={data} unit={unit} online={online} context={context} open={open} />
           ) : (
-            <View style={styles.failure}>
-              {/* Sem rede, a faixa offline já diz o que houve: uma mensagem só, e TENTAR DE NOVO espera a rede. */}
-              {online ? (
-                <Text style={styles.failureText} accessibilityRole="alert" accessibilityLiveRegion="polite">
-                  {messageFor(error instanceof ApiError ? error.code : undefined)}
-                </Text>
-              ) : null}
-              <Button
-                label={DASHBOARD_RETRY}
-                disabled={!online}
-                busy={isFetching}
-                onPress={() => void refetch()}
-                fullWidth
-                testID="dashboard-retry"
-              />
-            </View>
+            <SafeAreaView style={styles.header} edges={['top']}>
+              {banner}
+              <View style={styles.headerRow}>
+                <View style={styles.headerText}>
+                  <Text style={styles.greeting} accessibilityRole="header">
+                    {studentGreeting(name)}
+                  </Text>
+                  {unit?.next ? <Text style={styles.subtitle}>{DASHBOARD_SUBTITLE}</Text> : null}
+                </View>
+                {data ? <XpChip xp={data.xpTotal} /> : null}
+                <Pressable3D
+                  accessibilityLabel={ACCOUNT_LABEL}
+                  onPress={() => router.navigate(ACCOUNT_PATH)}
+                  edge={{ color: color.blue, height: 0 }}
+                  minHeight={size.touchMin}
+                  style={styles.account}
+                  testID="dashboard-account"
+                >
+                  <Icon name="user" size={ACCOUNT_ICON} color={color.surface} />
+                </Pressable3D>
+              </View>
+            </SafeAreaView>
           )}
+          {/* A faixa do e-mail fica na mesma posição nos dois layouts: trocar de layout não a remonta. */}
+          <View style={desktop ? styles.desktopBody : styles.body}>
+            {student.emailConfirmed ? null : (
+              <ConfirmationBanner email={student.email} overdue={student.emailConfirmationOverdue} />
+            )}
+            {data ? (
+              <DashboardBody data={data} unit={unit} online={online} context={context} open={open} desktop={desktop} />
+            ) : (
+              <View style={styles.failure}>
+                {/* Sem rede, a faixa offline já diz o que houve: uma mensagem só, e TENTAR DE NOVO espera a rede. */}
+                {online ? (
+                  <Text style={styles.failureText} accessibilityRole="alert" accessibilityLiveRegion="polite">
+                    {messageFor(error instanceof ApiError ? error.code : undefined)}
+                  </Text>
+                ) : null}
+                <Button
+                  label={DASHBOARD_RETRY}
+                  disabled={!online}
+                  busy={isFetching}
+                  onPress={() => void refetch()}
+                  fullWidth
+                  testID="dashboard-retry"
+                />
+              </View>
+            )}
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -202,89 +269,152 @@ function DashboardBody({
   online,
   context,
   open,
+  desktop,
 }: {
   data: Dashboard;
   unit: DashboardUnit | undefined;
   online: boolean;
   context: RenderContext;
   open: (href: ReturnType<typeof playerHref>) => void;
+  desktop: boolean;
 }) {
   const router = useRouter();
   const soon = comingSoonUnits(data);
   const stages = unit && Array.isArray(unit.stages) ? unit.stages : [];
   const average = unit?.averageResultPct;
+  const stats = (
+    <View style={styles.stats}>
+      <Stat label={STAT_XP} value={String(data.xpTotal)} spoken={spokenXp(data.xpTotal)} />
+      <Stat
+        label={STAT_BADGES}
+        value={String(data.badgeCount)}
+        spoken={openBadgesLabel(data.badgeCount)}
+        onPress={() => router.navigate(BADGES_ROUTE)}
+        testID="dashboard-badges"
+      />
+      <Stat
+        label={STAT_STAGES}
+        value={unit ? `${unit.stagesCompleted}/${unit.stagesTotal}` : '0/0'}
+        spoken={unit ? spokenStages(unit.stagesCompleted, unit.stagesTotal) : spokenStages(0, 0)}
+      />
+      <Stat
+        label={STAT_RESULT}
+        value={typeof average === 'number' ? `${average}%` : NO_RESULT}
+        spoken={typeof average === 'number' ? spokenResult(average) : NO_RESULT_LABEL}
+      />
+    </View>
+  );
+  // No computador, o "em breve" fica na coluna da direita: o STAGES só encabeça os Cartões de Estágio.
+  const eyebrow = desktop ? stages.length > 0 : stages.length > 0 || soon.length > 0;
+  // Celular: uma pilha só, na ordem de sempre. Computador: as duas colunas 2:1.
   return (
-    <>
-      <UnitCard unit={unit} online={online} context={context} open={open} />
-      <SurveyEntry completed={unitsOf(data).some((entry) => entry.completed === true)} online={online} />
-      <View style={styles.stats}>
-        <Stat label={STAT_XP} value={String(data.xpTotal)} spoken={spokenXp(data.xpTotal)} />
-        <Stat
-          label={STAT_BADGES}
-          value={String(data.badgeCount)}
-          spoken={openBadgesLabel(data.badgeCount)}
-          onPress={() => router.navigate(BADGES_ROUTE)}
-          testID="dashboard-badges"
-        />
-        <Stat
-          label={STAT_STAGES}
-          value={unit ? `${unit.stagesCompleted}/${unit.stagesTotal}` : '0/0'}
-          spoken={unit ? spokenStages(unit.stagesCompleted, unit.stagesTotal) : spokenStages(0, 0)}
-        />
-        <Stat
-          label={STAT_RESULT}
-          value={typeof average === 'number' ? `${average}%` : NO_RESULT}
-          spoken={typeof average === 'number' ? spokenResult(average) : NO_RESULT_LABEL}
-        />
-      </View>
-      {stages.length > 0 || soon.length > 0 ? <Text style={styles.eyebrow}>{STAGES_EYEBROW}</Text> : null}
-      {unit
-        ? stages.map((stage, index) => (
-            <StageCard
-              key={stage.stageKey}
-              number={index + 1}
-              stage={stage}
-              title={plain(stage.title, context)}
-              next={unit.next?.stageKey === stage.stageKey ? unit.next : undefined}
-              online={online}
-              onOpen={() => open(playerHref({ unidade: unit.unitKey, estagio: stage.stageKey }))}
-              onOptional={(optional) =>
-                open(playerHref({ unidade: unit.unitKey, estagio: optional.stageKey, atividade: optional.activityKey }))
-              }
-            />
-          ))
-        : null}
-      {soon.map((entry) => {
-        const title = plain(entry.title, context);
-        const line = comingSoonLine(entry);
-        const locked = entry.locked !== false;
-        return (
-          <View
-            key={entry.unitKey}
-            accessible
-            accessibilityLabel={comingSoonLabel(title, entry)}
-            style={locked ? styles.locked : null}
-            testID={`coming-soon-${entry.unitKey}`}
-          >
-            <Card>
-              <View style={styles.stageRow}>
-                <View style={[styles.block, locked ? styles.blockLocked : styles.blockSoon]}>
-                  <Icon
-                    name={locked ? 'lock' : 'star'}
-                    size={size.stateIcon}
-                    color={locked ? color.muted : color.goldDk}
-                  />
-                </View>
-                <View style={styles.stageText}>
-                  <Text style={styles.stageTitle}>{title}</Text>
-                  <Text style={styles.meta}>{line}</Text>
-                </View>
+    <View style={desktop ? styles.columns : styles.stack}>
+      <View style={desktop ? styles.main : styles.stack}>
+        <UnitCard unit={unit} online={online} context={context} open={open} />
+        <SurveyEntry completed={unitsOf(data).some((entry) => entry.completed === true)} online={online} />
+        {desktop ? null : stats}
+        {eyebrow ? <Text style={styles.eyebrow}>{STAGES_EYEBROW}</Text> : null}
+        {unit && stages.length > 0 ? (
+          <View style={desktop ? styles.stageGrid : styles.stack} testID="dashboard-stages">
+            {stages.map((stage, index) => (
+              <View key={stage.stageKey} style={desktop ? styles.stageCell : null}>
+                <StageCard
+                  number={index + 1}
+                  stage={stage}
+                  title={plain(stage.title, context)}
+                  next={unit.next?.stageKey === stage.stageKey ? unit.next : undefined}
+                  online={online}
+                  onOpen={() => open(playerHref({ unidade: unit.unitKey, estagio: stage.stageKey }))}
+                  onOptional={(optional) =>
+                    open(
+                      playerHref({
+                        unidade: unit.unitKey,
+                        estagio: optional.stageKey,
+                        atividade: optional.activityKey,
+                      }),
+                    )
+                  }
+                />
               </View>
-            </Card>
+            ))}
           </View>
-        );
-      })}
-    </>
+        ) : null}
+      </View>
+      {desktop || soon.length > 0 ? (
+        <View style={desktop ? styles.aside : styles.stack} testID={desktop ? 'dashboard-aside' : undefined}>
+          {desktop ? stats : null}
+          {desktop ? <LatestBadge count={data.badgeCount} /> : null}
+          {soon.map((entry) => {
+            const title = plain(entry.title, context);
+            const line = comingSoonLine(entry);
+            const locked = entry.locked !== false;
+            return (
+              <View
+                key={entry.unitKey}
+                accessible
+                accessibilityLabel={comingSoonLabel(title, entry)}
+                style={locked ? styles.locked : null}
+                testID={`coming-soon-${entry.unitKey}`}
+              >
+                <Card dashed={desktop}>
+                  <View style={styles.stageRow}>
+                    <View style={[styles.block, locked ? styles.blockLocked : styles.blockSoon]}>
+                      <Icon
+                        name={locked ? 'lock' : 'star'}
+                        size={size.stateIcon}
+                        color={locked ? color.muted : color.goldDk}
+                      />
+                    </View>
+                    <View style={styles.stageText}>
+                      <Text style={styles.stageTitle}>{title}</Text>
+                      <Text style={styles.meta}>{line}</Text>
+                    </View>
+                  </View>
+                </Card>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * O último Badge ganho (7.1, só no computador): `Card` `reward` com a arte de 56
+ * e o nome, lido "Latest badge: <nome>". Só pede `GET /students/me/badges` com
+ * `badgeCount` acima de 0; sem Badge, ou sem nenhuma leitura que deu certo, o
+ * cartão não aparece. A falha vai ao Sentry (menos sem rede e o 401); a
+ * releitura que falha mantém o cartão do cache.
+ */
+function LatestBadge({ count }: { count: number }) {
+  const { data, error } = useBadges(count > 0);
+  useEffect(() => {
+    if (error) reportReadFailure(error);
+  }, [error]);
+  // A releitura que falha (sem rede, 5xx) mantém o cartão do cache; sem dados, ele não aparece.
+  if (count <= 0 || !data) return null;
+  const badge = latestBadge(Array.isArray(data?.badges) ? data.badges : null);
+  if (!badge) return null;
+  return (
+    <View accessible accessibilityLabel={latestBadgeLabel(badge.name)} testID="dashboard-latest-badge">
+      <Card tone="reward">
+        <View style={styles.stageRow}>
+          <View accessible={false} importantForAccessibility="no-hide-descendants" aria-hidden>
+            <MediaImage
+              mediaKey={badge.mediaKey}
+              alt={badgeLabel(badge)}
+              size={LATEST_BADGE_ART}
+              testID={`dashboard-latest-badge-${badge.badgeKey}`}
+            />
+          </View>
+          <View style={styles.stageText}>
+            <Text style={styles.latestEyebrow}>{LATEST_BADGE}</Text>
+            <Text style={styles.stageTitle}>{badge.name}</Text>
+          </View>
+        </View>
+      </Card>
+    </View>
   );
 }
 
@@ -487,6 +617,54 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.canvas },
   center: { alignItems: 'center', justifyContent: 'center' },
   scroll: { flexGrow: 1 },
+  page: { flexGrow: 1 },
+  stack: { gap: spacing[3] },
+  // Computador (7.1): o conteúdo até 1100 (pela casca), o cartão azul e as duas colunas 2:1.
+  desktopPage: { gap: layout.desktopGap },
+  desktopBody: { gap: layout.desktopGap },
+  hero: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    minHeight: layout.heroMin,
+    backgroundColor: color.blue,
+    borderRadius: rounded.xl,
+    overflow: 'hidden',
+  },
+  heroText: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 360,
+    justifyContent: 'center',
+    paddingVertical: spacing[8],
+    paddingHorizontal: layout.desktopMarginX,
+    gap: spacing.half,
+  },
+  heroTitle: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing[3] },
+  heroGreeting: { ...HERO_GREETING, color: color.surface },
+  heroScene: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 380,
+    minHeight: layout.heroMin,
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    overflow: 'hidden',
+    borderTopLeftRadius: rounded.xl,
+  },
+  heroAlex: { pointerEvents: 'none' },
+  // As colunas quebram como no mock: sem espaço para as duas, a da direita desce.
+  columns: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: layout.desktopGap },
+  main: { flexGrow: 2, flexShrink: 1, flexBasis: 480, minWidth: 0, gap: spacing[5] },
+  aside: { flexGrow: 1, flexShrink: 1, flexBasis: 280, minWidth: 0, gap: spacing[5] },
+  // Duas colunas exatas: a metade da largura para cada cartão, o espaço entre eles no recuo.
+  stageGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginHorizontal: -spacing[3] / 2,
+    marginBottom: -spacing[3],
+  },
+  stageCell: { width: '50%', paddingHorizontal: spacing[3] / 2, paddingBottom: spacing[3] },
+  latestEyebrow: { ...typography.eyebrow, color: color.goldText },
   header: {
     backgroundColor: color.blue,
     borderBottomLeftRadius: size.welcomeSheetRadius,
