@@ -18,6 +18,7 @@ import { AVATAR_PREFIX, LIKES_PREFIX } from '../../renderer/useRenderVars';
 import { Card, MicButton, NoticeSheet, SceneFrame, SpeechBubble, TextLink } from '../../ui';
 import { color, fontFamily, spacing, typography } from '../../ui/tokens';
 import { useVisitor } from '../../visitor/useVisitor';
+import { useDesktopScene } from '../desktopScene';
 import type { ActivityProps, ActivityView } from '../registry';
 import { useEvaluation, type Answer } from '../useEvaluation';
 import { privacyText } from '../speechPrivacy';
@@ -78,11 +79,21 @@ type Notice = 'loading' | 'pending' | 'closed' | 'accepted';
  * regra da API), com a linha de origem quando veio de `personalized`. Com
  * `listener`, a cena fica sem Alex e o balão diz quem ouve. Com `expressions`,
  * o painel de expressões de apoio, com os termos tocáveis (folha da 1.14).
+ *
+ * No computador (7.2), a moldura desenha a cena à esquerda: a Fala diz a cena
+ * do conteúdo com Alex `listen` (ou sem Alex, com `listener`) e põe a frase-alvo
+ * no painel, com o microfone.
  */
 export function SpeechActivity({ activity, versionId, setFooter, setSheet, advance }: ActivityProps) {
   const context = useRenderVars();
   const { store } = useVisitor();
   const view = activity as SpeechView;
+  const desktopScene = useDesktopScene();
+  const listener = view.listener;
+  const sceneKey = view.scene;
+  useEffect(() => {
+    desktopScene?.report({ scene: sceneKey, pose: listener ? null : 'listen' });
+  }, [desktopScene, sceneKey, listener]);
   const [heard, setHeard] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>('loading');
 
@@ -227,9 +238,26 @@ export function SpeechActivity({ activity, versionId, setFooter, setSheet, advan
   const noticeOpen = notice === 'pending' && ready;
   const denied = unavailable && mic.reason === 'denied' && Platform.OS !== 'web';
 
+  const targetBlock = (
+    <>
+      {view.listener ? (
+        <SpeechBubble narration testID="speech-listener">
+          {listeningLine(view.listener)}
+        </SpeechBubble>
+      ) : null}
+      <Card testID="speech-target">
+        <RenderedText style={styles.target} text={sentence.text} vars={context.vars} pronoun={context.pronoun} />
+        {sentence.personalized ? (
+          <Text style={styles.origin} testID="speech-origin">
+            {originLine(view.listener)}
+          </Text>
+        ) : null}
+      </Card>
+    </>
+  );
   return (
     <View style={styles.body} testID="speech-activity">
-      <View style={styles.head}>
+      <View style={desktopScene ? styles.headDesktop : styles.head}>
         <RenderedText
           style={styles.title}
           accessibilityRole="header"
@@ -241,23 +269,18 @@ export function SpeechActivity({ activity, versionId, setFooter, setSheet, advan
           <RenderedText style={styles.prompt} text={view.prompt} vars={context.vars} pronoun={context.pronoun} />
         ) : null}
       </View>
-      <SceneFrame scene={view.scene} pose={view.listener ? null : 'listen'} testID="speech-scene">
-        {view.listener ? (
-          <SpeechBubble narration testID="speech-listener">
-            {listeningLine(view.listener)}
-          </SpeechBubble>
-        ) : null}
-        <Card testID="speech-target">
-          <RenderedText style={styles.target} text={sentence.text} vars={context.vars} pronoun={context.pronoun} />
-          {sentence.personalized ? (
-            <Text style={styles.origin} testID="speech-origin">
-              {originLine(view.listener)}
-            </Text>
-          ) : null}
-        </Card>
-      </SceneFrame>
+      {desktopScene ? (
+        // No computador, a cena é da moldura: o balão de quem ouve e a frase-alvo vão direto no painel.
+        <View style={styles.targetDesktop} testID="speech-target-panel">
+          {targetBlock}
+        </View>
+      ) : (
+        <SceneFrame scene={view.scene} pose={view.listener ? null : 'listen'} testID="speech-scene">
+          {targetBlock}
+        </SceneFrame>
+      )}
       {view.expressions && view.expressions.length > 0 ? (
-        <View style={styles.expressions}>
+        <View style={desktopScene ? null : styles.expressions}>
           <Card testID="speech-expressions">
             <Text style={styles.expressionsTitle} accessibilityRole="header">
               {EXPRESSIONS_TITLE}
@@ -275,7 +298,7 @@ export function SpeechActivity({ activity, versionId, setFooter, setSheet, advan
           </Card>
         </View>
       ) : null}
-      <View style={styles.mic}>
+      <View style={desktopScene ? styles.micDesktop : styles.mic}>
         <MicButton
           listening={mic.status === 'listening'}
           disabled={unavailable}
@@ -300,6 +323,8 @@ export function SpeechActivity({ activity, versionId, setFooter, setSheet, advan
         declineLabel={SKIP_LABEL}
         onDecline={onSkip}
         onRequestClose={() => setNotice('closed')}
+        // No computador, diálogo central, como a Expressão Útil.
+        dialog={desktopScene !== null}
         links={
           <>
             <TextLink
@@ -323,6 +348,8 @@ SpeechActivity.bleed = true;
 const styles = StyleSheet.create({
   body: { gap: spacing[4] },
   head: { paddingHorizontal: spacing.screenX, gap: spacing[2] },
+  headDesktop: { gap: spacing[2] },
+  targetDesktop: { gap: spacing[3] },
   title: { ...typography.title, color: color.ink },
   prompt: { ...typography.body, color: color.mutedStrong },
   target: { ...typography.target, color: color.ink },
@@ -338,4 +365,5 @@ const styles = StyleSheet.create({
   },
   expression: { ...typography.bodyStrong, color: color.ink, marginTop: spacing[1] },
   mic: { alignItems: 'center', gap: spacing[2], paddingHorizontal: spacing.screenX },
+  micDesktop: { alignItems: 'center', gap: spacing[2] },
 });

@@ -19,6 +19,8 @@ export type NoticeSheetProps = {
   onRequestClose: () => void;
   /** Slot opcional abaixo das ações (os links da política e dos termos, 1.21). */
   links?: ReactNode;
+  /** Diálogo central até 480 no lugar da folha inferior (o player no computador, 7.2). */
+  dialog?: boolean;
   testID?: string;
 };
 
@@ -37,6 +39,7 @@ export function NoticeSheet({
   onDecline,
   onRequestClose,
   links,
+  dialog = false,
   testID = 'notice-sheet',
 }: NoticeSheetProps) {
   const body = useRef<ComponentRef<typeof View>>(null);
@@ -51,7 +54,7 @@ export function NoticeSheet({
   }, [open, text]);
 
   return (
-    <SheetModal open={open} onRequestClose={onRequestClose} testID={testID}>
+    <SheetModal open={open} onRequestClose={onRequestClose} testID={testID} dialog={dialog}>
       <ScrollView style={styles.body}>
         <View ref={body} accessible focusable={Platform.OS === 'web'} testID={`${testID}-text`}>
           <Text style={styles.text}>{text}</Text>

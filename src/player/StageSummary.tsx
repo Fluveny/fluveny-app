@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { badgeLabel, type NewBadge } from '../badges/badges';
 import { MediaImage } from '../media/registry';
 import { RenderedText, useRenderVars, type ContentText } from '../renderer';
-import { Alex, Button, Card, Confetti } from '../ui';
+import { Alex, Button, Card, Confetti, EndCard } from '../ui';
 import { color, size, spacing, typography } from '../ui/tokens';
 import { PlayerTop } from './PlayerFrame';
 import { StageInvite } from './StageInvite';
@@ -82,89 +82,92 @@ export function StageSummary({
     announced.current = true;
     AccessibilityInfo.announceForAccessibility(title);
   }, [title]);
+  // No computador (7.2), no cartão central de 560; Alex `cheer` já está na tela.
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']} testID="stage-summary">
-      <PlayerTop onClose={onClose} online={online} />
-      <View style={styles.body}>
-        <ScrollView contentContainerStyle={styles.content}>
-          <View style={styles.alex}>
-            <Alex pose="cheer" size={size.stageAlex} />
-          </View>
-          <View style={styles.heading}>
-            <Text style={styles.eyebrow}>{stageDoneLabel(stageNumber)}</Text>
-            <Text style={styles.title} accessibilityRole="header">
-              {title}
-            </Text>
-            {completion === undefined || completion === null ? null : (
-              <RenderedText
-                text={completion}
-                vars={vars}
-                pronoun={pronoun}
-                style={styles.phrase}
-                lang="en"
-                testID="stage-completion"
-              />
-            )}
-          </View>
-          <View style={styles.stats}>
-            <Stat label={XP_STAT} value={`+${summary.xp}`} spoken={`${summary.xp} XP`} tone={color.red} />
-            {summary.resultPct === null ? null : (
-              <Stat
-                label={RESULT_STAT}
-                value={`${summary.resultPct}%`}
-                spoken={`Average ${RESULT_STAT.toLowerCase()}: ${summary.resultPct}%`}
-                tone={color.tealDk}
-              />
-            )}
-            {summary.minutes === null ? null : (
-              <Stat
-                label={MINUTES_STAT}
-                value={String(summary.minutes)}
-                spoken={`${summary.minutes} ${summary.minutes === 1 ? 'minute' : 'minutes'}`}
-                tone={color.blue}
-              />
-            )}
-          </View>
-          {badges.length > 0 ? (
-            <View style={styles.badges} testID="stage-badges">
-              <Text style={styles.eyebrow}>{SUMMARY_BADGES}</Text>
-              <View style={styles.badgeRow}>
-                {badges.map((badge) => (
-                  <View key={badge.badgeKey} style={styles.badge}>
-                    <MediaImage
-                      mediaKey={badge.mediaKey}
-                      alt={badgeLabel(badge)}
-                      size={SUMMARY_BADGE_SIZE}
-                      testID={`stage-badge-${badge.badgeKey}`}
-                    />
-                    <Text
-                      style={styles.badgeName}
-                      accessibilityElementsHidden
-                      importantForAccessibility="no-hide-descendants"
-                    >
-                      {badge.name}
-                    </Text>
-                  </View>
-                ))}
-              </View>
+    <EndCard>
+      <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']} testID="stage-summary">
+        <PlayerTop onClose={onClose} online={online} />
+        <View style={styles.body}>
+          <ScrollView contentContainerStyle={styles.content}>
+            <View style={styles.alex}>
+              <Alex pose="cheer" size={size.stageAlex} />
             </View>
-          ) : null}
-          {skipped ? (
-            <Text style={styles.skipped} testID="stage-skipped">
-              {skipped}
-            </Text>
-          ) : null}
-          <View style={styles.grow} />
-          {onContinue ? (
-            <Button label={SUMMARY_CONTINUE} onPress={onContinue} fullWidth testID="stage-summary-continue" />
-          ) : (
-            <StageInvite onSignUp={onSignUp} badgeCount={badges.length} />
-          )}
-        </ScrollView>
-        {/* Depois da rolagem: o confete cai por cima dos cartões. */}
-        <Confetti />
-      </View>
-    </SafeAreaView>
+            <View style={styles.heading}>
+              <Text style={styles.eyebrow}>{stageDoneLabel(stageNumber)}</Text>
+              <Text style={styles.title} accessibilityRole="header">
+                {title}
+              </Text>
+              {completion === undefined || completion === null ? null : (
+                <RenderedText
+                  text={completion}
+                  vars={vars}
+                  pronoun={pronoun}
+                  style={styles.phrase}
+                  lang="en"
+                  testID="stage-completion"
+                />
+              )}
+            </View>
+            <View style={styles.stats}>
+              <Stat label={XP_STAT} value={`+${summary.xp}`} spoken={`${summary.xp} XP`} tone={color.red} />
+              {summary.resultPct === null ? null : (
+                <Stat
+                  label={RESULT_STAT}
+                  value={`${summary.resultPct}%`}
+                  spoken={`Average ${RESULT_STAT.toLowerCase()}: ${summary.resultPct}%`}
+                  tone={color.tealDk}
+                />
+              )}
+              {summary.minutes === null ? null : (
+                <Stat
+                  label={MINUTES_STAT}
+                  value={String(summary.minutes)}
+                  spoken={`${summary.minutes} ${summary.minutes === 1 ? 'minute' : 'minutes'}`}
+                  tone={color.blue}
+                />
+              )}
+            </View>
+            {badges.length > 0 ? (
+              <View style={styles.badges} testID="stage-badges">
+                <Text style={styles.eyebrow}>{SUMMARY_BADGES}</Text>
+                <View style={styles.badgeRow}>
+                  {badges.map((badge) => (
+                    <View key={badge.badgeKey} style={styles.badge}>
+                      <MediaImage
+                        mediaKey={badge.mediaKey}
+                        alt={badgeLabel(badge)}
+                        size={SUMMARY_BADGE_SIZE}
+                        testID={`stage-badge-${badge.badgeKey}`}
+                      />
+                      <Text
+                        style={styles.badgeName}
+                        accessibilityElementsHidden
+                        importantForAccessibility="no-hide-descendants"
+                      >
+                        {badge.name}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+            {skipped ? (
+              <Text style={styles.skipped} testID="stage-skipped">
+                {skipped}
+              </Text>
+            ) : null}
+            <View style={styles.grow} />
+            {onContinue ? (
+              <Button label={SUMMARY_CONTINUE} onPress={onContinue} fullWidth testID="stage-summary-continue" />
+            ) : (
+              <StageInvite onSignUp={onSignUp} badgeCount={badges.length} />
+            )}
+          </ScrollView>
+          {/* Depois da rolagem: o confete cai por cima dos cartões. */}
+          <Confetti />
+        </View>
+      </SafeAreaView>
+    </EndCard>
   );
 }
 

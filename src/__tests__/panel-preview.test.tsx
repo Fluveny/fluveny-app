@@ -4,7 +4,7 @@
 // prévia nunca chama rota do Visitante nem do Aluno e não toca a loja do
 // aparelho. O stub do Android fica no `staff-panel.test.tsx`. Uma linha por teste.
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
-import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Dimensions, Platform, StyleSheet } from 'react-native';
 
 import { RootStack } from '../../app/_layout';
 import PanelRoot from '../../app/(panel)/painel.web';
@@ -206,6 +206,23 @@ describe('Prévia de uma Versão de Unidade (4.4)', () => {
     const scroll = screen.getByTestId('preview-scroll');
     expect(scroll.props.horizontal).toBe(true);
     expect(within(scroll).getByTestId('preview-side')).toBeTruthy();
+  });
+
+  it('computador (7.2): a 1280 px, o player da prévia segue sem o layout de computador (sem cena, sem painel, folha inferior)', async () => {
+    const window = Dimensions.get('window');
+    const wide = { width: 1280, height: 900, scale: 1, fontScale: 1 };
+    Dimensions.set({ window: wide, screen: wide });
+    try {
+      await openPreview();
+      expect(player().queryByTestId('player-scene', { includeHiddenElements: true })).toBeNull();
+      expect(StyleSheet.flatten(player().getByTestId('player-top').props.style)?.borderBottomWidth).toBeUndefined();
+      expect(StyleSheet.flatten(player().getByTestId('player-panel').props.style).width).toBeUndefined();
+      // O Diálogo da prévia desenha a própria cena, como no celular.
+      await jumpTo('meet-alex-dialogue');
+      expect(player().getByTestId('dialogue-scene')).toBeTruthy();
+    } finally {
+      Dimensions.set({ window, screen: window });
+    }
   });
 
   it('trocar para a candidata abre a Versão dela, com o hash dela', async () => {

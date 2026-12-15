@@ -21,6 +21,8 @@ export type ExpressionSheetProps = {
   vars?: RenderVars | null;
   pronoun?: Pronoun | null;
   onClose: () => void;
+  /** No computador (7.2): diálogo central até 480, no lugar da folha inferior. */
+  dialog?: boolean;
 };
 
 /**
@@ -30,7 +32,7 @@ export type ExpressionSheetProps = {
  * `onRequestClose` (voltar do Android; Esc no web). Ela fica por cima da
  * Atividade, que não remonta nem muda de estado.
  */
-export function ExpressionSheet({ expression, vars, pronoun, onClose }: ExpressionSheetProps) {
+export function ExpressionSheet({ expression, vars, pronoun, onClose, dialog = false }: ExpressionSheetProps) {
   // O conteúdo fica na folha enquanto o Modal some; a próxima abertura o troca.
   const [shown, setShown] = useState<ExpressionEntry | null>(expression);
   if (expression && expression !== shown) setShown(expression);
@@ -66,6 +68,7 @@ export function ExpressionSheet({ expression, vars, pronoun, onClose }: Expressi
       onScrimPress={onClose}
       scrimLabel={EXPRESSION_SCRIM_LABEL}
       testID="expression-sheet"
+      dialog={dialog}
     >
       <ScrollView style={styles.body} testID="expression-sheet-body">
         {shown ? <ExpressionCard expression={shown} vars={vars} pronoun={pronoun} headerRef={header} /> : null}

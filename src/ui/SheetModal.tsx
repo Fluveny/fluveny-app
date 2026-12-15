@@ -19,18 +19,37 @@ export type SheetModalProps = {
   children: ReactNode;
   /** Base dos `testID`: `<base>`, `<base>-root` e `<base>-scrim`. */
   testID: string;
+  /**
+   * Diálogo central no lugar da folha inferior (a Expressão Útil no
+   * computador, 7.2): até 480, cantos `xl` e borda dos quatro lados, sem a alça
+   * e sem a mola (só o esmaecer do `Modal`).
+   */
+  dialog?: boolean;
 };
 
 /**
  * O casco das folhas por cima da tela (a `ExpressionSheet`, 1.14, e a
  * `NoticeSheet`, 1.15): `Modal` transparente sobre o scrim, com a folha
  * inferior (cantos de 28 no topo, coluna de até 440 dp) que sobe com mola
- * (direto com "remover animações").
+ * (direto com "remover animações"). Com `dialog`, o diálogo central (7.2).
  */
-export function SheetModal({ open, onRequestClose, onScrimPress, scrimLabel, children, testID }: SheetModalProps) {
+export function SheetModal({
+  open,
+  onRequestClose,
+  onScrimPress,
+  scrimLabel,
+  children,
+  testID,
+  dialog = false,
+}: SheetModalProps) {
   const [offset] = useState(() => new Animated.Value(SHEET_START));
   useEffect(() => {
     if (!open) return;
+    // O diálogo central não sobe: aparece no lugar, com o esmaecer do `Modal`.
+    if (dialog) {
+      offset.setValue(0);
+      return;
+    }
     let alive = true;
     let rise: Animated.CompositeAnimation | undefined;
     offset.setValue(SHEET_START);
@@ -50,11 +69,11 @@ export function SheetModal({ open, onRequestClose, onScrimPress, scrimLabel, chi
       rise?.stop();
       offset.setValue(0);
     };
-  }, [open, offset]);
+  }, [open, offset, dialog]);
 
   return (
     <Modal transparent visible={open} animationType="fade" onRequestClose={onRequestClose} statusBarTranslucent>
-      <View style={styles.root} testID={`${testID}-root`}>
+      <View style={[styles.root, dialog ? styles.rootDialog : null]} testID={`${testID}-root`}>
         {onScrimPress ? (
           <Pressable
             style={StyleSheet.absoluteFill}
@@ -65,11 +84,11 @@ export function SheetModal({ open, onRequestClose, onScrimPress, scrimLabel, chi
           />
         ) : null}
         <Animated.View
-          style={[styles.sheet, { transform: [{ translateY: offset }] }]}
+          style={[styles.sheet, dialog ? styles.dialog : null, { transform: [{ translateY: offset }] }]}
           accessibilityViewIsModal
           testID={testID}
         >
-          <View style={styles.handle} />
+          {dialog ? null : <View style={styles.handle} />}
           {children}
         </Animated.View>
       </View>
@@ -95,6 +114,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: size.sheetPaddingX,
     paddingBottom: size.sheetPaddingBottom + spacing[2],
     gap: spacing[4],
+  },
+  rootDialog: { justifyContent: 'center', padding: layout.desktopMarginTop },
+  // Os cantos um a um: os da folha (só os de cima) vencem o `borderRadius` geral.
+  dialog: {
+    maxWidth: layout.dialogMax,
+    borderTopLeftRadius: rounded.xl,
+    borderTopRightRadius: rounded.xl,
+    borderBottomLeftRadius: rounded.xl,
+    borderBottomRightRadius: rounded.xl,
+    borderBottomWidth: size.border,
+    paddingTop: size.sheetPaddingX,
+    paddingBottom: size.sheetPaddingX,
   },
   handle: {
     alignSelf: 'center',

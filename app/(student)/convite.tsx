@@ -9,7 +9,7 @@ import { useOnline } from '../../src/network/useOnline';
 import { PlayerTop } from '../../src/player/PlayerFrame';
 import { SIGN_UP_PATH, StageInvite } from '../../src/player/StageInvite';
 import { checkVisitorStageComplete } from '../../src/player/stageComplete';
-import { Alex, Button } from '../../src/ui';
+import { Alex, Button, EndCard } from '../../src/ui';
 import { color, size, spacing } from '../../src/ui/tokens';
 import { openPlayer } from '../../src/visitor/events';
 import { HOME_PATH } from '../../src/navigation/home';
@@ -62,27 +62,32 @@ export default function StageTwoInvite() {
     return () => subscription.remove();
   }, [leave]);
 
-  // Enquanto confere, só o ✕ (a conferência tem o prazo de uma requisição).
+  // Enquanto confere, só o ✕ (a conferência tem o prazo de uma requisição). No computador (7.2), as
+  // duas no cartão central de 560; Alex `cheer` já está no convite.
   if (!confirmed) {
     return (
-      <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']} testID="stage-two-checking">
-        <PlayerTop onClose={leave} online={online} />
-      </SafeAreaView>
+      <EndCard>
+        <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']} testID="stage-two-checking">
+          <PlayerTop onClose={leave} online={online} />
+        </SafeAreaView>
+      </EndCard>
     );
   }
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']} testID="stage-two-invite">
-      <PlayerTop onClose={leave} online={online} />
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.grow} />
-        <View style={styles.alex}>
-          <Alex pose="cheer" size={size.stageAlex} />
-        </View>
-        <StageInvite onSignUp={() => router.navigate(SIGN_UP_PATH)} />
-        <Button label={REDO_LABEL} variant="ghost" onPress={() => openPlayer(router, 'replace')} fullWidth />
-        <View style={styles.grow} />
-      </ScrollView>
-    </SafeAreaView>
+    <EndCard>
+      <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']} testID="stage-two-invite">
+        <PlayerTop onClose={leave} online={online} />
+        <ScrollView contentContainerStyle={styles.content}>
+          <View style={styles.grow} />
+          <View style={styles.alex}>
+            <Alex pose="cheer" size={size.stageAlex} />
+          </View>
+          <StageInvite onSignUp={() => router.navigate(SIGN_UP_PATH)} />
+          <Button label={REDO_LABEL} variant="ghost" onPress={() => openPlayer(router, 'replace')} fullWidth />
+          <View style={styles.grow} />
+        </ScrollView>
+      </SafeAreaView>
+    </EndCard>
   );
 }
 

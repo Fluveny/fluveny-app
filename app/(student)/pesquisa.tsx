@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStudent } from '../../src/auth/student';
 import { useSurveyStatus } from '../../src/survey/survey';
 import { SurveyScreen } from '../../src/survey/SurveyScreen';
+import { EndCard } from '../../src/ui';
 import { color } from '../../src/ui/tokens';
 import { HOME_PATH } from '../../src/navigation/home';
 
@@ -35,11 +36,13 @@ export default function Survey() {
   if (student.data === null || (student.isError && !student.data)) return <Redirect href={HOME_PATH} />;
   if (!student.data || status.isPending) {
     return (
-      <SafeAreaView style={styles.screen} testID="survey-loading">
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={color.blue} accessibilityLabel={SURVEY_LOADING} />
-        </View>
-      </SafeAreaView>
+      <EndCard>
+        <SafeAreaView style={styles.screen} testID="survey-loading">
+          <View style={styles.center}>
+            <ActivityIndicator size="large" color={color.blue} accessibilityLabel={SURVEY_LOADING} />
+          </View>
+        </SafeAreaView>
+      </EndCard>
     );
   }
   return <SurveyScreen answered={status.data?.answered === true} onClose={home} onDone={home} />;

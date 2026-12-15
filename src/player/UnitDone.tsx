@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { badgeLabel, type NewBadge } from '../badges/badges';
 import { MediaImage } from '../media/registry';
-import { Button, Card, Confetti } from '../ui';
+import { Button, Card, Confetti, EndCard } from '../ui';
 import { color, spacing, typography } from '../ui/tokens';
 import { minutesOf } from './stageStats';
 import type { StudentUnitSummary } from './studentProgress';
@@ -172,82 +172,85 @@ export function UnitDone({ summary, name, unitOrder, onContinue, onSurvey, alsoE
   const average = finite(summary.averageResultPct) ? summary.averageResultPct : null;
   const skipped = finite(summary.skippedCount) ? summary.skippedCount : 0;
   const minutes = minutesOf(finite(summary.studyTimeMs) ? summary.studyTimeMs : 0);
+  // No computador (7.2), no cartão central de 560, azul, com Alex `cheer` no topo (a tela não tem um).
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']} testID="unit-done">
-      <View style={styles.body}>
-        <ScrollView contentContainerStyle={styles.content}>
-          {badge ? (
-            <View style={styles.badge}>
-              <SpinningBadge mediaKey={badge.mediaKey} alt={badgeLabel(badge)} />
-            </View>
-          ) : null}
-          <View style={styles.heading}>
-            <Text style={styles.title} accessibilityRole="header">
-              {title}
-            </Text>
-            <Text style={styles.phrase} testID="unit-done-line">
-              {unitDoneLine(name)}
-            </Text>
-          </View>
-          <View style={styles.stats}>
-            <Stat label={UNIT_XP_STAT} value={`+${xp}`} spoken={`${xp} XP`} />
-            <Stat
-              label={UNIT_RESULT_STAT}
-              value={average === null ? UNIT_NO_RESULT : `${average}%`}
-              spoken={average === null ? `${UNIT_RESULT_STAT}: no result yet` : `${UNIT_RESULT_STAT}: ${average}%`}
-            />
-            <Stat
-              label={UNIT_SKIPPED_STAT}
-              value={String(skipped)}
-              spoken={`${skipped} ${skipped === 1 ? 'activity' : 'activities'} skipped`}
-            />
-            <Stat
-              label={UNIT_TIME_STAT}
-              value={`${minutes} min`}
-              spoken={`${UNIT_TIME_STAT}: ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`}
-            />
-          </View>
-          {others.length > 0 ? (
-            <View style={styles.also} testID="unit-done-also">
-              <Text style={styles.alsoTitle}>{UNIT_ALSO_EARNED}</Text>
-              <View style={styles.alsoRow}>
-                {others.map((entry) => (
-                  <View key={entry.badgeKey} style={styles.alsoBadge}>
-                    <MediaImage
-                      mediaKey={entry.mediaKey}
-                      alt={badgeLabel(entry)}
-                      size={UNIT_ALSO_BADGE_SIZE}
-                      testID={`unit-done-also-${entry.badgeKey}`}
-                    />
-                    <Text
-                      style={styles.alsoName}
-                      accessibilityElementsHidden
-                      importantForAccessibility="no-hide-descendants"
-                    >
-                      {entry.name}
-                    </Text>
-                  </View>
-                ))}
+    <EndCard alex background={color.blue}>
+      <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']} testID="unit-done">
+        <View style={styles.body}>
+          <ScrollView contentContainerStyle={styles.content}>
+            {badge ? (
+              <View style={styles.badge}>
+                <SpinningBadge mediaKey={badge.mediaKey} alt={badgeLabel(badge)} />
               </View>
+            ) : null}
+            <View style={styles.heading}>
+              <Text style={styles.title} accessibilityRole="header">
+                {title}
+              </Text>
+              <Text style={styles.phrase} testID="unit-done-line">
+                {unitDoneLine(name)}
+              </Text>
             </View>
-          ) : null}
-          <Text style={styles.soon}>{UNIT_DONE_SOON}</Text>
-          <View style={styles.grow} />
-          {onSurvey ? (
-            <Button label={TAKE_SURVEY} variant="reward" onPress={onSurvey} fullWidth testID="unit-done-survey" />
-          ) : null}
-          <Button
-            label={UNIT_DONE_CONTINUE}
-            variant="ghost"
-            onPress={onContinue}
-            fullWidth
-            testID="unit-done-continue"
-          />
-        </ScrollView>
-        {/* Depois da rolagem: o confete cai por cima dos cartões. */}
-        <Confetti />
-      </View>
-    </SafeAreaView>
+            <View style={styles.stats}>
+              <Stat label={UNIT_XP_STAT} value={`+${xp}`} spoken={`${xp} XP`} />
+              <Stat
+                label={UNIT_RESULT_STAT}
+                value={average === null ? UNIT_NO_RESULT : `${average}%`}
+                spoken={average === null ? `${UNIT_RESULT_STAT}: no result yet` : `${UNIT_RESULT_STAT}: ${average}%`}
+              />
+              <Stat
+                label={UNIT_SKIPPED_STAT}
+                value={String(skipped)}
+                spoken={`${skipped} ${skipped === 1 ? 'activity' : 'activities'} skipped`}
+              />
+              <Stat
+                label={UNIT_TIME_STAT}
+                value={`${minutes} min`}
+                spoken={`${UNIT_TIME_STAT}: ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`}
+              />
+            </View>
+            {others.length > 0 ? (
+              <View style={styles.also} testID="unit-done-also">
+                <Text style={styles.alsoTitle}>{UNIT_ALSO_EARNED}</Text>
+                <View style={styles.alsoRow}>
+                  {others.map((entry) => (
+                    <View key={entry.badgeKey} style={styles.alsoBadge}>
+                      <MediaImage
+                        mediaKey={entry.mediaKey}
+                        alt={badgeLabel(entry)}
+                        size={UNIT_ALSO_BADGE_SIZE}
+                        testID={`unit-done-also-${entry.badgeKey}`}
+                      />
+                      <Text
+                        style={styles.alsoName}
+                        accessibilityElementsHidden
+                        importantForAccessibility="no-hide-descendants"
+                      >
+                        {entry.name}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+            <Text style={styles.soon}>{UNIT_DONE_SOON}</Text>
+            <View style={styles.grow} />
+            {onSurvey ? (
+              <Button label={TAKE_SURVEY} variant="reward" onPress={onSurvey} fullWidth testID="unit-done-survey" />
+            ) : null}
+            <Button
+              label={UNIT_DONE_CONTINUE}
+              variant="ghost"
+              onPress={onContinue}
+              fullWidth
+              testID="unit-done-continue"
+            />
+          </ScrollView>
+          {/* Depois da rolagem: o confete cai por cima dos cartões. */}
+          <Confetti />
+        </View>
+      </SafeAreaView>
+    </EndCard>
   );
 }
 

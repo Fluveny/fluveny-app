@@ -110,6 +110,10 @@ Com `narration`, o balão é narração e não fala (ninguém em cena, como "The
 
 Moldura da cena do Diálogo: cantos `xl` (26), recuo de 14 dp, o quarto (`Room`) ao fundo e Alex de 205 dp embaixo, no centro (`pose`, padrão `wave`; `null` tira Alex). Os `children` (o balão) ficam por cima, no topo. A altura é `sceneHeight(altura da tela)`: 46% da tela, entre 300 e 420 dp. É altura **mínima**: com a fonte a 200%, o balão empurra a moldura em vez de ser cortado. Fica fora da margem da tela (o recuo de 14 substitui os 20 de `screen-x`).
 
+Com `fill` (o player no computador, 7.2), preenche o pai: base de 520 de largura (encolhe entre 960 e ~1100 px para o painel manter 460), a altura da linha (sem piso: numa janela baixa o rodapé do painel continua visível), sem o recuo, e Alex de 330 ancorado embaixo.
+
+**Contrato do player no computador (7.2).** O `PlayerFrame` com `desktop` (só o player do Aluno e do Visitante; nunca a prévia do Painel) desenha a cena à esquerda e põe a Atividade no painel de 460, e expõe o `DesktopSceneContext` (`src/player/desktopScene.ts`; fora do computador, `null`). Um Tipo com cena no conteúdo lê `useDesktopScene()`: com o contexto não nulo, chama `report({scene, pose})` (o cenário do conteúdo, ausente vira o quarto; `pose: null` tira Alex) num efeito e **não** desenha o próprio `SceneFrame`, pondo o resto (falas, frase-alvo) direto no painel, sem recuo lateral próprio; com `null`, desenha como no celular. A moldura troca a pose para `cheer` no Acerto (se Alex está em cena); sem `report`, mostra a última cena do Estágio (ou o quarto) com `listen`. Mantenha na mesma posição da árvore o que tem estado (campos, microfone), para o redimensionar não remontar.
+
 ### `AlexAvatar`, `Alex` e `Room`
 
 `Alex` desenha uma das três poses: `wave` (acena e conversa), `listen` (ouve a fala) e `cheer` (comemora o acerto). `AlexWave` é o atalho da pose `wave`. O `testID` é `alex-<pose>`. `AlexAvatar` é o círculo de 60 dp em `wall` com anel branco de 3 e Alex recortado. `Room` é o quarto, cobrindo a caixa inteira (`slice`).
@@ -198,8 +202,12 @@ Peças da Fala (1.15).
 
 - `MicButton` (`mic-button`, UX-DR44, UX-DR45, UX-DR134): círculo de 132 dp azul com sombra sólida de 8 em `blue-dk`, dentro dos halos de 226 (`blue-lt`) e 176 (`blue-md`), ícone `mic`. `listening`: vermelho (sombra `red-dk`) com dois anéis pulsantes, sem pulsar com "remover animações". `disabled`: cinza, sem afundar, com a legenda "O microfone não está disponível neste aparelho.". Legenda em eyebrow abaixo ("TOQUE PARA FALAR", "OUVINDO…"); `message` troca a legenda por um aviso em texto corrido. Rótulo do leitor: "Microfone: toque para falar" ("Microfone: toque para parar" ouvindo); sem `onPress` ou indisponível, é anunciado como desabilitado. Toque, clique ou teclado; nunca manter pressionado.
 - `TextLink`: link de texto azul, sem fundo nem sombra, área de toque de 48 dp, papel de botão. `caps` para o link em caixa alta com o peso de botão ("NÃO POSSO FALAR AGORA", o rodapé `variant: 'link'` do player). `small` para o link de rodapé em `caption` ("Política de privacidade", "Termos de uso"), com a mesma área de toque; com `caps`, o `small` é ignorado. Nunca é a ação principal da tela.
-- `NoticeSheet`: aviso com duas ações empilhadas (primária e ghost), no casco da `ExpressionSheet`. Pede decisão: o scrim não fecha; o voltar do Android e o Esc fecham sem decidir. O foco vai para o texto ao abrir. `links` é um slot opcional abaixo das ações (os links `small` da política e dos termos, 1.21).
-- `SheetModal`: o casco comum (`Modal` transparente, scrim, folha inferior com mola, alça). Use-o para folha nova por cima da tela.
+- `NoticeSheet`: aviso com duas ações empilhadas (primária e ghost), no casco da `ExpressionSheet` (com `dialog`, o diálogo central do computador, 7.2). Pede decisão: o scrim não fecha; o voltar do Android e o Esc fecham sem decidir. O foco vai para o texto ao abrir. `links` é um slot opcional abaixo das ações (os links `small` da política e dos termos, 1.21).
+- `SheetModal`: o casco comum (`Modal` transparente, scrim, folha inferior com mola, alça). Use-o para folha nova por cima da tela. Com `dialog` (a `ExpressionSheet` no player do computador, 7.2, pela prop `dialog` do `ExpressionsProvider`), vira diálogo central até 480, cantos `xl`, sem alça e sem mola.
+
+### `EndCard`
+
+As telas de fim no computador (7.2: Resumo do Estágio, conclusão da Unidade, convite, pesquisa): cartão central até 560 sobre `canvas`, margens de 32, cantos `xl`, borda em `line`, com o fundo da tela (`background`). Com `alex`, Alex `cheer` de 120 no topo, decorativo, para a tela que não tem um. Abaixo de 960 px e no Android, só os filhos, com a mesma árvore.
 
 ### `Confetti`
 

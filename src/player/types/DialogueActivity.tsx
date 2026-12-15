@@ -13,6 +13,7 @@ import { motion, SceneFrame, SpeechBubble, TextField, useReducedMotion, WordChip
 import { color, spacing, typography } from '../../ui/tokens';
 import { useVisitor } from '../../visitor/useVisitor';
 import countries from '../countries.json';
+import { useDesktopScene } from '../desktopScene';
 import { usePlayerSession } from '../playerSession';
 import type { ActivityProps, ActivityView } from '../registry';
 
@@ -55,6 +56,10 @@ function plain(text: ContentText | undefined, { vars, pronoun }: RenderContext):
  * conclui com `viewed`. Sem correção. O Visitante grava a Variável só no
  * aparelho, sem rede; o Aluno (2.9) grava no perfil (`PUT
  * /students/me/dialogue-answers`) e, no 204, atualiza o perfil em cache.
+ *
+ * No computador (7.2), a moldura desenha a cena à esquerda: o Diálogo diz a
+ * cena do conteúdo com Alex `wave` e põe as falas (a mesma sequência e a mesma
+ * região viva) e a pergunta no painel.
  */
 export function DialogueActivity({ activity, versionId, setFooter, advance }: ActivityProps) {
   const context = useRenderVars();
@@ -64,7 +69,12 @@ export function DialogueActivity({ activity, versionId, setFooter, advance }: Ac
   // Fora de um `QueryClientProvider` (testes de uma Atividade solta), sem cliente: só o Visitante.
   const client = useContext(QueryClientContext);
   const reduced = useReducedMotion();
+  const desktopScene = useDesktopScene();
   const view = activity as DialogueView;
+  const scene = view.scene;
+  useEffect(() => {
+    desktopScene?.report({ scene, pose: 'wave' });
+  }, [desktopScene, scene]);
   const lines = useMemo<DialogueLine[]>(() => (Array.isArray(view.lines) ? view.lines : []), [view.lines]);
 
   /** As perguntas já respondidas nesta Atividade. */
@@ -179,31 +189,41 @@ export function DialogueActivity({ activity, versionId, setFooter, advance }: Ac
     if (index + 1 < count && line.ask && answered.has(line.ask)) start = index + 1;
   });
   const visible = lines.slice(start, count);
+  const spoken = (
+    <View
+      style={styles.lines}
+      accessibilityLiveRegion={Platform.OS === 'web' ? 'polite' : undefined}
+      testID="dialogue-lines"
+    >
+      {visible.map((line) => (
+        <SpeechBubble key={line.lineKey} speaker={line.speaker} testID={`dialogue-line-${line.lineKey}`}>
+          {/* A fala tem nós (a variável em ouro): o rótulo do leitor ("Alex: …") vai no próprio texto. */}
+          <RenderedText
+            style={styles.line}
+            text={line.text}
+            vars={context.vars}
+            pronoun={context.pronoun}
+            accessible
+            accessibilityLabel={`${line.speaker}: ${plain(line.text, context)}`}
+          />
+        </SpeechBubble>
+      ))}
+    </View>
+  );
+  // No computador, a cena é da moldura: as falas vão direto no painel. A pergunta fica na mesma
+  // posição nos dois layouts (o campo do nome não perde o foco nem o texto ao redimensionar).
+  const question = desktopScene ? styles.questionDesktop : styles.question;
   return (
     <View style={styles.body} testID="dialogue-activity">
-      <SceneFrame scene={view.scene} pose="wave" testID="dialogue-scene">
-        <View
-          style={styles.lines}
-          accessibilityLiveRegion={Platform.OS === 'web' ? 'polite' : undefined}
-          testID="dialogue-lines"
-        >
-          {visible.map((line) => (
-            <SpeechBubble key={line.lineKey} speaker={line.speaker} testID={`dialogue-line-${line.lineKey}`}>
-              {/* A fala tem nós (a variável em ouro): o rótulo do leitor ("Alex: …") vai no próprio texto. */}
-              <RenderedText
-                style={styles.line}
-                text={line.text}
-                vars={context.vars}
-                pronoun={context.pronoun}
-                accessible
-                accessibilityLabel={`${line.speaker}: ${plain(line.text, context)}`}
-              />
-            </SpeechBubble>
-          ))}
-        </View>
-      </SceneFrame>
+      {desktopScene ? (
+        spoken
+      ) : (
+        <SceneFrame scene={view.scene} pose="wave" testID="dialogue-scene">
+          {spoken}
+        </SceneFrame>
+      )}
       {asking === 'name' ? (
-        <View style={styles.question} testID="dialogue-ask-name">
+        <View style={question} testID="dialogue-ask-name">
           <TextField
             label={NAME_LABEL}
             value={name}
@@ -222,7 +242,7 @@ export function DialogueActivity({ activity, versionId, setFooter, advance }: Ac
         </View>
       ) : null}
       {asking === 'country' ? (
-        <View style={styles.question} testID="dialogue-ask-country">
+        <View style={question} testID="dialogue-ask-country">
           <Text style={styles.label} accessibilityRole="header">
             {COUNTRY_LABEL}
           </Text>
@@ -243,7 +263,7 @@ export function DialogueActivity({ activity, versionId, setFooter, advance }: Ac
   );
 }
 
-/** A cena ocupa a largura toda: a moldura tira o recuo lateral. */
+/** A cena ocupa a largura toda: a moldura tira o recuo lateral (no computador, a cena é da moldura). */
 DialogueActivity.bleed = true;
 
 const styles = StyleSheet.create({
@@ -251,6 +271,7 @@ const styles = StyleSheet.create({
   lines: { gap: spacing[3] },
   line: { ...typography.bubble, color: color.ink },
   question: { paddingHorizontal: spacing.screenX, gap: spacing[2] },
+  questionDesktop: { gap: spacing[2] },
   label: { ...typography.bodyStrong, color: color.ink },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
 });

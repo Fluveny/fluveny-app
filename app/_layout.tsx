@@ -12,7 +12,7 @@ import { useSessionExpiry } from '../src/auth/sessionEnd';
 import { useCachedStudent } from '../src/auth/student';
 import { ColdStartScreen, isNoResponse } from '../src/ColdStartScreen';
 import { isLegalPath } from '../src/legal/paths';
-import { isPublicPagePath, isStudentShellPath } from '../src/navigation/home';
+import { isPlayerSurfacePath, isPublicPagePath, isStudentShellPath } from '../src/navigation/home';
 import { isPanelPath } from '../src/staff/paths';
 import { captureError, initSentry, wrapRoot } from '../src/observability/sentry';
 import { clearReloadMark } from './atualize';
@@ -126,7 +126,7 @@ function SplashGate() {
   const pathname = usePathname();
   const publicPage = isPublicPagePath(pathname);
   const legal = isLegalPath(pathname) || publicPage;
-  // A casca do Aluno no computador (7.1): Badges, Conta e o painel em largura total.
+  // O layout de computador (7.1, 7.2) e o Aluno da sessão, para a largura total abaixo.
   const desktop = useDesktopLayout();
   const signedIn = useCachedStudent() != null;
   const [fontsLoaded, fontError] = useFonts(FONTS);
@@ -135,8 +135,10 @@ function SplashGate() {
   const meta = useMeta(!publicPage);
   const [timedOut, setTimedOut] = useState(false);
   const [phase, setPhase] = useState<StartPhase>('splash');
-  // Na partida a frio, a tela azul fica no cartão central, sem a casca.
-  const shell = phase !== 'cold' && desktop && isStudentShellPath(pathname, signedIn);
+  // Largura total do Aluno no computador: a casca (7.1) e o player, o convite e a pesquisa (7.2, com
+  // ou sem sessão), que montam o próprio layout. Na partida a frio, a tela azul fica no cartão central.
+  const wideStudent =
+    phase !== 'cold' && desktop && (isStudentShellPath(pathname, signedIn) || isPlayerSurfacePath(pathname));
   // "Respondeu": chegou o /meta ou um erro do servidor. Sem resposta ainda: pendente ou NETWORK_ERROR.
   const answered = meta.isSuccess || (meta.isError && !isNoResponse(meta.error));
 
@@ -167,11 +169,12 @@ function SplashGate() {
 
   if (!visible) return null;
 
-  // A coluna de 440 px vale fora do Painel, da página pública e da casca do Aluno no
-  // computador; neles (4.2, 6.1, 7.1), a largura toda. No computador, a coluna vira o
-  // cartão central (`Column`). Só o estilo muda: a pilha não remonta.
+  // A coluna de 440 px vale fora do Painel, da página pública, da casca do Aluno no
+  // computador e do player com as telas de fim no computador; neles (4.2, 6.1, 7.1, 7.2),
+  // a largura toda. No computador, a coluna vira o cartão central (`Column`). Só o estilo
+  // muda: a pilha não remonta.
   return (
-    <Column wide={isPanelPath(pathname) || publicPage || shell}>
+    <Column wide={isPanelPath(pathname) || publicPage || wideStudent}>
       {phase === 'cold' ? <ColdStartScreen /> : <RootStack />}
     </Column>
   );

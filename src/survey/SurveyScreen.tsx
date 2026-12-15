@@ -9,7 +9,7 @@ import { OFFLINE_LABEL, OFFLINE_TEXT } from '../network/text';
 import { useOnline } from '../network/useOnline';
 import { captureError } from '../observability/sentry';
 import { CloseButton } from '../player/PlayerFrame';
-import { Alex, Button, RatingScale, StatusBanner, TextField, type RatingPoint } from '../ui';
+import { Alex, Button, EndCard, RatingScale, StatusBanner, TextField, type RatingPoint } from '../ui';
 import { color, size, spacing, typography } from '../ui/tokens';
 import { answerSurvey, SURVEY_COMMENT_MAX, surveyBody } from './survey';
 
@@ -64,27 +64,30 @@ export function SurveyScreen({ answered, onClose, onDone }: Props) {
   // Respondida agora, ou a releitura chegou com `answered: true` (o cache estava velho ou o GET falhou): o agradecimento.
   const done = answered || sent;
 
+  // No computador (7.2), no cartão central de 560: o agradecimento já tem Alex; o formulário o ganha no topo.
   if (done) {
     return (
-      <FormFrame
-        testID="survey-thanks"
-        footer={<Button label={SURVEY_CONTINUE} onPress={onDone} fullWidth testID="survey-continue" />}
-      >
-        <View style={styles.top}>
-          <CloseButton onPress={onClose} label={SURVEY_CLOSE_LABEL} testID="survey-close" />
-        </View>
-        <View style={styles.grow} />
-        <View style={styles.alex}>
-          <Alex pose="cheer" size={size.stageAlex} />
-        </View>
-        <View style={styles.heading}>
-          <Text style={styles.title} accessibilityRole="header">
-            {SURVEY_THANKS}
-          </Text>
-          <Text style={styles.line}>{SURVEY_THANKS_LINE}</Text>
-        </View>
-        <View style={styles.grow} />
-      </FormFrame>
+      <EndCard>
+        <FormFrame
+          testID="survey-thanks"
+          footer={<Button label={SURVEY_CONTINUE} onPress={onDone} fullWidth testID="survey-continue" />}
+        >
+          <View style={styles.top}>
+            <CloseButton onPress={onClose} label={SURVEY_CLOSE_LABEL} testID="survey-close" />
+          </View>
+          <View style={styles.grow} />
+          <View style={styles.alex}>
+            <Alex pose="cheer" size={size.stageAlex} />
+          </View>
+          <View style={styles.heading}>
+            <Text style={styles.title} accessibilityRole="header">
+              {SURVEY_THANKS}
+            </Text>
+            <Text style={styles.line}>{SURVEY_THANKS_LINE}</Text>
+          </View>
+          <View style={styles.grow} />
+        </FormFrame>
+      </EndCard>
     );
   }
 
@@ -110,70 +113,72 @@ export function SurveyScreen({ answered, onClose, onDone }: Props) {
   };
 
   return (
-    <FormFrame
-      testID="survey"
-      footer={
-        <>
-          {error && online ? (
-            <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
-              {error}
-            </Text>
-          ) : null}
-          <Button
-            label={online ? SURVEY_SEND : OFFLINE_LABEL}
-            disabled={!ready || !online}
-            busy={sending}
-            onPress={() => void send()}
-            fullWidth
-            testID="survey-send"
+    <EndCard alex>
+      <FormFrame
+        testID="survey"
+        footer={
+          <>
+            {error && online ? (
+              <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
+                {error}
+              </Text>
+            ) : null}
+            <Button
+              label={online ? SURVEY_SEND : OFFLINE_LABEL}
+              disabled={!ready || !online}
+              busy={sending}
+              onPress={() => void send()}
+              fullWidth
+              testID="survey-send"
+            />
+          </>
+        }
+      >
+        <View style={styles.top}>
+          <CloseButton onPress={onClose} label={SURVEY_CLOSE_LABEL} testID="survey-close" />
+        </View>
+        {online ? null : <StatusBanner tone="offline" text={OFFLINE_TEXT} />}
+        <View style={styles.heading}>
+          <Text style={styles.eyebrow}>{SURVEY_EYEBROW}</Text>
+          <Text style={styles.title} accessibilityRole="header">
+            {SURVEY_TITLE}
+          </Text>
+        </View>
+        <View style={styles.question}>
+          <Text style={styles.prompt}>{CONFIDENCE_QUESTION}</Text>
+          <RatingScale
+            name={CONFIDENCE_NAME}
+            value={confidence}
+            onChange={setConfidence}
+            question={CONFIDENCE_QUESTION}
+            low={SCALE_DISAGREE}
+            high={SCALE_AGREE}
+            disabled={sending}
+            testID="survey-confidence"
           />
-        </>
-      }
-    >
-      <View style={styles.top}>
-        <CloseButton onPress={onClose} label={SURVEY_CLOSE_LABEL} testID="survey-close" />
-      </View>
-      {online ? null : <StatusBanner tone="offline" text={OFFLINE_TEXT} />}
-      <View style={styles.heading}>
-        <Text style={styles.eyebrow}>{SURVEY_EYEBROW}</Text>
-        <Text style={styles.title} accessibilityRole="header">
-          {SURVEY_TITLE}
-        </Text>
-      </View>
-      <View style={styles.question}>
-        <Text style={styles.prompt}>{CONFIDENCE_QUESTION}</Text>
-        <RatingScale
-          name={CONFIDENCE_NAME}
-          value={confidence}
-          onChange={setConfidence}
-          question={CONFIDENCE_QUESTION}
-          low={SCALE_DISAGREE}
-          high={SCALE_AGREE}
-          disabled={sending}
-          testID="survey-confidence"
+        </View>
+        <View style={styles.question}>
+          <Text style={styles.prompt}>{OVERALL_QUESTION}</Text>
+          <RatingScale
+            name={OVERALL_NAME}
+            value={overall}
+            onChange={setOverall}
+            question={OVERALL_QUESTION}
+            disabled={sending}
+            testID="survey-overall"
+          />
+        </View>
+        <TextField
+          label={COMMENT_LABEL}
+          value={comment}
+          onChangeText={setComment}
+          multiline
+          maxLength={SURVEY_COMMENT_MAX}
+          editable={!sending}
+          testID="survey-comment"
         />
-      </View>
-      <View style={styles.question}>
-        <Text style={styles.prompt}>{OVERALL_QUESTION}</Text>
-        <RatingScale
-          name={OVERALL_NAME}
-          value={overall}
-          onChange={setOverall}
-          question={OVERALL_QUESTION}
-          disabled={sending}
-          testID="survey-overall"
-        />
-      </View>
-      <TextField
-        label={COMMENT_LABEL}
-        value={comment}
-        onChangeText={setComment}
-        multiline
-        maxLength={SURVEY_COMMENT_MAX}
-        editable={!sending}
-        testID="survey-comment"
-      />
-    </FormFrame>
+      </FormFrame>
+    </EndCard>
   );
 }
 

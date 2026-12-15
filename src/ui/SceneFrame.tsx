@@ -4,7 +4,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Alex } from './art/Alex';
 import { ALEX_VIEWBOX, type AlexPose } from './art/alexSvg';
 import { Backdrop, sceneOf, type SceneKey } from './art/Backdrop';
-import { color, rounded, scene, size, spacing } from './tokens';
+import { color, layout, rounded, scene, size, spacing } from './tokens';
 
 /** Altura da cena: 46% da tela, limitada a 300–420 dp (DESIGN.md, Layout & Spacing). */
 export function sceneHeight(screenHeight: number): number {
@@ -21,6 +21,13 @@ export type SceneFrameProps = {
   scene?: SceneKey | (string & {}) | null;
   /** Alex em cena (205 dp, embaixo e no centro); `null` para a cena vazia. Padrão: `wave`. */
   pose?: AlexPose | null;
+  /**
+   * Preenche o pai (a esquerda do player no computador, 7.2): base de 520 de
+   * largura, a altura da linha (sem piso, para o painel ao lado caber na janela),
+   * sem o recuo lateral, e Alex maior, ancorado embaixo. Sem ela, a altura segue
+   * a janela, como no celular.
+   */
+  fill?: boolean;
   testID?: string;
 };
 
@@ -29,14 +36,14 @@ export type SceneFrameProps = {
  * Alex embaixo. A altura é mínima: com a fonte ampliada, o balão empurra a
  * moldura em vez de ser cortado. Cena e Alex são decorativos (ocultos do leitor).
  */
-export function SceneFrame({ children, scene, pose = 'wave', testID = 'scene-frame' }: SceneFrameProps) {
+export function SceneFrame({ children, scene, pose = 'wave', fill = false, testID = 'scene-frame' }: SceneFrameProps) {
   const { height } = useWindowDimensions();
   return (
-    <View testID={testID} style={[styles.frame, { minHeight: sceneHeight(height) }]}>
+    <View testID={testID} style={[styles.frame, fill ? styles.fill : { minHeight: sceneHeight(height) }]}>
       <Backdrop scene={sceneOf(scene)} />
       {pose ? (
         <View style={styles.alex}>
-          <Alex pose={pose} size={size.alexInScene} />
+          <Alex pose={pose} size={fill ? layout.playerSceneAlex : size.alexInScene} />
         </View>
       ) : null}
       <View style={[styles.content, pose ? { paddingBottom: ALEX_RESERVE } : null]} testID={`${testID}-content`}>
@@ -66,6 +73,15 @@ const styles = StyleSheet.create({
     borderRadius: rounded.xl,
     overflow: 'hidden',
     backgroundColor: color.wall,
+  },
+  // No computador, a cena encolhe antes do painel (entre 960 e ~1100 px), cresce com a sobra e
+  // tem a altura da linha (a janela baixa não empurra o rodapé do painel para fora).
+  fill: {
+    marginHorizontal: 0,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: layout.playerSceneMinWidth,
+    minWidth: 0,
   },
   alex: {
     position: 'absolute',

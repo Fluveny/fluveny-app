@@ -12,6 +12,8 @@ export type ExpressionsProviderProps = {
    * de dicionário não abre. Nunca duas folhas (UX-DR129).
    */
   disabled?: boolean;
+  /** A Expressão abre num diálogo central (o player no computador, 7.2); a prévia do Painel nunca liga. */
+  dialog?: boolean;
   children: ReactNode;
 };
 
@@ -21,7 +23,12 @@ export type ExpressionsProviderProps = {
  * dicionário no toque. A folha fica fora da árvore dos filhos: abrir e fechar
  * não remonta nem muda a Atividade.
  */
-export function ExpressionsProvider({ expressions, disabled = false, children }: ExpressionsProviderProps) {
+export function ExpressionsProvider({
+  expressions,
+  disabled = false,
+  dialog = false,
+  children,
+}: ExpressionsProviderProps) {
   const { vars, pronoun } = useRenderVars();
   const [openKey, setOpenKey] = useState<string | null>(null);
   // A outra folha abriu: esta não volta sozinha quando ela fechar.
@@ -37,7 +44,7 @@ export function ExpressionsProvider({ expressions, disabled = false, children }:
   return (
     <>
       <ExpressionContext.Provider value={value}>{children}</ExpressionContext.Provider>
-      <ExpressionSheet expression={open} vars={vars} pronoun={pronoun} onClose={close} />
+      <ExpressionSheet expression={open} vars={vars} pronoun={pronoun} onClose={close} dialog={dialog} />
     </>
   );
 }

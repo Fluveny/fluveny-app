@@ -5,9 +5,14 @@ import { Platform } from 'react-native';
 
 import { ACCOUNT_PATH } from '../auth/accountPaths';
 import { BADGES_ROUTE } from '../badges/paths';
+import { PLAYER_PATH } from '../player/playerRoute';
+import { SURVEY_PATH } from '../survey/paths';
 
 /** A casa do App: boas-vindas sem sessão, painel com sessão. */
 export const HOME_PATH = '/app';
+
+/** O convite ao cadastro do Visitante, no lugar do Estágio 2 (1.20). */
+export const INVITE_PATH = '/convite';
 
 /** A página pública, na raiz do web. */
 export const PUBLIC_PAGE_PATH = '/';
@@ -32,4 +37,14 @@ export function isStudentShellPath(pathname: string, signedIn: boolean): boolean
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   if (path === BADGES_ROUTE || path === ACCOUNT_PATH) return true;
   return signedIn && path === HOME_PATH;
+}
+
+/**
+ * A rota é do player ou de uma tela de fim fora dele (7.2): no computador, em
+ * largura total, com ou sem sessão. O player monta o topo e o painel; o convite
+ * e a pesquisa ficam no cartão central de 560 (`EndCard`).
+ */
+export function isPlayerSurfacePath(pathname: string): boolean {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  return path === PLAYER_PATH || path === INVITE_PATH || path === SURVEY_PATH;
 }

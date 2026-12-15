@@ -244,6 +244,24 @@ export const layout = {
   /** O cabeçalho azul da tela inicial no computador: altura mínima e Alex `wave` no quarto. */
   heroMin: 240,
   heroAlex: 190,
+  /** O player no computador (7.2): topo e corpo até 1180, sem as margens. */
+  playerContentMax: 1180,
+  /** O painel do exercício, à direita da cena, e o recuo dentro dele. */
+  playerPanel: 460,
+  playerPanelPadding: 32,
+  /**
+   * A cena à esquerda do painel: base de 520 de largura; a altura é a da linha
+   * (sem piso, para o rodapé do painel caber em janelas baixas). Entre 960 e
+   * ~1100 px a cena encolhe para o painel manter os 460.
+   */
+  playerSceneMinWidth: 520,
+  /** Alex na cena do player no computador [ASSUMPTION: 330, como no mock]. */
+  playerSceneAlex: 330,
+  /** As telas de fim no computador: cartão central até 560, com Alex `cheer` de 120 [ASSUMPTION: 120]. */
+  endCardMax: 560,
+  endCardAlex: 120,
+  /** A Expressão Útil no computador: diálogo central até 480. */
+  dialogMax: 480,
 } as const;
 
 /**

@@ -28,6 +28,7 @@ export {
   type ExpressionCardProps,
   type ExpressionEntry,
 } from './ExpressionCard';
+export { EndCard, type EndCardProps } from './EndCard';
 export {
   EXPRESSION_CLOSE_LABEL,
   EXPRESSION_SCRIM_LABEL,

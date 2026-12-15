@@ -18,10 +18,13 @@ export function PlayerSheet({
   sheet,
   online,
   offlineLabel,
+  inPanel = false,
 }: {
   sheet: SheetSpec;
   online: boolean;
   offlineLabel: string;
+  /** No painel do player no computador (7.2): a folha sem o Alex que espia e sem as bordas laterais. */
+  inPanel?: boolean;
 }) {
   const { vars, pronoun } = useRenderVars();
   const actions: FeedbackAction[] = sheet.actions.map((action, index) =>
@@ -45,6 +48,7 @@ export function PlayerSheet({
       expected={expected}
       error={sheet.error}
       actions={actions}
+      inPanel={inPanel}
     >
       {sheet.heard ? (
         <Text style={styles.heard} testID="sheet-heard">

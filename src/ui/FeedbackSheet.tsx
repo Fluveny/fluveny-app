@@ -66,6 +66,11 @@ export type FeedbackSheetProps = {
   /** Falha da última ação (texto de `messageFor`), anunciada como alerta. */
   error?: string;
   actions: FeedbackAction[];
+  /**
+   * Dentro do painel do player no computador (7.2): sem o Alex que espia (a cena
+   * ao lado já reage) e sem as bordas laterais (o painel já tem a dele).
+   */
+  inPanel?: boolean;
   testID?: string;
 };
 
@@ -88,6 +93,7 @@ export function FeedbackSheet({
   children,
   error,
   actions,
+  inPanel = false,
   testID = 'feedback-sheet',
 }: FeedbackSheetProps) {
   const look = FEEDBACK_TONES[tone];
@@ -133,8 +139,11 @@ export function FeedbackSheet({
   }, [announcement]);
 
   return (
-    <Animated.View testID={testID} style={[styles.sheet, { transform: [{ translateY: offset }] }]}>
-      {tone === 'correct' ? (
+    <Animated.View
+      testID={testID}
+      style={[styles.sheet, inPanel ? styles.inPanel : null, { transform: [{ translateY: offset }] }]}
+    >
+      {tone === 'correct' && !inPanel ? (
         <View style={styles.alex} pointerEvents="none">
           <Alex pose="cheer" size={size.sheetAlex} />
         </View>
@@ -208,6 +217,7 @@ const styles = StyleSheet.create({
     maxHeight: '80%',
     flexShrink: 1,
   },
+  inPanel: { borderLeftWidth: 0, borderRightWidth: 0 },
   alex: { position: 'absolute', right: spacing.screenX, top: -size.sheetAlex * 0.62 },
   headRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   tile: {

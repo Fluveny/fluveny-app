@@ -4,11 +4,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { INVITE_PATH } from '../navigation/home';
 import { checkVisitorStageComplete } from '../player/stageComplete';
 import { openPlayer } from './events';
-
-/** O convite ao cadastro, no lugar do Estágio 2 (1.20). */
-export const INVITE_PATH = '/convite';
 
 /**
  * Para onde o EXPERIMENTAR AGORA leva: com o Estágio 1 completo no aparelho, ao

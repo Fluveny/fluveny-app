@@ -47,8 +47,8 @@ import { SURVEY_PATH } from '../../src/survey/paths';
 import { useSurveyStatus } from '../../src/survey/survey';
 import { UNIT_KEY, useStage } from '../../src/player/useStage';
 import { ExpressionsProvider, renderPlain, toRenderContext } from '../../src/renderer';
-import { BADGE_TOAST_ART, BadgeToast } from '../../src/ui';
-import { color, spacing, typography } from '../../src/ui/tokens';
+import { BADGE_TOAST_ART, BadgeToast, useDesktopLayout } from '../../src/ui';
+import { color, layout, spacing, typography } from '../../src/ui/tokens';
 import { sendVisitorEvent } from '../../src/visitor/events';
 import type { ProgressEntry } from '../../src/visitor/types';
 import { useVisitor } from '../../src/visitor/useVisitor';
@@ -149,6 +149,10 @@ function useLeave() {
  * ordem recebida); se é, o Resumo do Estágio os lista (e a `UnitDone`, em "You
  * also earned"). Os Badges do Estágio são os desta sessão do player, sem
  * repetir `badgeKey`. Badge novo invalida os Badges e o painel.
+ *
+ * Computador (7.2): com o `useDesktopLayout`, a moldura ganha o layout do mock
+ * (topo de largura total, a cena à esquerda e o painel de 460) e a Expressão
+ * Útil abre num diálogo central. Redimensionar não remonta a Atividade.
  */
 export default function Player() {
   const router = useRouter();
@@ -164,6 +168,8 @@ export default function Player() {
   const mode = fixedMode ?? (studentQuery.isSuccess ? modeOf(studentQuery.data) : null);
   if (fixedMode === null && mode !== null) setFixedMode(mode);
   const online = useOnline();
+  // O layout de computador (7.2): o topo de largura total, a cena e o painel; a prévia do Painel nunca liga.
+  const desktop = useDesktopLayout();
   const visitor = useVisitor();
   // Onde o Aluno abre o player, lido uma vez na abertura: o `setParams` abaixo não o muda.
   const params = useLocalSearchParams();
@@ -508,6 +514,7 @@ export default function Player() {
       <PlayerMessage
         onClose={leave}
         online={online}
+        desktop={desktop}
         footerOnline
         footer={{ label: BACK_HOME_LABEL, onPress: () => router.dismissTo(HOME_PATH) }}
       >
@@ -556,6 +563,7 @@ export default function Player() {
       <PlayerMessage
         onClose={leave}
         online={online}
+        desktop={desktop}
         footer={{
           label: RETRY_LABEL,
           onPress: () => void studentQuery.refetch(),
@@ -571,7 +579,7 @@ export default function Player() {
 
   if (loading || mode === null) {
     return (
-      <PlayerMessage onClose={leave} online={online}>
+      <PlayerMessage onClose={leave} online={online} desktop={desktop}>
         <ActivityIndicator size="large" color={color.blue} accessibilityLabel={LOADING_LABEL} />
       </PlayerMessage>
     );
@@ -581,7 +589,12 @@ export default function Player() {
   if (!stage || !activity || missingStage) {
     const code = error instanceof ApiError ? error.code : missingStage || stage ? 'NOT_FOUND' : undefined;
     return (
-      <PlayerMessage onClose={leave} online={online} footer={{ label: RETRY_LABEL, onPress: retry, busy: fetching }}>
+      <PlayerMessage
+        onClose={leave}
+        online={online}
+        desktop={desktop}
+        footer={{ label: RETRY_LABEL, onPress: retry, busy: fetching }}
+      >
         <Text style={styles.message} accessibilityLiveRegion="polite">
           {messageFor(code)}
         </Text>
@@ -597,8 +610,9 @@ export default function Player() {
   const xp = student ? (typeof serverXp === 'number' ? serverXp : undefined) : visitor.xp;
   return (
     <PlayerSessionContext.Provider value={session}>
-      <ExpressionsProvider expressions={usefulExpressions} disabled={shownSheet !== null}>
+      <ExpressionsProvider expressions={usefulExpressions} disabled={shownSheet !== null} dialog={desktop}>
         <PlayerFrame
+          desktop={desktop}
           stageNumber={stageNumber}
           stageTitle={stageTitle}
           position={position + 1}
@@ -655,32 +669,44 @@ function UnitDoneWithSurvey({
   return <UnitDone {...props} onSurvey={survey.data?.answered === true ? undefined : onSurvey} />;
 }
 
-/** Carregando ou erro: o ✕ fica, o conteúdo no centro e, no erro, TENTAR DE NOVO no rodapé. */
+/**
+ * Carregando ou erro: o ✕ fica, o conteúdo no centro e, no erro, TENTAR DE NOVO no rodapé. No
+ * computador (7.2), o topo de largura total e o rodapé na largura do painel.
+ */
 function PlayerMessage({
   children,
   onClose,
   online,
+  desktop,
   footer = null,
   footerOnline = false,
 }: {
   children: React.ReactNode;
   onClose: () => void;
   online: boolean;
+  desktop: boolean;
   footer?: FooterAction | null;
   /** A ação do rodapé não chama o servidor: fica de pé sem rede. */
   footerOnline?: boolean;
 }) {
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']}>
-      <PlayerTop onClose={onClose} online={online} />
+    <SafeAreaView
+      style={[styles.screen, desktop ? styles.screenDesktop : null]}
+      edges={['top', 'bottom', 'left', 'right']}
+    >
+      <PlayerTop onClose={onClose} online={online} desktop={desktop} />
       <View style={styles.center}>{children}</View>
-      <PlayerFooter footer={footer} online={online || footerOnline} />
+      <View style={desktop ? styles.footerDesktop : null} testID="player-message-footer">
+        <PlayerFooter footer={footer} online={online || footerOnline} desktop={desktop} />
+      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.surface },
+  screenDesktop: { backgroundColor: color.canvas },
+  footerDesktop: { width: '100%', maxWidth: layout.playerPanel, alignSelf: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.screenX },
   message: { ...typography.bodyStrong, color: color.ink, textAlign: 'center' },
 });
