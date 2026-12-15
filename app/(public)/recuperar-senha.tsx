@@ -8,7 +8,7 @@ import { requestPasswordRecovery } from '../../src/auth/passwordReset';
 import { SIGN_IN_PATH } from '../../src/auth/sessionEnd';
 import { EMAIL_MAX, EMAIL_PROBLEM, emailOk } from '../../src/auth/signupForm';
 import { Button, TextField, TextLink } from '../../src/ui';
-import { color, spacing, typography } from '../../src/ui/tokens';
+import { color, typography } from '../../src/ui/tokens';
 
 // Copy de Recuperar senha (2.8; revisão de UX de 23/11, UX-DR99/UX-DR159).
 // [ASSUMPTION: copy] Textos sem frase fixa no EXPERIENCE.md propostos na 2.8, a revisar com UX.
@@ -21,6 +21,9 @@ export const SEND_LINK_LABEL = 'SEND LINK';
 export const REMEMBERED = 'Remembered your password?';
 export const SIGN_IN_LINK = 'Sign in';
 export const BACK_LABEL = 'Back';
+// As falas de Alex na cena do computador (7.4). [ASSUMPTION: copy]
+export const RECOVER_SCENE_LINE = "Forgot your password? It happens. Let's get you back in.";
+export const SENT_SCENE_LINE = 'Check your inbox. The link is on its way!';
 export const SENT_TITLE = 'Check your email';
 export const sentBody = (email: string) =>
   `If ${email} has an account with a confirmed email, we sent a link to create a new password. It works for 1 hour and may take a few minutes to arrive.`;
@@ -105,6 +108,7 @@ export default function RecoverPassword() {
     return (
       <FormFrame
         testID="recover-sent"
+        scene={{ line: SENT_SCENE_LINE }}
         footer={
           <>
             {failureText}
@@ -135,6 +139,7 @@ export default function RecoverPassword() {
   return (
     <FormFrame
       testID="recover-form"
+      scene={{ line: RECOVER_SCENE_LINE, onBack: leave, backDisabled: sending, backLabel: BACK_LABEL }}
       footer={
         <>
           {failureText}
@@ -151,9 +156,6 @@ export default function RecoverPassword() {
         </>
       }
     >
-      <View style={styles.top}>
-        <TextLink label={BACK_LABEL} small disabled={sending} onPress={leave} />
-      </View>
       <Text style={styles.title} accessibilityRole="header">
         {RECOVER_TITLE}
       </Text>
@@ -182,7 +184,6 @@ export default function RecoverPassword() {
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', marginLeft: -spacing[3] },
   title: { ...typography.h1, color: color.ink },
   body: { ...typography.body, color: color.mutedStrong },
   failureText: { ...typography.bodyStrong, color: color.redDk, textAlign: 'center' },

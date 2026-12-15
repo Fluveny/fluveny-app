@@ -262,6 +262,14 @@ export const layout = {
   endCardAlex: 120,
   /** A Expressão Útil no computador: diálogo central até 480. */
   dialogMax: 480,
+  /**
+   * Formulários e mensagens no computador (7.4, `SceneSplit`): o painel à direita
+   * da cena do quarto e o recuo dentro dele.
+   */
+  scenePanel: 480,
+  scenePanelPadding: 36,
+  /** O balão de Alex sobre a cena do `SceneSplit` [ASSUMPTION: 380, como no mock]. */
+  sceneBubbleMax: 380,
 } as const;
 
 /**

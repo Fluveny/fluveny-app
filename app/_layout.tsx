@@ -12,7 +12,7 @@ import { useSessionExpiry } from '../src/auth/sessionEnd';
 import { useCachedStudent } from '../src/auth/student';
 import { ColdStartScreen, isNoResponse } from '../src/ColdStartScreen';
 import { isLegalPath } from '../src/legal/paths';
-import { isPlayerSurfacePath, isPublicPagePath, isStudentShellPath } from '../src/navigation/home';
+import { isPlayerSurfacePath, isPublicPagePath, isSceneSplitPath, isStudentShellPath } from '../src/navigation/home';
 import { isPanelPath } from '../src/staff/paths';
 import { captureError, initSentry, wrapRoot } from '../src/observability/sentry';
 import { clearReloadMark } from './atualize';
@@ -135,10 +135,14 @@ function SplashGate() {
   const meta = useMeta(!publicPage);
   const [timedOut, setTimedOut] = useState(false);
   const [phase, setPhase] = useState<StartPhase>('splash');
-  // Largura total do Aluno no computador: a casca (7.1) e o player, o convite e a pesquisa (7.2, com
-  // ou sem sessão), que montam o próprio layout. Na partida a frio, a tela azul fica no cartão central.
-  const wideStudent =
-    phase !== 'cold' && desktop && (isStudentShellPath(pathname, signedIn) || isPlayerSurfacePath(pathname));
+  // Largura total no computador para as telas que montam o próprio layout: a casca do Aluno (7.1), o
+  // player, o convite e a pesquisa (7.2, com ou sem sessão) e os formulários e mensagens do
+  // `SceneSplit` (7.4), inclusive o Definir senha da equipe. Na partida a frio, a tela azul fica no
+  // cartão central.
+  const wideDesktop =
+    phase !== 'cold' &&
+    desktop &&
+    (isStudentShellPath(pathname, signedIn) || isPlayerSurfacePath(pathname) || isSceneSplitPath(pathname));
   // "Respondeu": chegou o /meta ou um erro do servidor. Sem resposta ainda: pendente ou NETWORK_ERROR.
   const answered = meta.isSuccess || (meta.isError && !isNoResponse(meta.error));
 
@@ -169,12 +173,12 @@ function SplashGate() {
 
   if (!visible) return null;
 
-  // A coluna de 440 px vale fora do Painel, da página pública, da casca do Aluno no
-  // computador e do player com as telas de fim no computador; neles (4.2, 6.1, 7.1, 7.2),
-  // a largura toda. No computador, a coluna vira o cartão central (`Column`). Só o estilo
+  // A coluna de 440 px vale fora do Painel, da página pública e, no computador, da casca do
+  // Aluno, do player com as telas de fim e dos formulários e mensagens; neles (4.2, 6.1, 7.1,
+  // 7.2, 7.4), a largura toda. No computador, a coluna vira o cartão central (`Column`). Só o estilo
   // muda: a pilha não remonta.
   return (
-    <Column wide={isPanelPath(pathname) || publicPage || wideStudent}>
+    <Column wide={isPanelPath(pathname) || publicPage || wideDesktop}>
       {phase === 'cold' ? <ColdStartScreen /> : <RootStack />}
     </Column>
   );

@@ -18,7 +18,7 @@ import {
 } from '../../src/auth/passwordSetup';
 import { passwordOk } from '../../src/auth/signupForm';
 import { PANEL_FORGOT_PASSWORD, PANEL_SIGN_IN, STAFF_QUERY_KEY } from '../../src/staff/paths';
-import { Button, Logo, TextField, TextLink } from '../../src/ui';
+import { Button, Logo, TextField, TextLink, useDesktopLayout } from '../../src/ui';
 import { color, spacing, typography } from '../../src/ui/tokens';
 import { useDocumentLang } from '../../src/ui/useDocumentLang';
 
@@ -39,6 +39,13 @@ export const INVALID_RESET_BODY = 'Peça um novo link em Esqueci a senha.';
 export const FORGOT_LINK = 'Esqueci a senha';
 /** O botão do sucesso, nos dois modos (4.2, decisão de 04/12): leva a Entrar no Painel. */
 export const SIGN_IN_LABEL = 'ENTRAR';
+// As falas de Alex na cena do computador (7.4), em pt-BR como a página. [ASSUMPTION: copy]
+export const SETUP_SCENE_LINE = 'Boas-vindas à equipe! Crie sua senha para entrar no painel.';
+/** No modo de redefinição (`tipo=redefinicao`, 4.2). [ASSUMPTION: copy] */
+export const RESET_SCENE_LINE = 'Vamos criar uma senha nova para você entrar no painel.';
+export const DONE_SCENE_LINE = 'Tudo pronto!';
+/** O link inválido: a fala do link que não deu certo, em pt-BR. [ASSUMPTION: copy] */
+export const INVALID_SCENE_LINE = 'Hmm, esse link não funcionou. Vamos tentar de novo.';
 
 // [ASSUMPTION: copy] Os erros do envio, por `code`, propostos na 4.1: o catálogo do App (`messageFor`) é
 // em inglês, do Aluno. São os mesmos textos do catálogo do Painel (`src/staff/errors.ts`, 4.2), repetidos
@@ -85,6 +92,8 @@ export default function SetUpPassword() {
   const navigation = useNavigation();
   const router = useRouter();
   const client = useQueryClient();
+  // No computador, o logo fica no topo do `SceneSplit` (7.4): o de dentro sai.
+  const desktop = useDesktopLayout();
   const fromUrl = firstOf(params.token);
   const modeFromUrl: SetupMode = firstOf(params.tipo) === RESET_MODE_PARAM ? 'redefinicao' : 'definicao';
   // A URL vence a memória; sem token na URL (já tirado, e o remonte), vale o guardado.
@@ -158,10 +167,16 @@ export default function SetUpPassword() {
   if (phase !== 'form') {
     const done = phase === 'done';
     return (
-      <FormFrame testID={done ? 'setup-done' : 'setup-invalid'} footer={null}>
-        <View style={styles.logo}>
-          <Logo width={160} />
-        </View>
+      <FormFrame
+        testID={done ? 'setup-done' : 'setup-invalid'}
+        footer={null}
+        scene={{ line: done ? DONE_SCENE_LINE : INVALID_SCENE_LINE }}
+      >
+        {desktop ? null : (
+          <View style={styles.logo}>
+            <Logo width={160} />
+          </View>
+        )}
         <Text style={styles.title} accessibilityRole="header">
           {done ? DONE_TITLE : INVALID_TITLE}
         </Text>
@@ -183,6 +198,7 @@ export default function SetUpPassword() {
   return (
     <FormFrame
       testID="setup-form"
+      scene={{ line: mode === 'redefinicao' ? RESET_SCENE_LINE : SETUP_SCENE_LINE }}
       footer={
         <>
           {failure ? (
@@ -199,9 +215,11 @@ export default function SetUpPassword() {
         </>
       }
     >
-      <View style={styles.logo}>
-        <Logo width={160} />
-      </View>
+      {desktop ? null : (
+        <View style={styles.logo}>
+          <Logo width={160} />
+        </View>
+      )}
       <Text style={styles.title} accessibilityRole="header">
         {SETUP_TITLE}
       </Text>

@@ -3,7 +3,7 @@
 // nativo, `/` só redireciona para a casa. Todo "voltar ao início" usa `HOME_PATH`.
 import { Platform } from 'react-native';
 
-import { ACCOUNT_PATH } from '../auth/accountPaths';
+import { ACCOUNT_PATH, CONFIRM_EMAIL_CHANGE_PATH } from '../auth/accountPaths';
 import { BADGES_ROUTE } from '../badges/paths';
 import { PLAYER_PATH } from '../player/playerRoute';
 import { SURVEY_PATH } from '../survey/paths';
@@ -37,6 +37,34 @@ export function isStudentShellPath(pathname: string, signedIn: boolean): boolean
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   if (path === BADGES_ROUTE || path === ACCOUNT_PATH) return true;
   return signedIn && path === HOME_PATH;
+}
+
+/**
+ * As telas de formulário e de mensagem que, no computador, ficam no `SceneSplit`
+ * (7.4): cadastro, Entrar, as senhas, as confirmações de e-mail, Atualize e Em
+ * breve. Os caminhos de Entrar (`SIGN_IN_PATH`) e de Esqueci a senha
+ * (`RECOVER_PASSWORD_SCREEN`) moram em módulos que já importam este (ciclo); o
+ * `desktop-split.test.tsx` confere que são os mesmos.
+ */
+export const SCENE_SPLIT_PATHS: readonly string[] = [
+  '/cadastro',
+  '/entrar',
+  '/recuperar-senha',
+  '/redefinir-senha',
+  '/definir-senha',
+  '/confirmar-email',
+  CONFIRM_EMAIL_CHANGE_PATH,
+  '/atualize',
+  '/em-breve',
+];
+
+/**
+ * A rota é de formulário ou mensagem (7.4): no computador, em largura total, com
+ * a cena ao lado do painel (`SceneSplit`), com ou sem sessão.
+ */
+export function isSceneSplitPath(pathname: string): boolean {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  return SCENE_SPLIT_PATHS.includes(path);
 }
 
 /**

@@ -23,7 +23,7 @@ import { SIGN_IN_PATH } from '../../src/auth/sessionEnd';
 import { savePronouns, signUp, type PronounSet } from '../../src/auth/student';
 import { PRIVACY_LINK, PRIVACY_PATH, TERMS_LINK, TERMS_PATH } from '../../src/legal/paths';
 import { PRIVACY_VERSION, TERMS_VERSION } from '../../src/legal/versions';
-import { Button, Card, Checkbox, TextField, TextLink } from '../../src/ui';
+import { Button, Card, Checkbox, TextField, TextLink, useDesktopLayout, visuallyHidden } from '../../src/ui';
 import { color, spacing, typography } from '../../src/ui/tokens';
 import { useVisitor } from '../../src/visitor/useVisitor';
 import { HOME_PATH } from '../../src/navigation/home';
@@ -47,6 +47,8 @@ export const SIGN_IN_LINK = 'Sign in';
 export const RECOVER_LINK = 'Reset password';
 
 export const PRONOUNS_TITLE = 'In the stories, Alex refers to you as…';
+/** A fala de Alex na cena do computador (7.4). [ASSUMPTION: copy] */
+export const SIGNUP_SCENE_LINE = 'Create an account to save your progress and go on to Stage 2.';
 export const PRONOUNS_CONTINUE = 'CONTINUE';
 export const PRONOUNS_LATER = 'Choose later';
 /** Os Conjuntos de pronomes, com um exemplo de frase de cada um (o conteúdo do curso é em inglês). */
@@ -137,6 +139,7 @@ function SignUpForm({ fromInvite, onCreated }: { fromInvite: boolean; onCreated:
   return (
     <Frame
       testID="signup-form"
+      scene={{ line: SIGNUP_SCENE_LINE, onBack: leave, backLabel: BACK_LABEL }}
       footer={
         <>
           {failureText ? (
@@ -163,9 +166,6 @@ function SignUpForm({ fromInvite, onCreated }: { fromInvite: boolean; onCreated:
         </>
       }
     >
-      <View style={styles.top}>
-        <TextLink label={BACK_LABEL} small onPress={leave} />
-      </View>
       <Text style={styles.title} accessibilityRole="header">
         {SIGNUP_TITLE}
       </Text>
@@ -253,6 +253,7 @@ function SignUpForm({ fromInvite, onCreated }: { fromInvite: boolean; onCreated:
 function PronounStep() {
   const router = useRouter();
   const client = useQueryClient();
+  const desktop = useDesktopLayout();
   const [choice, setChoice] = useState<PronounSet | null>(null);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -275,6 +276,8 @@ function PronounStep() {
   return (
     <Frame
       testID="signup-pronouns"
+      // A pergunta vira a fala de Alex na cena; no painel, o título fica só para o leitor de tela (7.4).
+      scene={{ line: PRONOUNS_TITLE }}
       footer={
         <>
           {failure ? (
@@ -294,7 +297,7 @@ function PronounStep() {
         </>
       }
     >
-      <Text style={styles.title} accessibilityRole="header">
+      <Text style={[styles.title, desktop ? visuallyHidden : null]} accessibilityRole="header">
         {PRONOUNS_TITLE}
       </Text>
       {PRONOUN_OPTIONS.map((option) => (
@@ -318,7 +321,6 @@ function PronounStep() {
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', marginLeft: -spacing[3] },
   title: { ...typography.h1, color: color.ink },
   inviteText: { ...typography.bodyStrong, color: color.ink },
   accept: { gap: spacing[1] },

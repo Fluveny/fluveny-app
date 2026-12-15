@@ -209,6 +209,10 @@ Peças da Fala (1.15).
 
 As telas de fim no computador (7.2: Resumo do Estágio, conclusão da Unidade, convite, pesquisa): cartão central até 560 sobre `canvas`, margens de 32, cantos `xl`, borda em `line`, com o fundo da tela (`background`). Com `alex`, Alex `cheer` de 120 no topo, decorativo, para a tela que não tem um. Abaixo de 960 px e no Android, só os filhos, com a mesma árvore.
 
+### `SceneSplit`
+
+Formulários e mensagens no computador (7.4; DESIGN.md, "Formulários e mensagens"): o logo (e o voltar, com `back`, um `TextLink`) no topo e, abaixo, até 1100 com margens de 40, a cena do quarto (`SceneFrame fill`) com Alex na `pose` (`wave`; `cheer` no sucesso) e o balão com a `line` (até 380; sem `line`, sem balão) à esquerda, e o painel de 480 (`layout.scenePanel`, `card`, cantos `xl`, sombra sólida) à direita. A cena e o balão são decorativos: fora do leitor e do foco (`aria-hidden`). O painel não tem recuo: a tela põe `layout.scenePanelPadding` (36) no próprio `ScrollView` e no rodapé, para a rolagem ir até a borda. Abaixo de 960 px e no Android, só os filhos, com a mesma árvore. O `FormFrame` (prop `scene`) já o usa; a tela de mensagem o põe dentro do `SafeAreaView` e esconde o próprio Alex no computador (um só Alex na tela). A rota entra no `SCENE_SPLIT_PATHS` (`src/navigation/home.ts`) para a coluna ficar em largura total.
+
 ### `Kbd`
 
 A tecla da dica de teclado (7.3; DESIGN.md, "Dica de teclado"): fundo `surface`, borda de 2 em `line-dk` com 4 embaixo, raio 8, texto em 800 de 12. É um `Text`, para ir dentro da frase da dica ("Press <Kbd>Enter</Kbd> to continue where you stopped."). Só no layout de computador (`useDesktopLayout`): no Android não há atalho nem dica. As dicas ficam na navegação lateral (na tela inicial), sob o microfone da Fala e no rodapé do player. Copy das dicas `[ASSUMPTION: copy]`, do mock.

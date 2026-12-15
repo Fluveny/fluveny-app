@@ -227,18 +227,27 @@ describe('casca de computador e tela inicial (7.1)', () => {
     expect(columnStyle().maxWidth).toBe('100%');
   });
 
-  it.each([
-    ['/app', WELCOME_TITLE],
-    ['/entrar', SIGN_IN_TITLE],
-    ['/cadastro', SIGNUP_TITLE],
-    ['/recuperar-senha', RECOVER_TITLE],
-  ])('visitante no computador, %s: num cartão central de 440, sem a lateral', async (url, title) => {
-    await open(url);
-    expect(await screen.findByText(title)).toBeTruthy();
+  it('visitante no computador, /app: num cartão central de 440, sem a lateral', async () => {
+    await open('/app');
+    expect(await screen.findByText(WELCOME_TITLE)).toBeTruthy();
     const style = columnStyle();
     expect(style.maxWidth).toBe(layout.columnMax);
     expect(style.borderRadius).toBe(rounded.xl);
     expect(style.marginVertical).toBe(layout.desktopMarginTop);
+    expect(screen.queryByTestId('student-nav')).toBeNull();
+  });
+
+  // Desde a 7.4, os formulários saem do cartão central: largura total, com a cena e o painel (`SceneSplit`).
+  it.each([
+    ['/entrar', SIGN_IN_TITLE],
+    ['/cadastro', SIGNUP_TITLE],
+    ['/recuperar-senha', RECOVER_TITLE],
+  ])('visitante no computador, %s: no SceneSplit, sem a lateral', async (url, title) => {
+    await open(url);
+    expect(await screen.findByText(title)).toBeTruthy();
+    expect(columnStyle().maxWidth).toBe('100%');
+    expect(within(screen.getByTestId('scene-split-panel')).getByText(title)).toBeTruthy();
+    expect(screen.getByTestId('scene-split-scene', { includeHiddenElements: true }).props['aria-hidden']).toBe(true);
     expect(screen.queryByTestId('student-nav')).toBeNull();
   });
 

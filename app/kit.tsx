@@ -28,6 +28,7 @@ import {
   NoticeSheet,
   ProgressBar,
   SceneFrame,
+  SceneSplit,
   SCENES,
   SpeechBubble,
   StatusBanner,
@@ -179,6 +180,26 @@ function KitCatalog() {
           ))}
           <SpeechBubble avatar="listen">Go ahead, I&apos;m listening!</SpeechBubble>
           <SpeechBubble avatar="wave">Nice to meet you! Where are you from?</SpeechBubble>
+        </Section>
+
+        <Section title="FORMULÁRIO COM CENA (SceneSplit)">
+          <Text style={styles.body}>
+            No computador (web, 960 px ou mais): logo e voltar no topo, a cena com o balão e o painel de 480. Fora dele,
+            só o conteúdo.
+          </Text>
+          <View style={styles.split} testID="kit-scene-split">
+            <SceneSplit
+              line="Create an account to save your progress and go on to Stage 2."
+              back={{ label: 'Back', onPress: () => {} }}
+              testID="kit-scene-split-sample"
+            >
+              <View style={styles.splitPanel}>
+                <Text style={styles.h1}>Create your account</Text>
+                <TextField label="Email" value="" onChangeText={() => {}} />
+                <Button label="CREATE ACCOUNT" onPress={() => {}} fullWidth />
+              </View>
+            </SceneSplit>
+          </View>
         </Section>
 
         <Section title="ALEX">
@@ -471,4 +492,7 @@ const styles = StyleSheet.create({
   confetti: { height: size.confettiFall / 2, backgroundColor: color.surface },
   // A cena tem o recuo próprio de 14 dp: sai da margem da tela.
   bleed: { marginHorizontal: -spacing.screenX },
+  // A amostra do `SceneSplit` numa caixa de altura fixa (a peça ocupa a altura do pai).
+  split: { height: 560, overflow: 'hidden', marginHorizontal: -spacing.screenX },
+  splitPanel: { flex: 1, gap: spacing[4], padding: spacing.screenX, justifyContent: 'center' },
 });

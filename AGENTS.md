@@ -38,7 +38,7 @@ App do Fluveny: um único projeto Expo (SDK 58, Expo Router, TypeScript ~6.0) pa
 
 ## Kit de UI
 
-- Telas usam as peças de `src/ui` (importe de `src/ui/index.ts`): `Button`, `Card`, `WordChip`, `XpChip`, `ProgressBar`, `ModeTag`, `SpeechBubble`, `SceneFrame`, `AlexAvatar`, `AvatarPortrait`, `TextField`, `Checkbox`, `ChoiceCard`, `TrueFalseRow`, `MatchCard`, `GapSlot`, `StatusBanner`, `ExpressionCard`, `ExpressionSheet`, `MicButton`, `TextLink`, `NoticeSheet`, `Confetti`, `BadgeToast`, `StudentShell`, `EndCard`, `Kbd`. Nada de estilo de botão, cartão ou chip solto numa tela nem `Pressable` com `solid()`/`sunk()` à mão; peça nova do kit usa `Pressable3D`. Regras, variantes e copy em `src/ui/README.md`; catálogo em `/kit` (só com `__DEV__`).
+- Telas usam as peças de `src/ui` (importe de `src/ui/index.ts`): `Button`, `Card`, `WordChip`, `XpChip`, `ProgressBar`, `ModeTag`, `SpeechBubble`, `SceneFrame`, `AlexAvatar`, `AvatarPortrait`, `TextField`, `Checkbox`, `ChoiceCard`, `TrueFalseRow`, `MatchCard`, `GapSlot`, `StatusBanner`, `ExpressionCard`, `ExpressionSheet`, `MicButton`, `TextLink`, `NoticeSheet`, `Confetti`, `BadgeToast`, `StudentShell`, `EndCard`, `SceneSplit`, `Kbd`. Nada de estilo de botão, cartão ou chip solto numa tela nem `Pressable` com `solid()`/`sunk()` à mão; peça nova do kit usa `Pressable3D`. Regras, variantes e copy em `src/ui/README.md`; catálogo em `/kit` (só com `__DEV__`).
 
 ## Build do EAS só sob pedido
 
@@ -109,7 +109,7 @@ App do Fluveny: um único projeto Expo (SDK 58, Expo Router, TypeScript ~6.0) pa
 
 - `useDesktopLayout()` (`src/ui/layout.ts`, no barrel): `Platform.OS === 'web'` e janela de pelo menos `layout.desktopMin` (960). `isDesktopWidth(width)` é o mesmo limite sem a plataforma. Abaixo de 960 e no Android, nada muda. Tudo do épico 7 é `[ASSUMPTION]` até a Q17.
 - Trocar de layout nunca remonta a pilha nem a tela: o `Column` só troca de estilo (no computador e sem `wide`, cartão central de 440 com borda `line`, raio `xl` e margem de 32), e as telas mantêm os filhos na mesma posição da árvore (a faixa do e-mail, a pesquisa e as consultas do painel sobrevivem ao redimensionar).
-- `SplashGate` (`app/_layout.tsx`): `wide` também com `useDesktopLayout()` e `isStudentShellPath(pathname, Aluno no cache)` (`src/navigation/home.ts`): `/badges` e `/conta` sempre, `/app` só com o Aluno no cache (`useCachedStudent`). O Visitante e os formulários ficam no cartão central.
+- `SplashGate` (`app/_layout.tsx`): `wide` também com `useDesktopLayout()` e `isStudentShellPath(pathname, Aluno no cache)` (`src/navigation/home.ts`): `/badges` e `/conta` sempre, `/app` só com o Aluno no cache (`useCachedStudent`). A boas-vindas do Visitante fica no cartão central; os formulários e mensagens, desde a 7.4, no `SceneSplit` (seção abaixo).
 - `StudentShell` (kit, `src/ui/StudentShell.tsx`): no computador, a navegação lateral de 264 px (logo, HOME, BADGES, ACCOUNT, `Pressable3D` com `ariaCurrent="page"` no atual) e o conteúdo; fora, só os filhos. A navegação: da HOME, `navigate`; para a HOME, `dismissTo(HOME_PATH)`; entre BADGES e ACCOUNT, `replace`. A largura do conteúdo vem do `maxWidth` da casca pelo `useShellContentStyle()`, que a tela soma ao `contentContainerStyle` do próprio `ScrollView` (`null` fora do computador). Painel até `layout.desktopContentMax` (1100); Badges e Conta até `layout.desktopPageMax` (560), inclusive carregando e erro.
 - Tela inicial (`StudentDashboard`): no computador, sem o ícone da Conta; cabeçalho em cartão azul com o quarto e Alex `wave` decorativos; colunas 2:1 que quebram linha (Unidade, pesquisa, STAGES e os Cartões de Estágio em 2 colunas | os 4 números, LATEST BADGE, as Unidades em breve com `Card dashed`). O LATEST BADGE é o maior `earnedAt` (`latestBadge`) de `GET /students/me/badges`, pedido só com `badgeCount > 0` e só no computador (`useBadges(enabled)`); sem dados, o cartão some. Um só `h1`.
 - Logo: o id do degradê é único por instância (`useId`); no web a tela de baixo da pilha fica no DOM, e um id repetido apagava o wordmark da navegação lateral.
@@ -122,6 +122,13 @@ App do Fluveny: um único projeto Expo (SDK 58, Expo Router, TypeScript ~6.0) pa
 - Um Tipo com cena lê `useDesktopScene()` (`src/player/desktopScene.ts`). Se não for nulo, chama `report({scene, pose})` num efeito, não desenha o próprio `SceneFrame` e mantém o que tem estado na mesma posição da árvore. Contrato no `src/ui/README.md`.
 - Folhas no computador são diálogos de `layout.dialogMax` (480): `SheetModal dialog`, `ExpressionSheet` e `NoticeSheet`. As telas de fim (Resumo, Unidade concluída, convite, pesquisa) ficam no `EndCard` (560, Alex `cheer`).
 - Testes: `src/__tests__/desktop-player.test.tsx`.
+
+## Formulários e mensagens no computador (7.4)
+
+- `SceneSplit` (kit): no computador, logo e voltar no topo, a cena do quarto com Alex e o balão à esquerda (decorativos, `aria-hidden`) e o painel de 480 à direita; fora, só os filhos, na mesma posição da árvore. As rotas ficam em `SCENE_SPLIT_PATHS`/`isSceneSplitPath` (`src/navigation/home.ts`), somadas ao `wide` do `SplashGate`, fora da partida a frio.
+- Formulários: `FormFrame scene={{line, pose?, onBack?, backDisabled?, backLabel?}}`. O voltar da tela vai pelo `scene.onBack` (o `FormFrame` o desenha no alto do conteúdo no celular e no topo no computador, com o mesmo handler); a tela não desenha o seu. Sem `scene` (a `/pesquisa`), nada muda.
+- Mensagens (`/confirmar-email`, `/confirmar-novo-email`, `/em-breve`, `/atualize`): o conteúdo dentro do `SceneSplit` (carregando, sem balão); no computador, sem o Alex de dentro (o da cena, `cheer` no sucesso) e com o recuo de `layout.scenePanelPadding`. O `/atualize` importa o kit peça por peça (fica no chunk do `_layout`).
+- No passo dos pronomes, a pergunta é a fala do balão; no computador, o `h1` do painel fica só para o leitor de tela (`visuallyHidden`, de `src/ui/a11y.ts`). No `/definir-senha`, o logo de dentro sai no computador. Falas `[ASSUMPTION: copy]`, constantes `*_SCENE_LINE` junto de cada tela; as do link inválido e do erro, comuns às telas de link, em `src/auth/sceneLines.ts`. Com o foco no voltar, cruzar os 960 px leva o foco ao voltar do outro layout (`FormFrame`). Testes: `src/__tests__/desktop-split.test.tsx`.
 
 ## Teclado no web (7.3)
 

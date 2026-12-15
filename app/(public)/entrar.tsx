@@ -35,6 +35,8 @@ export const SESSION_ENDED = 'Your session ended. Sign in again.';
  * [ASSUMPTION: copy] Texto proposto na 2.8, a revisar com UX.
  */
 export const PASSWORD_CHANGED = 'Password changed. Sign in with your new password.';
+/** A fala de Alex na cena do computador (7.4). [ASSUMPTION: copy] */
+export const SIGN_IN_SCENE_LINE = 'Welcome back! Sign in to continue where you stopped.';
 const SIGN_UP_PATH = '/cadastro';
 
 /** O limite do contrato (`LoginRequest`). */
@@ -112,6 +114,7 @@ export default function SignIn() {
   return (
     <FormFrame
       testID="signin-form"
+      scene={{ line: SIGN_IN_SCENE_LINE, onBack: leave, backDisabled: sending, backLabel: BACK_LABEL }}
       footer={
         <>
           {failure ? (
@@ -137,9 +140,6 @@ export default function SignIn() {
         </>
       }
     >
-      <View style={styles.top}>
-        <TextLink label={BACK_LABEL} small disabled={sending} onPress={leave} />
-      </View>
       <Text style={styles.title} accessibilityRole="header">
         {SIGN_IN_TITLE}
       </Text>
@@ -222,7 +222,6 @@ export default function SignIn() {
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', marginLeft: -spacing[3] },
   title: { ...typography.h1, color: color.ink },
   password: { gap: spacing[1] },
   forgot: { flexDirection: 'row', justifyContent: 'flex-end', marginRight: -spacing[3] },

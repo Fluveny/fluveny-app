@@ -15,9 +15,10 @@ import {
   rememberedChangeToken,
   type EmailChangeOutcome,
 } from '../../src/auth/emailChange';
-import { Alex, AlexWave, Button } from '../../src/ui';
-import { color, size, spacing, typography } from '../../src/ui/tokens';
+import { Alex, AlexWave, Button, SceneSplit, useDesktopLayout } from '../../src/ui';
+import { color, layout, size, spacing, typography } from '../../src/ui/tokens';
 import { HOME_PATH } from '../../src/navigation/home';
+import { LINK_ERROR_SCENE_LINE, LINK_INVALID_SCENE_LINE } from '../../src/auth/sceneLines';
 
 // Copy da troca de e-mail (2.9). [ASSUMPTION: copy] Textos propostos na 2.9, a revisar com UX.
 export const CONFIRMING_TEXT = 'Changing your email…';
@@ -27,6 +28,9 @@ export const INVALID_TITLE = messageFor('EMAIL_CHANGE_LINK_INVALID');
 export const TAKEN_TITLE = 'This email already belongs to another account. Ask for the change again.';
 export const GO_HOME_LABEL = 'GO TO HOME';
 export const RETRY_LABEL = 'TRY AGAIN';
+// As falas de Alex na cena do computador (7.4). [ASSUMPTION: copy]
+export const CHANGED_SCENE_LINE = 'Done! Your new email is all set.';
+export const TAKEN_SCENE_LINE = "That email is already in use. Let's try another one.";
 
 const ALEX_SIZE = 180;
 
@@ -47,6 +51,7 @@ export default function ConfirmEmailChange() {
   const router = useRouter();
   const navigation = useNavigation();
   const client = useQueryClient();
+  const desktop = useDesktopLayout();
   const fromUrl = tokenOf(params.token);
   // A URL vence a memória; sem token na URL (já tirado, e o remonte no meio do envio), vale o guardado.
   // Token maior que o da API é link mexido: a tela do link inválido, sem POST.
@@ -98,40 +103,55 @@ export default function ConfirmEmailChange() {
   if (!outcome) {
     return (
       <SafeAreaView style={styles.screen} testID="confirm-email-change">
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={color.blue} />
-          <Text style={styles.body} accessibilityLiveRegion="polite">
-            {CONFIRMING_TEXT}
-          </Text>
-        </View>
+        <SceneSplit>
+          <View style={[styles.center, desktop ? styles.centerDesktop : null]}>
+            <ActivityIndicator size="large" color={color.blue} />
+            <Text style={styles.body} accessibilityLiveRegion="polite">
+              {CONFIRMING_TEXT}
+            </Text>
+          </View>
+        </SceneSplit>
       </SafeAreaView>
     );
   }
 
+  const changed = outcome.kind === 'changed';
   return (
     <SafeAreaView style={styles.screen} testID="confirm-email-change">
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.grow} />
-        <View style={styles.alex}>
-          {outcome.kind === 'changed' ? <Alex pose="cheer" size={size.stageAlex} /> : <AlexWave size={ALEX_SIZE} />}
+      <SceneSplit line={sceneLineOf(outcome)} pose={changed ? 'cheer' : 'wave'}>
+        <ScrollView contentContainerStyle={[styles.content, desktop ? styles.contentDesktop : null]}>
+          <View style={styles.grow} />
+          {/* No computador, o Alex da cena faz o papel (7.4). */}
+          {desktop ? null : (
+            <View style={styles.alex}>
+              {changed ? <Alex pose="cheer" size={size.stageAlex} /> : <AlexWave size={ALEX_SIZE} />}
+            </View>
+          )}
+          <Text style={styles.title} accessibilityRole="header">
+            {title}
+          </Text>
+          <View style={styles.grow} />
+        </ScrollView>
+        <View style={[styles.footer, desktop ? styles.footerDesktop : null]}>
+          {outcome.kind !== 'error' ? (
+            <Button label={GO_HOME_LABEL} onPress={goHome} fullWidth />
+          ) : (
+            <>
+              <Button label={RETRY_LABEL} onPress={retry} fullWidth />
+              <Button label={GO_HOME_LABEL} variant="ghost" onPress={goHome} fullWidth />
+            </>
+          )}
         </View>
-        <Text style={styles.title} accessibilityRole="header">
-          {title}
-        </Text>
-        <View style={styles.grow} />
-      </ScrollView>
-      <View style={styles.footer}>
-        {outcome.kind !== 'error' ? (
-          <Button label={GO_HOME_LABEL} onPress={goHome} fullWidth />
-        ) : (
-          <>
-            <Button label={RETRY_LABEL} onPress={retry} fullWidth />
-            <Button label={GO_HOME_LABEL} variant="ghost" onPress={goHome} fullWidth />
-          </>
-        )}
-      </View>
+      </SceneSplit>
     </SafeAreaView>
   );
+}
+
+function sceneLineOf(outcome: EmailChangeOutcome): string {
+  if (outcome.kind === 'changed') return CHANGED_SCENE_LINE;
+  if (outcome.kind === 'invalid') return LINK_INVALID_SCENE_LINE;
+  if (outcome.kind === 'taken') return TAKEN_SCENE_LINE;
+  return LINK_ERROR_SCENE_LINE;
 }
 
 function titleOf(outcome: EmailChangeOutcome): string {
@@ -150,4 +170,8 @@ const styles = StyleSheet.create({
   title: { ...typography.h1, color: color.ink, textAlign: 'center' },
   body: { ...typography.body, color: color.mutedStrong, textAlign: 'center' },
   footer: { paddingHorizontal: spacing.screenX, paddingVertical: spacing[3], gap: spacing.half },
+  // No painel do computador (7.4): o recuo de 36 do mock.
+  centerDesktop: { padding: layout.scenePanelPadding },
+  contentDesktop: { paddingHorizontal: layout.scenePanelPadding, paddingTop: layout.scenePanelPadding },
+  footerDesktop: { paddingHorizontal: layout.scenePanelPadding, paddingBottom: layout.scenePanelPadding - spacing[2] },
 });

@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useNavigation, useRouter, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
 
 import { messageFor } from '../../src/api/errors';
 import { FormFrame, useLeave } from '../../src/auth/FormFrame';
@@ -17,9 +17,10 @@ import {
 } from '../../src/auth/passwordReset';
 import { SIGN_IN_PATH } from '../../src/auth/sessionEnd';
 import { PASSWORD_HINT, PASSWORD_PROBLEM, passwordOk } from '../../src/auth/signupForm';
-import { Button, TextField, TextLink } from '../../src/ui';
-import { color, spacing, typography } from '../../src/ui/tokens';
+import { Button, TextField } from '../../src/ui';
+import { color, typography } from '../../src/ui/tokens';
 import { HOME_PATH } from '../../src/navigation/home';
+import { LINK_INVALID_SCENE_LINE } from '../../src/auth/sceneLines';
 
 // Copy de Criar senha nova (2.8; revisão de UX de 23/11, UX-DR99/UX-DR159).
 // [ASSUMPTION: copy] Textos sem frase fixa no EXPERIENCE.md propostos na 2.8, a revisar com UX.
@@ -27,6 +28,8 @@ export const RESET_TITLE = 'Create a new password';
 export const NEW_PASSWORD_FIELD = 'New password';
 export const SAVE_PASSWORD_LABEL = 'SAVE PASSWORD';
 export const BACK_LABEL = 'Back';
+// As falas de Alex na cena do computador (7.4). [ASSUMPTION: copy]
+export const RESET_SCENE_LINE = "Choose a new password and you're all set.";
 export const INVALID_TITLE = "This link doesn't work anymore.";
 export const INVALID_BODY = 'Ask for a new link to create your password.';
 export const NEW_LINK_LABEL = 'GET A NEW LINK';
@@ -125,6 +128,7 @@ export default function ResetPassword() {
     return (
       <FormFrame
         testID="reset-invalid"
+        scene={{ line: LINK_INVALID_SCENE_LINE }}
         footer={
           <>
             <Button label={NEW_LINK_LABEL} onPress={() => leaveTo(RECOVER_PASSWORD_SCREEN)} fullWidth />
@@ -143,6 +147,15 @@ export default function ResetPassword() {
   return (
     <FormFrame
       testID="reset-form"
+      scene={{
+        line: RESET_SCENE_LINE,
+        onBack: () => {
+          forgetResetToken();
+          leave();
+        },
+        backDisabled: sending,
+        backLabel: BACK_LABEL,
+      }}
       footer={
         <>
           {failure ? (
@@ -165,17 +178,6 @@ export default function ResetPassword() {
         </>
       }
     >
-      <View style={styles.top}>
-        <TextLink
-          label={BACK_LABEL}
-          small
-          disabled={sending}
-          onPress={() => {
-            forgetResetToken();
-            leave();
-          }}
-        />
-      </View>
       <Text style={styles.title} accessibilityRole="header">
         {RESET_TITLE}
       </Text>
@@ -202,7 +204,6 @@ export default function ResetPassword() {
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', marginLeft: -spacing[3] },
   title: { ...typography.h1, color: color.ink },
   body: { ...typography.body, color: color.mutedStrong },
   failureText: { ...typography.bodyStrong, color: color.redDk, textAlign: 'center' },

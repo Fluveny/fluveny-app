@@ -1,18 +1,22 @@
 import Constants from 'expo-constants';
 import { useState } from 'react';
-import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import appConfig from '../app.json';
 import { captureError } from '../src/observability/sentry';
 import { AlexWave } from '../src/ui/art/Alex';
 import { Button } from '../src/ui/Button';
-import { color, spacing, typography } from '../src/ui/tokens';
+import { useDesktopLayout } from '../src/ui/layout';
+import { SceneSplit } from '../src/ui/SceneSplit';
+import { color, layout, spacing, typography } from '../src/ui/tokens';
 
 // [ASSUMPTION] Proposta mínima da 1.3 (Decisão 1): texto e forma a revisar com UX.
 export const UPDATE_TITLE = 'A new version of Fluveny is out';
 export const UPDATE_BODY = 'Update the app to pick up where you left off.';
 export const UPDATE_BUTTON = 'UPDATE';
+/** A fala de Alex na cena do computador (7.4). [ASSUMPTION: copy] */
+export const UPDATE_SCENE_LINE = "There's a new version of Fluveny. Let's update!";
 // [ASSUMPTION] Loop 1: o reload no web já foi tentado há pouco (a versão nova ainda não chegou).
 export const UPDATE_PENDING = "We're still publishing the new version. Try again in a few minutes.";
 // [ASSUMPTION] Loop 2: a loja não abriu no Android.
@@ -106,6 +110,7 @@ const NOTICE: Record<Exclude<UpdateResult, 'ok'>, string> = {
 
 /** Tela bloqueante quando a versão do App está abaixo do `minAppVersion` (AD-11). */
 export default function UpdateRequired() {
+  const desktop = useDesktopLayout();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const onPress = async () => {
@@ -118,23 +123,36 @@ export default function UpdateRequired() {
       setBusy(false);
     }
   };
-  return (
-    <SafeAreaView style={styles.screen}>
-      <View style={styles.content}>
-        <AlexWave size={ALEX_SIZE} />
-        <Text style={styles.title} accessibilityRole="header">
-          {UPDATE_TITLE}
+  const message = (
+    <>
+      {/* No computador, o Alex da cena faz o papel (7.4). */}
+      {desktop ? null : <AlexWave size={ALEX_SIZE} />}
+      <Text style={styles.title} accessibilityRole="header">
+        {UPDATE_TITLE}
+      </Text>
+      <Text style={styles.body}>{UPDATE_BODY}</Text>
+      {notice ? (
+        <Text style={styles.body} accessibilityLiveRegion="polite">
+          {notice}
         </Text>
-        <Text style={styles.body}>{UPDATE_BODY}</Text>
-        {notice ? (
-          <Text style={styles.body} accessibilityLiveRegion="polite">
-            {notice}
-          </Text>
-        ) : null}
-      </View>
-      <View style={styles.footer}>
-        <Button label={UPDATE_BUTTON} busy={busy} onPress={onPress} fullWidth />
-      </View>
+      ) : null}
+    </>
+  );
+  return (
+    <SafeAreaView style={[styles.screen, desktop ? styles.screenDesktop : null]}>
+      <SceneSplit line={UPDATE_SCENE_LINE}>
+        {/* No computador, o texto rola dentro do painel (janela baixa): o botão do rodapé fica à vista. */}
+        {desktop ? (
+          <ScrollView style={styles.grow} contentContainerStyle={styles.contentDesktop}>
+            {message}
+          </ScrollView>
+        ) : (
+          <View style={styles.content}>{message}</View>
+        )}
+        <View style={[styles.footer, desktop ? styles.footerDesktop : null]}>
+          <Button label={UPDATE_BUTTON} busy={busy} onPress={onPress} fullWidth />
+        </View>
+      </SceneSplit>
     </SafeAreaView>
   );
 }
@@ -145,4 +163,15 @@ const styles = StyleSheet.create({
   title: { ...typography.h1, color: color.ink, textAlign: 'center' },
   body: { ...typography.body, color: color.mutedStrong, textAlign: 'center' },
   footer: { paddingBottom: spacing[6] },
+  // No computador (7.4), o recuo sai da tela e vai para dentro do painel do `SceneSplit`.
+  screenDesktop: { paddingHorizontal: 0 },
+  grow: { flex: 1 },
+  contentDesktop: {
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing[4],
+    padding: layout.scenePanelPadding,
+  },
+  footerDesktop: { paddingHorizontal: layout.scenePanelPadding, paddingBottom: layout.scenePanelPadding - spacing[2] },
 });

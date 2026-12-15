@@ -1,5 +1,5 @@
 // Kit do App (histórias 1.8 e 1.9). Telas importam daqui; ver README.md.
-export { STATE_LABEL, withState } from './a11y';
+export { STATE_LABEL, visuallyHidden, withState } from './a11y';
 export { AlexAvatar, type AlexAvatarProps } from './AlexAvatar';
 export { Alex, AlexWave, type AlexProps } from './art/Alex';
 export { ALEX_POSES, type AlexPose } from './art/alexSvg';
@@ -78,6 +78,7 @@ export { clampProgress, ProgressBar } from './ProgressBar';
 export { RATING_POINTS, RatingScale, ratingLabel, type RatingPoint, type RatingScaleProps } from './RatingScale';
 export { SheetModal, type SheetModalProps } from './SheetModal';
 export { SceneFrame, sceneHeight, type SceneFrameProps } from './SceneFrame';
+export { SceneSplit, type SceneSplitProps } from './SceneSplit';
 export { SpeechBubble, type SpeechBubbleProps, type SpeechBubbleTail } from './SpeechBubble';
 export {
   NAV_KEYS_AFTER,
