@@ -24,7 +24,7 @@ npx expo start --web         # web em http://localhost:8081
 - Senha dos usuários que os carregadores da API criam: `LOCAL_SEED_PASSWORD=... mise run api`. O compose lê a variável do terminal, não do `.env.local` do Expo.
 - Contas de teste (só com `npx expo start`, nunca no export): botões em Entrar no Painel (`admin@` e `criador@fluveny.local`) e em Entrar do Aluno (`aluno@`, `aluno.sem.pronomes@`, `aluno.atrasado@` e `aluno.desativado@fluveny.local`) preenchem e-mail e senha. A senha vem de `EXPO_PUBLIC_LOCAL_SEED_PASSWORD` no `.env.local`, com o mesmo valor do `LOCAL_SEED_PASSWORD`; sem ela, só o e-mail. Com o mock, só os do Painel, com a senha do mock. Código em `src/dev/accounts.ts`.
 - O banco persiste entre um `up` e outro; `mise run api:down` derruba tudo e apaga o banco. Para recarregar os dados com a API no ar: `curl -X POST localhost:8080/local/reset`.
-- A API local libera a CORS para `http://localhost:8081` (1.22). Para outra origem: `FLUVENY_WEB_ORIGINS=http://localhost:8081,http://localhost:8082 mise run api` (separadas por vírgula). Num celular, use `localhost` pelo `adb reverse` (abaixo), não o IP da máquina: fora de contexto seguro (HTTPS ou `localhost`), o `crypto.randomUUID` e o microfone não funcionam e o App quebra.
+- A API local libera a CORS para `http://localhost:8081` e `http://localhost:8085` (o preview do workspace) (1.22). Para outra origem: `FLUVENY_WEB_ORIGINS=http://localhost:8081,http://localhost:8082 mise run api` (separadas por vírgula). Num celular, use `localhost` pelo `adb reverse` (abaixo), não o IP da máquina: fora de contexto seguro (HTTPS ou `localhost`), o `crypto.randomUUID` e o microfone não funcionam e o App quebra.
 
 ### Sem a API (mock)
 
