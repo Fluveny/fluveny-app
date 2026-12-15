@@ -337,7 +337,8 @@ export default function PublicPage() {
                 {BAND_TITLE}
               </Text>
             </View>
-            {tryButton}
+            {/* Embrulhado: o Button sem fullWidth tem alignSelf flex-start, que o subiria na linha. */}
+            <View>{tryButton}</View>
           </Container>
         </View>
 
