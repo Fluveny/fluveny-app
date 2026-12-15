@@ -75,8 +75,11 @@ export type Pressable3DProps = {
   accessibilityLabel: string;
   accessibilityHint?: string;
   accessibilityState?: AccessibilityState;
-  /** A página atual numa navegação (`aria-current="page"` no web; a navegação lateral, 7.1). */
-  ariaCurrent?: 'page';
+  /**
+   * O item atual numa navegação (`aria-current` no web): `page` na navegação
+   * lateral (7.1); `location` no índice da política e dos termos (7.6).
+   */
+  ariaCurrent?: 'page' | 'location';
   /**
    * Atributos `data-*` a mais no web (o `dataSet` do react-native-web), somados
    * ao do anel de foco: a marca `keyPass` da camada de teclado do player (7.3).

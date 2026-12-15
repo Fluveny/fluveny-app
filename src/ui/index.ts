@@ -79,6 +79,7 @@ export { RATING_POINTS, RatingScale, ratingLabel, type RatingPoint, type RatingS
 export { SheetModal, type SheetModalProps } from './SheetModal';
 export { SceneFrame, sceneHeight, type SceneFrameProps } from './SceneFrame';
 export { SceneSplit, type SceneSplitProps } from './SceneSplit';
+export { SectionIndex, type SectionIndexProps } from './SectionIndex';
 export { SpeechBubble, type SpeechBubbleProps, type SpeechBubbleTail } from './SpeechBubble';
 export {
   NAV_KEYS_AFTER,

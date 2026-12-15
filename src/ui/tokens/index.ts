@@ -272,6 +272,14 @@ export const layout = {
   scenePanelPadding: 36,
   /** O balão de Alex sobre a cena do `SceneSplit` [ASSUMPTION: 380, como no mock]. */
   sceneBubbleMax: 380,
+  /**
+   * Política e termos no computador (7.6; DESIGN.md, "Política e termos"): o índice
+   * das seções à esquerda, fixo ao rolar, e o cartão do texto à direita, até 760.
+   */
+  legalIndex: 260,
+  readingMax: 760,
+  /** O recuo dentro do cartão do texto [ASSUMPTION: 40]. */
+  readingPadding: 40,
 } as const;
 
 /**
@@ -322,6 +330,15 @@ export const landingType = {
   section: type(900, 36, 42, -0.6),
   /** Texto do hero [ASSUMPTION: 19/30, peso 600, como no mock]. */
   lead: type(600, 19, 30),
+} as const satisfies Record<string, TextStyle>;
+
+/**
+ * Tipos só do layout de computador que o DESIGN.md dá fora da escala de
+ * `typography` (que espelha o `design.yaml`).
+ */
+export const desktopType = {
+  /** O corpo da política e dos termos (7.6): 17/28 [ASSUMPTION: peso 600, o da `typography.reading`]. */
+  reading: type(600, 17, 28),
 } as const satisfies Record<string, TextStyle>;
 
 export { solid, sunk, type SolidStyle } from './shadow';

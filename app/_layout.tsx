@@ -135,12 +135,15 @@ function SplashGate() {
   const [phase, setPhase] = useState<StartPhase>('splash');
   // Largura total no computador para as telas que montam o próprio layout: a casca do Aluno (7.1), a
   // casa do App com ou sem sessão (a boas-vindas do Visitante, 7.5), o player, o convite e a pesquisa
-  // (7.2, com ou sem sessão) e os formulários e mensagens do `SceneSplit` (7.4), inclusive o Definir
-  // senha da equipe. Na partida a frio, a tela azul fica no cartão central.
+  // (7.2, com ou sem sessão), os formulários e mensagens do `SceneSplit` (7.4), inclusive o Definir
+  // senha da equipe, e a política e os termos (7.6, a página de leitura). Na partida a frio, a tela azul fica no cartão central.
   const wideDesktop =
     phase !== 'cold' &&
     desktop &&
-    (isStudentShellPath(pathname) || isPlayerSurfacePath(pathname) || isSceneSplitPath(pathname));
+    (isStudentShellPath(pathname) ||
+      isPlayerSurfacePath(pathname) ||
+      isSceneSplitPath(pathname) ||
+      isLegalPath(pathname));
   // "Respondeu": chegou o /meta ou um erro do servidor. Sem resposta ainda: pendente ou NETWORK_ERROR.
   const answered = meta.isSuccess || (meta.isError && !isNoResponse(meta.error));
 

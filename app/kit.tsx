@@ -30,6 +30,7 @@ import {
   SceneFrame,
   SceneSplit,
   SCENES,
+  SectionIndex,
   SpeechBubble,
   StatusBanner,
   Checkbox,
@@ -106,6 +107,7 @@ function KitCatalog() {
   const [confetti, setConfetti] = useState(0);
   const [toast, setToast] = useState(0);
   const [accepted, setAccepted] = useState(false);
+  const [section, setSection] = useState(0);
   const progress = PROGRESS_STEPS[step % PROGRESS_STEPS.length] ?? 0;
 
   return (
@@ -200,6 +202,16 @@ function KitCatalog() {
               </View>
             </SceneSplit>
           </View>
+        </Section>
+
+        <Section title="ÍNDICE DE SEÇÕES (SectionIndex)">
+          <SectionIndex
+            label="Sections"
+            items={['Sobre esta política', 'O que fica no seu aparelho', 'Seus direitos']}
+            current={section}
+            onSelect={setSection}
+            testID="kit-section-index"
+          />
         </Section>
 
         <Section title="ALEX">
