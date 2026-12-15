@@ -390,7 +390,7 @@ describe('teclado no App web (7.3)', () => {
     expect(await screen.findByTestId('speech-privacy')).toBeTruthy();
   });
 
-  it("Fala: Enter com o rodapé em link (I CAN'T SPEAK RIGHT NOW) não age", async () => {
+  it("Fala: Enter com o rodapé secundário (`ghost`, I CAN'T SPEAK RIGHT NOW) não age", async () => {
     await openPlayer([YOUR_TURN]);
     expect(within(screen.getByTestId('player-footer')).getByRole('button', { name: SKIP_LABEL })).toBeTruthy();
     const enter = await press('Enter');

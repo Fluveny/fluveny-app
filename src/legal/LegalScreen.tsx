@@ -15,7 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { META_QUERY_KEY, versionStatus, type Meta } from '../api/meta';
-import { Button, CARD_TONES, Logo, SectionIndex, StatusBanner, TextLink, useDesktopLayout } from '../ui';
+import { Button, CARD_TONES, Logo, SectionIndex, StatusBanner, useDesktopLayout } from '../ui';
 import { color, desktopType, edge, layout, rounded, size, solid, spacing, typography } from '../ui/tokens';
 import { PROVISIONAL_NOTICE, type LegalDocument } from './types';
 import { HOME_PATH } from '../navigation/home';
@@ -209,7 +209,10 @@ export function LegalScreen({ doc, title }: { doc: LegalDocument; title: string 
       {desktop ? (
         <View style={styles.top} testID="legal-top">
           <Logo width={layout.topLogo} />
-          <TextLink label={LEGAL_BACK} small onPress={back} testID="legal-top-back" />
+          {/* Embrulhado: o `Button` se alinha ao início no eixo cruzado, e a linha centra o embrulho. */}
+          <View>
+            <Button label={LEGAL_BACK} variant="ghost" small onPress={back} testID="legal-top-back" />
+          </View>
         </View>
       ) : null}
       <ScrollView

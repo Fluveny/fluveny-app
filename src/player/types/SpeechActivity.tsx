@@ -15,7 +15,7 @@ import {
   type RenderVars,
 } from '../../renderer';
 import { AVATAR_PREFIX, LIKES_PREFIX } from '../../renderer/useRenderVars';
-import { Card, Kbd, MicButton, NoticeSheet, SceneFrame, SpeechBubble, TextLink } from '../../ui';
+import { Button, Card, Kbd, MicButton, NoticeSheet, SceneFrame, SpeechBubble, TextLink } from '../../ui';
 import { color, fontFamily, spacing, typography } from '../../ui/tokens';
 import { useVisitor } from '../../visitor/useVisitor';
 import { useDesktopScene } from '../desktopScene';
@@ -34,7 +34,7 @@ type SpeechView = Extract<ActivityView, { type: 'speech' }>;
 export const SKIP_LABEL = "I CAN'T SPEAK RIGHT NOW";
 /** O botão que aceita o aviso de privacidade. */
 export const PRIVACY_OK_LABEL = 'GOT IT';
-/** Link para as configurações do App, com a permissão negada (UX-DR113). */
+/** Botão (`ghost`) para as configurações do App, com a permissão negada (UX-DR113). */
 export const ALLOW_MIC_LABEL = 'Allow microphone';
 /** O flag do aviso de privacidade na loja do Visitante (não é Variável do Aluno). */
 export const PRIVACY_SEEN_KEY = 'speech-privacy';
@@ -204,7 +204,7 @@ export function SpeechActivity({ activity, versionId, setFooter, setSheet, advan
     }
     setFooter({
       label: SKIP_LABEL,
-      variant: unavailable ? 'primary' : 'link',
+      variant: unavailable ? 'primary' : 'ghost',
       busy: phase === 'checking',
       onPress: onSkip,
     });
@@ -321,13 +321,18 @@ export function SpeechActivity({ activity, versionId, setFooter, setSheet, advan
           </Text>
         ) : null}
         {denied ? (
-          <TextLink
-            label={ALLOW_MIC_LABEL}
-            onPress={() => {
-              Linking.openSettings().catch(captureError);
-            }}
-            testID="speech-allow-mic"
-          />
+          // Embrulhado: o `Button` se alinha ao início no eixo cruzado, e a coluna centra o embrulho.
+          <View>
+            <Button
+              label={ALLOW_MIC_LABEL}
+              variant="ghost"
+              small
+              onPress={() => {
+                Linking.openSettings().catch(captureError);
+              }}
+              testID="speech-allow-mic"
+            />
+          </View>
         ) : null}
       </View>
       <NoticeSheet
@@ -342,13 +347,8 @@ export function SpeechActivity({ activity, versionId, setFooter, setSheet, advan
         dialog={desktopScene !== null}
         links={
           <>
-            <TextLink
-              label={PRIVACY_LINK}
-              small
-              onPress={() => openLegal(PRIVACY_PATH)}
-              testID="speech-privacy-policy"
-            />
-            <TextLink label={TERMS_LINK} small onPress={() => openLegal(TERMS_PATH)} testID="speech-privacy-terms" />
+            <TextLink label={PRIVACY_LINK} onPress={() => openLegal(PRIVACY_PATH)} testID="speech-privacy-policy" />
+            <TextLink label={TERMS_LINK} onPress={() => openLegal(TERMS_PATH)} testID="speech-privacy-terms" />
           </>
         }
         testID="speech-privacy"

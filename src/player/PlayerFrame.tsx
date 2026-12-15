@@ -33,7 +33,6 @@ import {
   ProgressBar,
   SceneFrame,
   StatusBanner,
-  TextLink,
   XpChip,
 } from '../ui';
 import type { AlexPose } from '../ui/art/alexSvg';
@@ -189,8 +188,8 @@ function FooterKeys() {
 }
 
 /**
- * Rodapé fixo com o único botão primário, ou com um link de texto (`variant:
- * 'link'`). Sem rede, vira "SEM CONEXÃO" desabilitado, e a mensagem some
+ * Rodapé fixo com o único botão primário, ou com o secundário (`variant:
+ * 'ghost'`). Sem rede, vira "SEM CONEXÃO" desabilitado, e a mensagem some
  * (menos a de `messageOffline`, o "salvar falhou" do Aluno, 2.4).
  */
 export function PlayerFooter({
@@ -225,18 +224,10 @@ export function PlayerFooter({
           {footer.message}
         </Text>
       ) : null}
-      {online && footer.variant === 'link' ? (
-        <TextLink
-          label={footer.label}
-          caps
-          disabled={footer.disabled}
-          busy={footer.busy}
-          onPress={footer.onPress}
-          testID="player-action"
-        />
-      ) : online ? (
+      {online ? (
         <Button
           label={footer.label}
+          variant={footer.variant ?? 'primary'}
           disabled={footer.disabled}
           busy={footer.busy}
           onPress={footer.onPress}

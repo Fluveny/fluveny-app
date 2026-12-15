@@ -12,7 +12,7 @@ import { devStaffAccounts, type DevAccount } from '../dev/accounts';
 import { PanelFormFrame } from './PanelFormFrame';
 import { PANEL_FORGOT_PASSWORD, PANEL_ROOT } from './paths';
 import { clearSessionEnded, signInStaff, staffSessionEnded, useStaff } from './staff';
-import { Button, TextField, TextLink } from '../ui';
+import { Button, TextField } from '../ui';
 import { color, size, spacing, typography } from '../ui/tokens';
 import { useDocumentLang } from '../ui/useDocumentLang';
 
@@ -185,7 +185,13 @@ export function PanelSignIn() {
         fullWidth
         testID="panel-signin-submit"
       />
-      <TextLink label={FORGOT_LINK} onPress={() => router.push(PANEL_FORGOT_PASSWORD)} testID="panel-signin-forgot" />
+      <Button
+        label={FORGOT_LINK}
+        variant="ghost"
+        onPress={() => router.push(PANEL_FORGOT_PASSWORD)}
+        fullWidth
+        testID="panel-signin-forgot"
+      />
       {devAccounts.length > 0 ? (
         <View style={styles.dev} testID="panel-signin-dev-accounts">
           <Text style={styles.devTitle}>{DEV_ACCOUNTS_TITLE}</Text>

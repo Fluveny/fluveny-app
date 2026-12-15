@@ -105,10 +105,15 @@ const button = (name: string) => screen.getByRole('button', { name });
 const caption = () => screen.getByTestId('mic-caption');
 const pressMic = async () => fireEvent.press(screen.getByTestId('mic'));
 const attempts = () => bodies.filter((body) => body.answer !== undefined);
-/** O rodapé é o botão primário (azul) ou o link (sem fundo)? */
-const footerIsPrimary = () =>
-  (StyleSheet.flatten(screen.getByTestId('player-action').props.style) as { backgroundColor?: string })
-    .backgroundColor === color.blue;
+/** O estilo do botão do rodapé. */
+const footerStyle = () =>
+  StyleSheet.flatten(screen.getByTestId('player-action').props.style) as {
+    backgroundColor?: string;
+    borderColor?: string;
+    alignSelf?: string;
+  };
+/** O rodapé é o botão primário (azul) ou o secundário (`ghost`, branco)? */
+const footerIsPrimary = () => footerStyle().backgroundColor === color.blue;
 
 beforeEach(() => {
   process.env.EXPO_PUBLIC_API_URL = 'https://api.exemplo.test';
@@ -134,9 +139,14 @@ describe('Fala: tela', () => {
     expect(screen.getAllByTestId('student-var').map((node) => node.props.children)).toEqual(['Ana']);
     expect(button(MIC_LABEL)).toBeEnabled();
     expect(caption()).toHaveTextContent(MIC_IDLE_CAPTION);
-    // O pular é um link no rodapé, sempre visível até haver Resultado.
+    // O pular é o botão `ghost` de largura toda no rodapé, sempre visível até haver Resultado.
     expect(button(SKIP_LABEL)).toBeEnabled();
     expect(footerIsPrimary()).toBe(false);
+    expect(footerStyle()).toMatchObject({
+      backgroundColor: color.surface,
+      borderColor: color.line,
+      alignSelf: 'stretch',
+    });
   });
 });
 

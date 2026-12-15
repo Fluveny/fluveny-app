@@ -499,7 +499,7 @@ export default function Player() {
 
   // A camada de teclado do web (7.3): só com a Atividade na tela e o player em foco na pilha (o
   // cadastro aberto por cima não o aciona). Enter é a ação principal habilitada: a primeira da
-  // folha de feedback ou a do rodapé (nunca o link, nem sem rede, desabilitada ou `busy`); Esc é o
+  // folha de feedback ou a do rodapé (nunca a secundária, nem sem rede, desabilitada ou `busy`); Esc é o
   // ✕, menos com a folha aberta. Escolher e o microfone são da Atividade (`KeyTargetsContext`).
   const web = Platform.OS === 'web';
   const focused = useIsFocused();
@@ -509,7 +509,7 @@ export default function Player() {
   if (shownSheet) {
     const first = shownSheet.actions[0];
     if (first && !first.busy && !(first.network && !online)) primaryAction = first.onPress;
-  } else if (shownFooter && online && shownFooter.variant !== 'link' && !shownFooter.disabled && !shownFooter.busy) {
+  } else if (shownFooter && online && shownFooter.variant !== 'ghost' && !shownFooter.disabled && !shownFooter.busy) {
     primaryAction = shownFooter.onPress;
   }
   useKeyboardShortcuts(

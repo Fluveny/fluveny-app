@@ -6,7 +6,7 @@ import { ApiError } from '../../src/api/client';
 import { messageFor } from '../../src/api/errors';
 import { AccountScreen, BACK_LABEL } from '../../src/auth/AccountScreen';
 import { useLeave } from '../../src/auth/FormFrame';
-import { Button, StudentShell, TextLink, useShellContentStyle } from '../../src/ui';
+import { Button, StudentShell, useShellContentStyle } from '../../src/ui';
 import { useStudent } from '../../src/auth/student';
 import { color, layout, spacing, typography } from '../../src/ui/tokens';
 import { HOME_PATH } from '../../src/navigation/home';
@@ -50,7 +50,7 @@ function StudentPending({ student }: { student: ReturnType<typeof useStudent> })
               fullWidth
               testID="account-retry"
             />
-            <TextLink label={BACK_LABEL} onPress={leave} testID="account-error-back" />
+            <Button label={BACK_LABEL} variant="ghost" onPress={leave} fullWidth testID="account-error-back" />
           </>
         )}
       </View>

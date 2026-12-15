@@ -11,7 +11,7 @@ import { returnPath, SESSION_ENDED_REASON } from '../../src/auth/sessionEnd';
 import { signIn, useCachedStudent } from '../../src/auth/student';
 import { devStudentAccounts, type DevAccount } from '../../src/dev/accounts';
 import { captureError } from '../../src/observability/sentry';
-import { Button, StatusBanner, TextField, TextLink } from '../../src/ui';
+import { Button, StatusBanner, TextField } from '../../src/ui';
 import { color, size, spacing, typography } from '../../src/ui/tokens';
 
 // Copy de Entrar (revisão de UX de 20/11, UX-DR99/UX-DR159).
@@ -130,12 +130,17 @@ export default function SignIn() {
           <Button label={SIGN_IN_LABEL} onPress={() => void submit()} busy={sending} fullWidth testID="signin-submit" />
           <View style={styles.signUp}>
             <Text style={styles.signUpText}>{NO_ACCOUNT}</Text>
-            <TextLink
-              label={CREATE_ACCOUNT_LINK}
-              disabled={sending}
-              onPress={() => router.navigate(SIGN_UP_PATH)}
-              testID="signin-create"
-            />
+            {/* Embrulhado: o `Button` se alinha ao início no eixo cruzado, e a linha centra o embrulho. */}
+            <View>
+              <Button
+                label={CREATE_ACCOUNT_LINK}
+                variant="ghost"
+                small
+                disabled={sending}
+                onPress={() => router.navigate(SIGN_UP_PATH)}
+                testID="signin-create"
+              />
+            </View>
           </View>
         </>
       }
@@ -190,8 +195,9 @@ export default function SignIn() {
           testID="signin-password"
         />
         <View style={styles.forgot}>
-          <TextLink
+          <Button
             label={FORGOT_LINK}
+            variant="ghost"
             small
             disabled={sending}
             onPress={() => router.navigate(RECOVER_PASSWORD_SCREEN)}
@@ -224,10 +230,10 @@ export default function SignIn() {
 const styles = StyleSheet.create({
   title: { ...typography.h1, color: color.ink },
   password: { gap: spacing[1] },
-  forgot: { flexDirection: 'row', justifyContent: 'flex-end', marginRight: -spacing[3] },
+  forgot: { flexDirection: 'row', justifyContent: 'flex-end' },
   dev: { gap: spacing[2], paddingTop: spacing[4], borderTopWidth: size.border, borderTopColor: color.line },
   devTitle: { ...typography.caption, color: color.muted, textAlign: 'center' },
   failureText: { ...typography.bodyStrong, color: color.redDk, textAlign: 'center' },
-  signUp: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' },
+  signUp: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: spacing[2] },
   signUpText: { ...typography.body, color: color.mutedStrong },
 });

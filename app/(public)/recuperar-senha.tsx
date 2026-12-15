@@ -7,8 +7,8 @@ import { FormFrame, useLeave } from '../../src/auth/FormFrame';
 import { requestPasswordRecovery } from '../../src/auth/passwordReset';
 import { SIGN_IN_PATH } from '../../src/auth/sessionEnd';
 import { EMAIL_MAX, EMAIL_PROBLEM, emailOk } from '../../src/auth/signupForm';
-import { Button, TextField, TextLink } from '../../src/ui';
-import { color, typography } from '../../src/ui/tokens';
+import { Button, TextField } from '../../src/ui';
+import { color, spacing, typography } from '../../src/ui/tokens';
 
 // Copy de Recuperar senha (2.8; revisão de UX de 23/11, UX-DR99/UX-DR159).
 // [ASSUMPTION: copy] Textos sem frase fixa no EXPERIENCE.md propostos na 2.8, a revisar com UX.
@@ -124,7 +124,14 @@ export default function RecoverPassword() {
               fullWidth
               testID="recover-back-to-sign-in"
             />
-            <TextLink label={SEND_AGAIN_LINK} busy={sending} onPress={sendAgain} testID="recover-send-again" />
+            <Button
+              label={SEND_AGAIN_LINK}
+              variant="ghost"
+              busy={sending}
+              onPress={sendAgain}
+              fullWidth
+              testID="recover-send-again"
+            />
           </>
         }
       >
@@ -146,12 +153,17 @@ export default function RecoverPassword() {
           <Button label={SEND_LINK_LABEL} onPress={submit} busy={sending} fullWidth testID="recover-submit" />
           <View style={styles.signIn}>
             <Text style={styles.signInText}>{REMEMBERED}</Text>
-            <TextLink
-              label={SIGN_IN_LINK}
-              disabled={sending}
-              onPress={() => router.dismissTo(SIGN_IN_PATH)}
-              testID="recover-sign-in"
-            />
+            {/* Embrulhado: o `Button` se alinha ao início no eixo cruzado, e a linha centra o embrulho. */}
+            <View>
+              <Button
+                label={SIGN_IN_LINK}
+                variant="ghost"
+                small
+                disabled={sending}
+                onPress={() => router.dismissTo(SIGN_IN_PATH)}
+                testID="recover-sign-in"
+              />
+            </View>
           </View>
         </>
       }
@@ -188,6 +200,6 @@ const styles = StyleSheet.create({
   body: { ...typography.body, color: color.mutedStrong },
   failureText: { ...typography.bodyStrong, color: color.redDk, textAlign: 'center' },
   noticeText: { ...typography.bodyStrong, color: color.ink, textAlign: 'center' },
-  signIn: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' },
+  signIn: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: spacing[2] },
   signInText: { ...typography.body, color: color.mutedStrong },
 });

@@ -18,7 +18,7 @@ import {
 } from '../../src/auth/passwordSetup';
 import { passwordOk } from '../../src/auth/signupForm';
 import { PANEL_FORGOT_PASSWORD, PANEL_SIGN_IN, STAFF_QUERY_KEY } from '../../src/staff/paths';
-import { Button, Logo, TextField, TextLink, useDesktopLayout } from '../../src/ui';
+import { Button, Logo, TextField, useDesktopLayout } from '../../src/ui';
 import { color, spacing, typography } from '../../src/ui/tokens';
 import { useDocumentLang } from '../../src/ui/useDocumentLang';
 
@@ -189,7 +189,12 @@ export default function SetUpPassword() {
             testID="setup-sign-in"
           />
         ) : mode === 'redefinicao' ? (
-          <TextLink label={FORGOT_LINK} onPress={() => router.replace(PANEL_FORGOT_PASSWORD)} testID="setup-forgot" />
+          <Button
+            label={FORGOT_LINK}
+            onPress={() => router.replace(PANEL_FORGOT_PASSWORD)}
+            fullWidth
+            testID="setup-forgot"
+          />
         ) : null}
       </FormFrame>
     );

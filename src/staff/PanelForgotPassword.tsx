@@ -7,7 +7,7 @@ import { requestPasswordRecovery } from '../auth/passwordReset';
 import { panelErrorFor } from './errors';
 import { PanelFormFrame } from './PanelFormFrame';
 import { PANEL_SIGN_IN } from './paths';
-import { Button, TextField, TextLink } from '../ui';
+import { Button, TextField } from '../ui';
 import { color, typography } from '../ui/tokens';
 
 // Copy de Esqueci a senha do Painel (4.2, UX-DR151; revisão de UX de 04/12, UX-DR159).
@@ -80,7 +80,7 @@ export function PanelForgotPassword() {
         <Text style={styles.body} testID="panel-forgot-sent-text">
           {SENT_TEXT}
         </Text>
-        <TextLink label={BACK_TO_SIGN_IN} onPress={backToSignIn} testID="panel-forgot-back" />
+        <Button label={BACK_TO_SIGN_IN} onPress={backToSignIn} fullWidth testID="panel-forgot-back" />
       </PanelFormFrame>
     );
   }
@@ -119,7 +119,7 @@ export function PanelForgotPassword() {
         </Text>
       ) : null}
       <Button label={SEND_LABEL} onPress={() => void submit()} busy={sending} fullWidth testID="panel-forgot-submit" />
-      <TextLink label={BACK_TO_SIGN_IN} onPress={backToSignIn} testID="panel-forgot-back" />
+      <Button label={BACK_TO_SIGN_IN} variant="ghost" onPress={backToSignIn} fullWidth testID="panel-forgot-back" />
     </PanelFormFrame>
   );
 }

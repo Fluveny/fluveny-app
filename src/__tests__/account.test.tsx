@@ -1,6 +1,6 @@
 // Matriz da 2.9 (Conta no App): uma linha por teste.
 import { act, fireEvent, screen, waitFor } from 'expo-router/testing-library';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
 
 import { messageFor, NETWORK_ERROR } from '../api/errors';
 import { forceMockAccount, MOCK_AVATAR, mockRoutes, resetMockStudents, seedMockAccount } from '../api/mocks/routes';
@@ -32,6 +32,7 @@ import { captureError } from '../observability/sentry';
 import { withStudent } from '../renderer/useRenderVars';
 import { renderPlain } from '../renderer';
 import { ADULT, apiResponds, bodyOf, harness, json, mockAccount, ofRoute, openApp } from '../testing/accountHarness';
+import { color } from '../ui/tokens';
 import { visitorStore } from '../visitor/store';
 import { clearVisitorCache } from '../visitor/useVisitor';
 
@@ -324,6 +325,12 @@ describe('Conta (2.9)', () => {
 
   it('Sair na Conta: a folha da 2.3 e o mesmo destino', async () => {
     await openAccount();
+    // O Sair é o `Button` `ghost` de largura toda, não um link de texto.
+    expect(StyleSheet.flatten(screen.getByTestId('student-home-sign-out').props.style)).toMatchObject({
+      backgroundColor: color.surface,
+      borderColor: color.line,
+      alignSelf: 'stretch',
+    });
     await fireEvent.press(button(SIGN_OUT_LABEL));
     expect(await screen.findByText(SIGN_OUT_BODY, { exact: false })).toBeTruthy();
     await fireEvent.press(await screen.findByTestId('sign-out-sheet-confirm'));

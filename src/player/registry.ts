@@ -44,10 +44,10 @@ export type FooterAction = {
   /** A `message` fica também sem rede, sobre o "SEM CONEXÃO" (o "salvar falhou" do Aluno, 2.4). */
   messageOffline?: boolean;
   /**
-   * `link`: a ação secundária como link de texto, sem botão primário no rodapé
-   * ("NÃO POSSO FALAR AGORA" da Fala, 1.15). Padrão: o botão primário.
+   * `ghost`: a ação secundária, sem botão primário no rodapé ("I CAN'T SPEAK
+   * RIGHT NOW" da Fala, 1.15), também com a largura toda. Padrão: o botão primário.
    */
-  variant?: 'primary' | 'link';
+  variant?: 'primary' | 'ghost';
 };
 
 /** Um botão da folha de feedback. */

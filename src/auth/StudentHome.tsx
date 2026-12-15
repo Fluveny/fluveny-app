@@ -5,7 +5,7 @@ import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '../api/client';
 import { messageFor, NETWORK_ERROR } from '../api/errors';
-import { NoticeSheet, StatusBanner, TextLink } from '../ui';
+import { Button, NoticeSheet, StatusBanner } from '../ui';
 import { color, spacing, typography } from '../ui/tokens';
 import { resendConfirmation } from './emailConfirmation';
 import { signOut } from './sessionEnd';
@@ -24,7 +24,7 @@ export const RESEND_LABEL = 'RESEND';
 /** Depois dos 7 dias sem confirmar (`emailConfirmationOverdue`, 2.8, UX-DR117): a frase da UX. */
 export const CONFIRM_TO_RECOVER = 'Confirm your email so you can recover your password.';
 
-/** O sair (2.3), discreto; desde a 2.9, na Conta. */
+/** O sair (2.3), botão secundário (`ghost`); desde a 2.9, na Conta. */
 export const SIGN_OUT_LABEL = 'Sign out';
 // A folha de confirmação do sair: desde a 2.4, o Progresso do Aluno fica na conta, e o sair apaga
 // só o que está no aparelho (a loja e o cache). [ASSUMPTION: copy] Textos propostos na 2.3 e na 2.4, a revisar com UX.
@@ -34,7 +34,7 @@ export const SIGN_OUT_CONFIRM = 'SIGN OUT';
 export const SIGN_OUT_CANCEL = 'CANCEL';
 
 /**
- * O link "Sair" (2.3): abre a folha de confirmação; SAIR encerra a sessão no
+ * O botão "Sair" (2.3): abre a folha de confirmação; SAIR encerra a sessão no
  * servidor e, com o 204, apaga o
  * token, o cache e a loja do aparelho e volta à boas-vindas, sem histórico.
  * Sem rede ou outro erro, mostra `messageFor(code)` e o aluno continua logado.
@@ -74,19 +74,17 @@ export function SignOut() {
   }, [client, router]);
   return (
     <View style={styles.signOut}>
-      {/* Numa linha: o `TextLink` se centra no eixo cruzado de uma coluna. */}
-      <View style={styles.signOutRow}>
-        <TextLink
-          label={SIGN_OUT_LABEL}
-          small
-          busy={busy}
-          onPress={() => {
-            setFailure(null);
-            setConfirming(true);
-          }}
-          testID="student-home-sign-out"
-        />
-      </View>
+      <Button
+        label={SIGN_OUT_LABEL}
+        variant="ghost"
+        busy={busy}
+        onPress={() => {
+          setFailure(null);
+          setConfirming(true);
+        }}
+        fullWidth
+        testID="student-home-sign-out"
+      />
       <NoticeSheet
         open={confirming}
         text={`${SIGN_OUT_TITLE} ${SIGN_OUT_BODY}`}
@@ -157,7 +155,6 @@ export function ConfirmationBanner({ email, overdue }: { email: string; overdue:
 }
 
 const styles = StyleSheet.create({
-  signOut: { paddingTop: spacing[2] },
-  signOutRow: { flexDirection: 'row', justifyContent: 'flex-end', marginRight: -spacing[3] },
-  signOutFailure: { ...typography.meta, color: color.redDk, textAlign: 'right' },
+  signOut: { paddingTop: spacing[2], gap: spacing[2] },
+  signOutFailure: { ...typography.meta, color: color.redDk, textAlign: 'center' },
 });

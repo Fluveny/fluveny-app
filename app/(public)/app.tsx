@@ -181,14 +181,12 @@ export function Welcome() {
             <View style={desktop ? styles.legalDesktop : styles.legal}>
               <TextLink
                 label={PRIVACY_LINK}
-                small
                 disabled={busy}
                 onPress={() => router.navigate(PRIVACY_PATH)}
                 testID="welcome-privacy"
               />
               <TextLink
                 label={TERMS_LINK}
-                small
                 disabled={busy}
                 onPress={() => router.navigate(TERMS_PATH)}
                 testID="welcome-terms"

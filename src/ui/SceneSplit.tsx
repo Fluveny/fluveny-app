@@ -2,11 +2,11 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { AlexPose } from './art/alexSvg';
+import { Button } from './Button';
 import { useDesktopLayout } from './layout';
 import { Logo } from './Logo';
 import { SceneFrame } from './SceneFrame';
 import { SpeechBubble } from './SpeechBubble';
-import { TextLink } from './TextLink';
 import { color, edge, layout, rounded, size, solid, spacing } from './tokens';
 
 export type SceneSplitProps = {
@@ -41,13 +41,17 @@ export function SceneSplit({ children, line = null, pose = 'wave', back, testID 
         <View style={styles.top} testID={`${testID}-top`}>
           <Logo width={layout.topLogo} />
           {back ? (
-            <TextLink
-              label={back.label}
-              small
-              disabled={back.disabled}
-              onPress={back.onPress}
-              testID={`${testID}-back`}
-            />
+            // Embrulhado: o `Button` se alinha ao início no eixo cruzado, e a linha centra o embrulho.
+            <View>
+              <Button
+                label={back.label}
+                variant="ghost"
+                small
+                disabled={back.disabled}
+                onPress={back.onPress}
+                testID={`${testID}-back`}
+              />
+            </View>
           ) : null}
         </View>
       ) : null}

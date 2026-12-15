@@ -148,9 +148,18 @@ function SignUpForm({ fromInvite, onCreated }: { fromInvite: boolean; onCreated:
                 {failureText}
               </Text>
               {failure === 'EMAIL_ALREADY_REGISTERED' ? (
-                <View style={styles.links}>
-                  <TextLink label={SIGN_IN_LINK} onPress={() => router.navigate(SIGN_IN_PATH)} />
-                  <TextLink label={RECOVER_LINK} onPress={() => router.navigate(RECOVER_PASSWORD_SCREEN)} />
+                <View style={styles.taken}>
+                  <View>
+                    <Button label={SIGN_IN_LINK} variant="ghost" small onPress={() => router.navigate(SIGN_IN_PATH)} />
+                  </View>
+                  <View>
+                    <Button
+                      label={RECOVER_LINK}
+                      variant="ghost"
+                      small
+                      onPress={() => router.navigate(RECOVER_PASSWORD_SCREEN)}
+                    />
+                  </View>
                 </View>
               ) : null}
             </View>
@@ -237,8 +246,8 @@ function SignUpForm({ fromInvite, onCreated }: { fromInvite: boolean; onCreated:
       <View style={styles.accept}>
         <Checkbox label={ACCEPT_LABEL} checked={accepted} onChange={setAccepted} testID="signup-accept" />
         <View style={styles.links}>
-          <TextLink label={TERMS_LINK} small onPress={() => router.navigate(TERMS_PATH)} testID="signup-terms" />
-          <TextLink label={PRIVACY_LINK} small onPress={() => router.navigate(PRIVACY_PATH)} testID="signup-privacy" />
+          <TextLink label={TERMS_LINK} onPress={() => router.navigate(TERMS_PATH)} testID="signup-terms" />
+          <TextLink label={PRIVACY_LINK} onPress={() => router.navigate(PRIVACY_PATH)} testID="signup-privacy" />
         </View>
       </View>
     </Frame>
@@ -293,7 +302,14 @@ function PronounStep() {
             fullWidth
             testID="pronouns-continue"
           />
-          <TextLink label={PRONOUNS_LATER} onPress={home} disabled={saving} testID="pronouns-later" />
+          <Button
+            label={PRONOUNS_LATER}
+            variant="ghost"
+            onPress={home}
+            disabled={saving}
+            fullWidth
+            testID="pronouns-later"
+          />
         </>
       }
     >
@@ -325,6 +341,8 @@ const styles = StyleSheet.create({
   inviteText: { ...typography.bodyStrong, color: color.ink },
   accept: { gap: spacing[1] },
   links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
+  // Os atalhos do e-mail repetido (409): botões pequenos lado a lado, que quebram com a fonte ampliada.
+  taken: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing[2] },
   failure: { gap: spacing[1] },
   failureText: { ...typography.bodyStrong, color: color.redDk, textAlign: 'center' },
   optionLabel: { ...typography.item, color: color.ink },

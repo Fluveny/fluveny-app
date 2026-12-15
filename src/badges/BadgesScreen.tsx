@@ -7,7 +7,7 @@ import { messageFor } from '../api/errors';
 import { useLeave } from '../auth/FormFrame';
 import { LockedBadgeArt, MediaImage } from '../media/registry';
 import { reportReadFailure } from '../player/studentProgress';
-import { Button, Card, TextLink, useShellContentStyle } from '../ui';
+import { Button, Card, useShellContentStyle } from '../ui';
 import { color, spacing, typography } from '../ui/tokens';
 import { badgeLabel, lockedBadgeLabel, useBadges, type BadgeCatalogEntry } from './badges';
 
@@ -50,7 +50,7 @@ export function BadgesScreen() {
     <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']} testID="badges-screen">
       <ScrollView style={styles.grow} contentContainerStyle={[styles.content, shell]} testID="badges-scroll">
         <View style={styles.top}>
-          <TextLink label={BADGES_BACK} small onPress={leave} testID="badges-back" />
+          <Button label={BADGES_BACK} variant="ghost" small onPress={leave} testID="badges-back" />
         </View>
         <Text style={styles.title} accessibilityRole="header">
           {BADGES_TITLE}
@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing[4],
     paddingBottom: spacing[6],
   },
-  top: { flexDirection: 'row', marginLeft: -spacing[3] },
+  top: { flexDirection: 'row' },
   title: { ...typography.h1, color: color.ink },
   body: { ...typography.body, color: color.mutedStrong },
   center: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[3] },

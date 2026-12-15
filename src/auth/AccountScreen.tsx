@@ -11,7 +11,7 @@ import { BADGES_ROUTE } from '../badges/paths';
 import { MediaImage } from '../media/registry';
 import countries from '../player/countries.json';
 import { reportReadFailure } from '../player/studentProgress';
-import { AvatarPortrait, Button, Card, StatusBanner, TextField, TextLink, useShellContentStyle, WordChip } from '../ui';
+import { AvatarPortrait, Button, Card, StatusBanner, TextField, useShellContentStyle, WordChip } from '../ui';
 import { color, spacing, typography } from '../ui/tokens';
 import {
   accountNameOk,
@@ -127,7 +127,7 @@ export function AccountScreen({ student }: { student: StudentProfile }) {
           testID="account-scroll"
         >
           <View style={styles.top}>
-            <TextLink label={BACK_LABEL} small onPress={leave} testID="account-back" />
+            <Button label={BACK_LABEL} variant="ghost" small onPress={leave} testID="account-back" />
           </View>
           <Text style={styles.title} accessibilityRole="header">
             {ACCOUNT_TITLE}
@@ -537,7 +537,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing[4],
     paddingBottom: spacing[6],
   },
-  top: { flexDirection: 'row', marginLeft: -spacing[3] },
+  top: { flexDirection: 'row' },
   title: { ...typography.h1, color: color.ink },
   section: { gap: spacing[3] },
   sectionTitle: { ...typography.item, color: color.ink },

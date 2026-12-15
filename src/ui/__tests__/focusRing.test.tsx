@@ -66,11 +66,11 @@ describe('Foco visível por teclado (4.2, UX-DR145)', () => {
     await render(
       <>
         <Button label="ENTRAR" onPress={() => {}} />
-        <TextLink label="Esqueci a senha" onPress={() => {}} />
+        <TextLink label="Política de privacidade" onPress={() => {}} />
       </>,
     );
     expect(screen.getByRole('button', { name: 'ENTRAR' }).props.dataSet).toEqual({ focusRing: 'on' });
-    expect(screen.getByRole('button', { name: 'Esqueci a senha' }).props.dataSet).toEqual({ focusRing: 'on' });
+    expect(screen.getByRole('button', { name: 'Política de privacidade' }).props.dataSet).toEqual({ focusRing: 'on' });
   });
 
   it('no Android, o Button segue sem o atributo', async () => {

@@ -66,7 +66,7 @@ import { LINK_ERROR_SCENE_LINE, LINK_INVALID_SCENE_LINE } from '../auth/sceneLin
 import { SIGN_IN_PATH } from '../auth/sessionEnd';
 import { HOME_PATH, isSceneSplitPath, SCENE_SPLIT_PATHS } from '../navigation/home';
 import { apiResponds, harness, json } from '../testing/accountHarness';
-import { layout } from '../ui/tokens';
+import { color, layout } from '../ui/tokens';
 import { clearVisitorCache } from '../visitor/useVisitor';
 
 jest.mock('expo-font', () => ({
@@ -125,6 +125,12 @@ function asWeb() {
 
 const open = (initialUrl: string) => renderRouter(routes, { initialUrl });
 const columnStyle = () => StyleSheet.flatten(screen.getByTestId('column').props.style);
+/** O voltar é o `Button` `ghost` (face branca com borda), não um link de texto. */
+const expectGhostBack = (testID: string) =>
+  expect(StyleSheet.flatten(screen.getByTestId(testID).props.style)).toMatchObject({
+    backgroundColor: color.surface,
+    borderColor: color.line,
+  });
 const panel = () => within(screen.getByTestId('scene-split-panel'));
 const scene = () => screen.getByTestId('scene-split-scene', hidden);
 
@@ -325,6 +331,7 @@ describe('formulários e mensagens no computador (7.4)', () => {
   it('com o foco no voltar, cruzar os 960 px leva o foco ao voltar do outro layout', async () => {
     await open('/entrar');
     expect(await screen.findByTestId(SCENE_BACK_ID)).toBeTruthy();
+    expectGhostBack(SCENE_BACK_ID);
     // O jest não tem DOM: um documento de mentira com o voltar do topo focado, dentro da moldura.
     const focus = jest.fn();
     const found: string[] = [];
@@ -342,6 +349,7 @@ describe('formulários e mensagens no computador (7.4)', () => {
     try {
       await act(async () => resize(800));
       expect(screen.getByTestId(FORM_BACK_ID)).toBeTruthy();
+      expectGhostBack(FORM_BACK_ID);
       expect(found).toEqual([`[data-testid="${FORM_BACK_ID}"]`]);
       expect(focus).toHaveBeenCalledTimes(1);
       // Sem o foco no voltar, a troca não mexe no foco.

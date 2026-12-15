@@ -4,9 +4,9 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 're
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { AlexPose } from '../ui/art/alexSvg';
+import { Button } from '../ui/Button';
 import { useDesktopLayout } from '../ui/layout';
 import { SceneSplit } from '../ui/SceneSplit';
-import { TextLink } from '../ui/TextLink';
 import { color, layout, spacing } from '../ui/tokens';
 import { HOME_PATH } from '../navigation/home';
 
@@ -29,7 +29,7 @@ export type FormScene = {
   /** Padrão: `wave`. */
   pose?: AlexPose;
   /**
-   * O voltar da tela: no celular, o link no alto do conteúdo, como sempre; no
+   * O voltar da tela: no celular, o botão no alto do conteúdo, como sempre; no
    * computador, no topo, ao lado do logo. Mesmo handler nos dois.
    */
   onBack?: () => void;
@@ -66,7 +66,7 @@ function backHasFocus(testID: string): boolean {
 }
 
 /**
- * O voltar muda de lugar ao cruzar os 960 px (alto do conteúdo ↔ topo): o link
+ * O voltar muda de lugar ao cruzar os 960 px (alto do conteúdo ↔ topo): o botão
  * velho sai da árvore e o foco cairia no `body`. Se ele tinha o foco, o novo o
  * recebe depois da troca (7.4).
  */
@@ -126,7 +126,14 @@ export function FormFrame({
         {/* O voltar do celular; no computador, ele fica no topo do `SceneSplit`. */}
         {back && !split ? (
           <View style={styles.top}>
-            <TextLink label={back.label} small disabled={back.disabled} onPress={back.onPress} testID={FORM_BACK_ID} />
+            <Button
+              label={back.label}
+              variant="ghost"
+              small
+              disabled={back.disabled}
+              onPress={back.onPress}
+              testID={FORM_BACK_ID}
+            />
           </View>
         ) : null}
         {children}
@@ -150,7 +157,7 @@ export function FormFrame({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.surface },
   grow: { flex: 1 },
-  top: { flexDirection: 'row', marginLeft: -spacing[3] },
+  top: { flexDirection: 'row' },
   content: {
     flexGrow: 1,
     gap: spacing[4],

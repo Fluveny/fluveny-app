@@ -417,8 +417,9 @@ function KitCatalog() {
         <Section title="MICROFONE">
           <MicButton listening={listening} onPress={() => setListening((value) => !value)} testID="kit-mic" />
           <MicButton disabled testID="kit-mic-off" />
-          <TextLink label="Não posso falar agora" caps onPress={() => setNotice(true)} testID="kit-link-caps" />
-          <TextLink label="Permitir microfone" onPress={() => {}} testID="kit-link" />
+          <Button label="Não posso falar agora" variant="ghost" fullWidth onPress={() => setNotice(true)} />
+          <Button label="Permitir microfone" variant="ghost" small onPress={() => {}} />
+          <TextLink label="Política de privacidade" onPress={() => {}} testID="kit-link" />
           <NoticeSheet
             open={notice}
             text={privacyText()}

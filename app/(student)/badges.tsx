@@ -7,7 +7,7 @@ import { messageFor } from '../../src/api/errors';
 import { useLeave } from '../../src/auth/FormFrame';
 import { useStudent } from '../../src/auth/student';
 import { BADGES_BACK, BADGES_LOADING, BADGES_RETRY, BadgesScreen } from '../../src/badges/BadgesScreen';
-import { Button, StudentShell, TextLink, useShellContentStyle } from '../../src/ui';
+import { Button, StudentShell, useShellContentStyle } from '../../src/ui';
 import { color, layout, spacing, typography } from '../../src/ui/tokens';
 import { HOME_PATH } from '../../src/navigation/home';
 
@@ -48,7 +48,7 @@ function StudentPending({ student }: { student: ReturnType<typeof useStudent> })
               fullWidth
               testID="badges-student-retry"
             />
-            <TextLink label={BADGES_BACK} onPress={leave} testID="badges-student-back" />
+            <Button label={BADGES_BACK} variant="ghost" onPress={leave} fullWidth testID="badges-student-back" />
           </>
         )}
       </View>
