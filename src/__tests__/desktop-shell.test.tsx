@@ -33,7 +33,7 @@ import { HOME_PATH, isStudentShellPath } from '../navigation/home';
 import { captureError } from '../observability/sentry';
 import { apiResponds, harness, json, mockAccount, ofRoute } from '../testing/accountHarness';
 import { isDesktopWidth } from '../ui';
-import { layout, rounded } from '../ui/tokens';
+import { layout } from '../ui/tokens';
 import { clearVisitorCache } from '../visitor/useVisitor';
 
 jest.mock('expo-font', () => ({
@@ -227,13 +227,12 @@ describe('casca de computador e tela inicial (7.1)', () => {
     expect(columnStyle().maxWidth).toBe('100%');
   });
 
-  it('visitante no computador, /app: num cartão central de 440, sem a lateral', async () => {
+  // Desde a 7.5, a boas-vindas sai do cartão central: largura total, no hero em duas colunas.
+  it('visitante no computador, /app: largura total, no hero, sem a lateral', async () => {
     await open('/app');
     expect(await screen.findByText(WELCOME_TITLE)).toBeTruthy();
-    const style = columnStyle();
-    expect(style.maxWidth).toBe(layout.columnMax);
-    expect(style.borderRadius).toBe(rounded.xl);
-    expect(style.marginVertical).toBe(layout.desktopMarginTop);
+    expect(columnStyle().maxWidth).toBe('100%');
+    expect(screen.getByTestId('welcome-hero')).toBeTruthy();
     expect(screen.queryByTestId('student-nav')).toBeNull();
   });
 
@@ -399,13 +398,12 @@ describe('peças da 7.1', () => {
     expect(isDesktopWidth(960)).toBe(true);
   });
 
-  it('a casca: Badges e Conta sempre; /app só com o Aluno', () => {
-    expect(isStudentShellPath('/badges', false)).toBe(true);
-    expect(isStudentShellPath('/conta/', false)).toBe(true);
-    expect(isStudentShellPath('/app', false)).toBe(false);
-    expect(isStudentShellPath('/app', true)).toBe(true);
-    expect(isStudentShellPath('/player', true)).toBe(false);
-    expect(isStudentShellPath('/', true)).toBe(false);
+  it('largura total: Badges, Conta e /app (com ou sem sessão, 7.5)', () => {
+    expect(isStudentShellPath('/badges')).toBe(true);
+    expect(isStudentShellPath('/conta/')).toBe(true);
+    expect(isStudentShellPath('/app')).toBe(true);
+    expect(isStudentShellPath('/player')).toBe(false);
+    expect(isStudentShellPath('/')).toBe(false);
   });
 
   it('latestBadge: o maior earnedAt; no empate, o último; sem Badge, nenhum', () => {

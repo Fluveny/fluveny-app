@@ -9,9 +9,6 @@ import { SpeechBubble } from './SpeechBubble';
 import { TextLink } from './TextLink';
 import { color, edge, layout, rounded, size, solid, spacing } from './tokens';
 
-/** O logo do topo, como no mock (`Conta.dc.html`, `Mensagem.dc.html`). */
-const TOP_LOGO = 140;
-
 export type SceneSplitProps = {
   /** O conteúdo da tela (o formulário ou a mensagem), no painel de 480 no computador. */
   children: ReactNode;
@@ -42,7 +39,7 @@ export function SceneSplit({ children, line = null, pose = 'wave', back, testID 
     <View style={desktop ? styles.page : styles.grow} testID={testID}>
       {desktop ? (
         <View style={styles.top} testID={`${testID}-top`}>
-          <Logo width={TOP_LOGO} />
+          <Logo width={layout.topLogo} />
           {back ? (
             <TextLink
               label={back.label}

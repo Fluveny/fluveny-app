@@ -9,7 +9,6 @@ import { useMeta, useVersionStatus } from '../src/api/meta';
 import { API_MOCK, startApiMocks } from '../src/api/mocks';
 import { AppProviders, createQueryClient } from '../src/AppProviders';
 import { useSessionExpiry } from '../src/auth/sessionEnd';
-import { useCachedStudent } from '../src/auth/student';
 import { ColdStartScreen, isNoResponse } from '../src/ColdStartScreen';
 import { isLegalPath } from '../src/legal/paths';
 import { isPlayerSurfacePath, isPublicPagePath, isSceneSplitPath, isStudentShellPath } from '../src/navigation/home';
@@ -126,23 +125,22 @@ function SplashGate() {
   const pathname = usePathname();
   const publicPage = isPublicPagePath(pathname);
   const legal = isLegalPath(pathname) || publicPage;
-  // O layout de computador (7.1, 7.2) e o Aluno da sessão, para a largura total abaixo.
+  // O layout de computador (7.1, 7.2), para a largura total abaixo.
   const desktop = useDesktopLayout();
-  const signedIn = useCachedStudent() != null;
   const [fontsLoaded, fontError] = useFonts(FONTS);
   const fontsReady = fontsLoaded || fontError != null;
   // Na página pública, o /meta não sai (6.1): fica pendente, e a dispensa abaixo mostra a pilha.
   const meta = useMeta(!publicPage);
   const [timedOut, setTimedOut] = useState(false);
   const [phase, setPhase] = useState<StartPhase>('splash');
-  // Largura total no computador para as telas que montam o próprio layout: a casca do Aluno (7.1), o
-  // player, o convite e a pesquisa (7.2, com ou sem sessão) e os formulários e mensagens do
-  // `SceneSplit` (7.4), inclusive o Definir senha da equipe. Na partida a frio, a tela azul fica no
-  // cartão central.
+  // Largura total no computador para as telas que montam o próprio layout: a casca do Aluno (7.1), a
+  // casa do App com ou sem sessão (a boas-vindas do Visitante, 7.5), o player, o convite e a pesquisa
+  // (7.2, com ou sem sessão) e os formulários e mensagens do `SceneSplit` (7.4), inclusive o Definir
+  // senha da equipe. Na partida a frio, a tela azul fica no cartão central.
   const wideDesktop =
     phase !== 'cold' &&
     desktop &&
-    (isStudentShellPath(pathname, signedIn) || isPlayerSurfacePath(pathname) || isSceneSplitPath(pathname));
+    (isStudentShellPath(pathname) || isPlayerSurfacePath(pathname) || isSceneSplitPath(pathname));
   // "Respondeu": chegou o /meta ou um erro do servidor. Sem resposta ainda: pendente ou NETWORK_ERROR.
   const answered = meta.isSuccess || (meta.isError && !isNoResponse(meta.error));
 

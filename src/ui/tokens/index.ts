@@ -236,6 +236,8 @@ export const layout = {
   desktopContentMax: 1100,
   /** Badges e Conta no computador, sem as margens. */
   desktopPageMax: 560,
+  /** O logo do topo no computador, fora da casca (`SceneSplit`, boas-vindas) [ASSUMPTION: 140, como no mock]. */
+  topLogo: 140,
   /** Margens do conteúdo no computador: 32 no topo (e no cartão central), 40 nas laterais. */
   desktopMarginTop: 32,
   desktopMarginX: 40,
@@ -314,6 +316,8 @@ export const landing = {
 export const landingType = {
   /** Título do hero no desktop: 64/68, peso 900, −1,5 px. No celular, `typography.display`. */
   hero: type(900, 64, 68, -1.5),
+  /** Título da boas-vindas do Visitante no computador (7.5) [ASSUMPTION: 46/50, peso 900, −1 px, como no mock]. */
+  welcome: type(900, 46, 50, -1),
   /** Títulos de seção: 34 a 40 px, peso 900. */
   section: type(900, 36, 42, -0.6),
   /** Texto do hero [ASSUMPTION: 19/30, peso 600, como no mock]. */

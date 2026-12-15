@@ -28,15 +28,15 @@ export function isPublicPagePath(pathname: string): boolean {
 }
 
 /**
- * A rota abre na casca do Aluno no computador (7.1): a navegação lateral em
- * largura total. Badges e a Conta sempre (logadas, também carregando); a casa do
- * App (`/app`) só com o Aluno da sessão (o Visitante vê a boas-vindas no cartão
- * central). Quem decide se é computador é o `useDesktopLayout` do kit.
+ * A rota fica em largura total no computador por ser da casa do Aluno (7.1, 7.5):
+ * Badges e a Conta (logadas, também carregando) e a casa do App (`/app`), com ou
+ * sem sessão: com o Aluno, o painel na casca (navegação lateral); sem, a
+ * boas-vindas do Visitante no hero em duas colunas (7.5). Quem decide se é
+ * computador é o `useDesktopLayout` do kit.
  */
-export function isStudentShellPath(pathname: string, signedIn: boolean): boolean {
+export function isStudentShellPath(pathname: string): boolean {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
-  if (path === BADGES_ROUTE || path === ACCOUNT_PATH) return true;
-  return signedIn && path === HOME_PATH;
+  return path === BADGES_ROUTE || path === ACCOUNT_PATH || path === HOME_PATH;
 }
 
 /**
