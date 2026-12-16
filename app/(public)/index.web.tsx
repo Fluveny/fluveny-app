@@ -1,4 +1,4 @@
-import { Link, useRouter } from 'expo-router';
+import { Link, useIsFocused, useRouter } from 'expo-router';
 import { useCallback, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   Platform,
@@ -17,7 +17,10 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { ensureMeta } from '../../src/api/meta';
 import { SIGN_IN_PATH } from '../../src/auth/sessionEnd';
-import { PRIVACY_LINK, PRIVACY_PATH, TERMS_LINK, TERMS_PATH } from '../../src/legal/paths';
+import { faqItems, HERO_BUBBLE, HTML_LANG, LANDING_COPY, type LandingLang } from '../../src/landing/copy';
+import { readLandingLang, saveLandingLang } from '../../src/landing/language';
+import { LanguageSwitch } from '../../src/landing/LanguageSwitch';
+import { PRIVACY_PATH, TERMS_PATH } from '../../src/legal/paths';
 import { useOnline } from '../../src/network/useOnline';
 import { Alex } from '../../src/ui/art/Alex';
 import { Room } from '../../src/ui/art/Room';
@@ -36,51 +39,8 @@ import { useTryNow } from '../../src/visitor/useTryNow';
 // Imports arquivo por arquivo, e não pelo barrel `src/ui` nem do `app.tsx`: o chunk
 // de `/` é uma das primeiras telas (orçamento de 500 KB) e não deve puxar o kit
 // inteiro nem a casa do App (com o painel). Por isso os rótulos das ações e o
-// caminho do cadastro repetem os da boas-vindas em vez de importá-los.
-
-// Copy da página pública (6.1; EXPERIENCE.md, "Página pública (web)"), em inglês,
-// sem números (UX-DR148). [ASSUMPTION: copy]
-export const PUBLIC_BADGE = 'FREE · BY UNIFAL-MG';
-export const PUBLIC_TITLE = 'Your first day at college. In English.';
-export const PUBLIC_BODY =
-  'Meet Alex, your new roommate, and learn to introduce yourself by speaking, writing and playing. Start right now, no account needed.';
-export const PUBLIC_NOTE = 'Works on your phone and computer.';
-export const PLAY_LINK = 'Also on Google Play.';
-export const HERO_BUBBLE = "Hi! I'm Alex. Looks like we're roommates. What's your name?";
-export const TRY_NOW = 'TRY IT NOW';
-export const SIGN_UP = 'CREATE ACCOUNT';
-export const SIGN_IN = 'SIGN IN';
-export const NAV_HOW = 'How it works';
-export const NAV_FAQ = 'FAQ';
-export const HOW_EYEBROW = 'HOW IT WORKS';
-export const HOW_TITLE = 'You learn by living the day, not by memorizing lists.';
-export const HOW_CARDS = [
-  { title: 'Talk with Alex', text: 'Real conversations from a real first day. Your choices shape the story.' },
-  { title: 'Say it out loud', text: 'Tap the mic and speak. We check the words, not your accent.' },
-  { title: 'Write and play', text: 'Fill in the gaps, build sentences and get Grammar Time when you need it.' },
-] as const;
-export const WHO_EYEBROW = 'WHO MAKES IT';
-export const WHO_TITLE = 'An extension project of UNIFAL-MG.';
-export const WHO_BODY =
-  'Lessons written by the Letras team, built by students and teachers at the university. Free forever: no fees, no subscription, no ads.';
-export const WHO_POINTS = ['No fees', 'No ads', 'Made for beginners'] as const;
-export const FAQ_TITLE = 'Questions';
-const WHERE_ANSWER = 'In the browser on your phone or computer.';
-const WHERE_ANSWER_PLAY = 'In the browser on your phone or computer, and on Android.';
-/** As perguntas, na ordem; a primeira abre aberta. */
-export function faqItems(play: boolean) {
-  return [
-    {
-      question: 'Do I need an account to start?',
-      answer: 'No. Try the first stage right away. Create an account when you want to keep your progress.',
-    },
-    { question: 'Is it really free?', answer: "Yes. It's a university extension project." },
-    { question: "I'm a total beginner. Is it for me?", answer: 'Yes. Alex starts with hello and your name.' },
-    { question: 'Where can I use it?', answer: play ? WHERE_ANSWER_PLAY : WHERE_ANSWER },
-  ];
-}
-export const BAND_TITLE = 'Alex is waiting for you.';
-export const PUBLIC_FOOTER = 'An extension project of UNIFAL-MG.';
+// caminho do cadastro repetem os da boas-vindas em vez de importá-los. A copy
+// das duas versões (inglês e português, 6.6) fica em `src/landing/copy.ts`.
 
 /** O cadastro (2.1); o mesmo `SIGN_UP_PATH` da boas-vindas. */
 const SIGN_UP_PATH = '/cadastro';
@@ -105,6 +65,21 @@ function web(props: Record<string, unknown>): object {
   return props;
 }
 
+/**
+ * Onde a seção começa no conteúdo da rolagem. No web, lida na hora do toque (o
+ * elemento com `id` = `nativeID`; o `offsetTop` é relativo ao conteúdo do
+ * ScrollView): o `onLayout` do react-native-web só vem quando a seção muda de
+ * tamanho, e a troca de idioma muda a altura do hero sem mudar a dela. Sem DOM
+ * (nativo, testes), a posição guardada pelo `onLayout`.
+ */
+function sectionTop(id: string, remembered: number | undefined): number {
+  if (Platform.OS === 'web' && typeof document !== 'undefined') {
+    const top = (document.getElementById?.(id) as HTMLElement | null | undefined)?.offsetTop;
+    if (typeof top === 'number') return top;
+  }
+  return remembered ?? 0;
+}
+
 /** Título de seção (`h2`) ou de cartão/pergunta (`h3`); o `h1` é só o do hero. */
 function heading(level: 2 | 3): object {
   return { accessibilityRole: 'header', ...web({ 'aria-level': level }) };
@@ -125,6 +100,12 @@ const HIDDEN = {
  * esta página pelo player ou pelo convite, para que fechá-los leve à casa do App
  * (`/app`). Igual com ou sem sessão: não chama a API nem lê a sessão ao abrir, e
  * abre sem o `/meta`, fora do gate de versão (`_layout`).
+ *
+ * Em inglês ou em português (6.6), pelo seletor do cabeçalho: abre no idioma
+ * guardado no aparelho (na primeira visita, inglês) e troca na hora, sem remontar
+ * nada (a pergunta aberta do FAQ segue aberta). Só a página troca: as ações levam
+ * às telas do App, em inglês, e o `lang` do documento volta a `en` quando outra
+ * tela fica por cima dela na pilha.
  */
 export default function PublicPage() {
   const router = useRouter();
@@ -153,7 +134,15 @@ export default function PublicPage() {
   );
   const busy = trying || leaving;
   const wide = useDesktopLayout();
-  useDocumentLang('en');
+  const [lang, setLang] = useState<LandingLang>(readLandingLang);
+  const choose = useCallback((next: LandingLang) => {
+    setLang(next);
+    saveLandingLang(next);
+  }, []);
+  const copy = LANDING_COPY[lang];
+  // Embaixo de Entrar ou do cadastro (em inglês), a página continua montada: o `lang` volta a `en`.
+  const focused = useIsFocused();
+  useDocumentLang(focused ? HTML_LANG[lang] : HTML_LANG.en);
 
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const offsets = useRef<Record<string, number>>({});
@@ -167,7 +156,7 @@ export default function PublicPage() {
   const faqTitle = useRef<ComponentRef<typeof Text>>(null);
   // Rola até a seção e, no web, leva o foco (teclado e leitor de tela) ao título dela e põe o `#id` na URL.
   const jump = useCallback((id: string) => {
-    scroll.current?.scrollTo({ y: offsets.current[id] ?? 0, animated: true });
+    scroll.current?.scrollTo({ y: sectionTop(id, offsets.current[id]), animated: true });
     if (Platform.OS !== 'web') return;
     const title = (id === HOW_ID ? howTitle : faqTitle).current as unknown as HTMLElement | null;
     title?.focus?.({ preventScroll: true });
@@ -176,7 +165,7 @@ export default function PublicPage() {
 
   const tryButton = (
     <Button
-      label={TRY_NOW}
+      label={copy.tryNow}
       variant="reward"
       onPress={() => void tryNow()}
       busy={trying}
@@ -195,10 +184,11 @@ export default function PublicPage() {
               <Logo width={landing.logoWidth} />
             </View>
             <View style={styles.nav} {...web({ role: 'navigation' })}>
-              <Anchor label={NAV_HOW} target={HOW_ID} onJump={jump} />
-              <Anchor label={NAV_FAQ} target={FAQ_ID} onJump={jump} />
+              <Anchor label={copy.navHow} target={HOW_ID} onJump={jump} />
+              <Anchor label={copy.navFaq} target={FAQ_ID} onJump={jump} />
+              <LanguageSwitch value={lang} onChange={choose} label={copy.languageLabel} />
               <View style={styles.shrink}>
-                <Button label={SIGN_IN} variant="ghost" disabled={busy} onPress={() => void leave(SIGN_IN_PATH)} />
+                <Button label={copy.signIn} variant="ghost" disabled={busy} onPress={() => void leave(SIGN_IN_PATH)} />
               </View>
             </View>
           </Container>
@@ -208,15 +198,15 @@ export default function PublicPage() {
         <View style={[styles.band, styles.blue, styles.heroBand]}>
           <Container style={wide ? styles.heroRow : styles.heroStack} testID="public-hero">
             <View style={[styles.heroText, wide ? styles.heroTextWide : null]}>
-              <Text style={styles.badge}>{PUBLIC_BADGE}</Text>
+              <Text style={styles.badge}>{copy.badge}</Text>
               <Text style={wide ? styles.heroTitleWide : styles.heroTitle} accessibilityRole="header">
-                {PUBLIC_TITLE}
+                {copy.title}
               </Text>
-              <Text style={styles.lead}>{PUBLIC_BODY}</Text>
+              <Text style={styles.lead}>{copy.body}</Text>
               <View style={wide ? styles.actionsRow : styles.actionsStack}>
                 {tryButton}
                 <Button
-                  label={SIGN_UP}
+                  label={copy.signUp}
                   variant="ghost"
                   disabled={busy}
                   onPress={() => void leave(SIGN_UP_PATH)}
@@ -224,7 +214,7 @@ export default function PublicPage() {
                 />
               </View>
               <Text style={styles.note}>
-                {PUBLIC_NOTE}
+                {copy.note}
                 {play ? (
                   <>
                     {' '}
@@ -234,7 +224,7 @@ export default function PublicPage() {
                       testID="public-play"
                       {...web({ href: play, hrefAttrs: { target: 'blank', rel: 'noopener' } })}
                     >
-                      {PLAY_LINK}
+                      {copy.playLink}
                     </Text>
                   </>
                 ) : null}
@@ -243,7 +233,8 @@ export default function PublicPage() {
             {wide ? (
               <View style={[styles.scene, { height: landing.sceneHeight }, styles.sceneWide]}>
                 <Room />
-                <View style={styles.heroBubble}>
+                {/* A fala do Alex fica em inglês nas duas versões. */}
+                <View style={styles.heroBubble} {...web({ lang: 'en' })}>
                   <SpeechBubble>{HERO_BUBBLE}</SpeechBubble>
                 </View>
                 <View style={styles.heroAlex} {...HIDDEN}>
@@ -253,7 +244,9 @@ export default function PublicPage() {
             ) : (
               // Empilhado, o balão sai da cena e fica acima dela, no fluxo: cresce com a fonte sem ser coberto.
               <View style={styles.sceneStack}>
-                <SpeechBubble>{HERO_BUBBLE}</SpeechBubble>
+                <View {...web({ lang: 'en' })}>
+                  <SpeechBubble>{HERO_BUBBLE}</SpeechBubble>
+                </View>
                 <View style={[styles.scene, { height: landing.sceneHeightStacked }]}>
                   <Room />
                   <View style={styles.heroAlex} {...HIDDEN}>
@@ -269,15 +262,15 @@ export default function PublicPage() {
         <View style={[styles.band, styles.section]} nativeID={HOW_ID} onLayout={rememberHow}>
           <Container style={styles.sectionBody}>
             <View style={styles.sectionHead}>
-              <Text style={[styles.eyebrow, { color: color.blue }]}>{HOW_EYEBROW}</Text>
+              <Text style={[styles.eyebrow, { color: color.blue }]}>{copy.howEyebrow}</Text>
               <Text ref={howTitle} style={styles.sectionTitle} {...heading(2)} {...web({ tabIndex: -1 })}>
-                {HOW_TITLE}
+                {copy.howTitle}
               </Text>
             </View>
             <View style={wide ? styles.cardsRow : styles.cardsStack}>
-              <HowCard sample={<TalkSample />} tint={color.blueLt} card={HOW_CARDS[0]} wide={wide} />
-              <HowCard sample={<SpeakSample />} tint={color.redLt} card={HOW_CARDS[1]} wide={wide} />
-              <HowCard sample={<WriteSample />} tint={color.goldLt} card={HOW_CARDS[2]} wide={wide} />
+              <HowCard sample={<TalkSample />} tint={color.blueLt} card={copy.howCards[0]} wide={wide} />
+              <HowCard sample={<SpeakSample />} tint={color.redLt} card={copy.howCards[1]} wide={wide} />
+              <HowCard sample={<WriteSample />} tint={color.goldLt} card={copy.howCards[2]} wide={wide} />
             </View>
           </Container>
         </View>
@@ -288,15 +281,16 @@ export default function PublicPage() {
             <Card>
               <View style={[styles.who, wide ? styles.whoWide : null]}>
                 <View style={[styles.whoText, wide ? styles.whoTextWide : null]}>
-                  <Text style={[styles.eyebrow, { color: color.tealDk }]}>{WHO_EYEBROW}</Text>
+                  <Text style={[styles.eyebrow, { color: color.tealDk }]}>{copy.whoEyebrow}</Text>
                   <Text style={styles.sectionTitle} {...heading(2)}>
-                    {WHO_TITLE}
+                    {copy.whoTitle}
                   </Text>
-                  <Text style={styles.sectionBodyText}>{WHO_BODY}</Text>
+                  <Text style={styles.sectionBodyText}>{copy.whoBody}</Text>
                 </View>
                 <View style={styles.points} {...web({ role: 'list' })}>
-                  {WHO_POINTS.map((point) => (
-                    <View key={point} style={styles.point} {...web({ role: 'listitem' })}>
+                  {/* Chave pela posição: trocar de idioma não remonta a lista. */}
+                  {copy.whoPoints.map((point, index) => (
+                    <View key={index} style={styles.point} {...web({ role: 'listitem' })}>
                       <View style={styles.pointTick} {...HIDDEN}>
                         <Icon name="check" size={size.stateIconSmall} color={color.tealDk} />
                       </View>
@@ -318,10 +312,11 @@ export default function PublicPage() {
               {...heading(2)}
               {...web({ tabIndex: -1 })}
             >
-              {FAQ_TITLE}
+              {copy.faqTitle}
             </Text>
-            {faqItems(!!play).map((item, index) => (
-              <FaqItem key={item.question} question={item.question} answer={item.answer} initiallyOpen={index === 0} />
+            {/* Chave pelo `id`, igual nas duas versões: a pergunta aberta segue aberta ao trocar de idioma. */}
+            {faqItems(lang, !!play).map((item, index) => (
+              <FaqItem key={item.id} question={item.question} answer={item.answer} initiallyOpen={index === 0} />
             ))}
           </Container>
         </View>
@@ -334,7 +329,7 @@ export default function PublicPage() {
                 <Alex pose="cheer" size={landing.bandAlex} />
               </View>
               <Text style={[styles.sectionTitle, styles.onInk]} {...heading(2)}>
-                {BAND_TITLE}
+                {copy.bandTitle}
               </Text>
             </View>
             {/* Embrulhado: o Button sem fullWidth tem alignSelf flex-start, que o subiria na linha. */}
@@ -346,14 +341,14 @@ export default function PublicPage() {
         <View style={[styles.band, styles.footer]} {...web({ role: 'contentinfo' })}>
           <Container style={styles.footerRow}>
             <Text style={styles.footerText} testID="public-footer">
-              {PUBLIC_FOOTER}
+              {copy.footer}
             </Text>
             <View style={styles.legal}>
               <Link href={PRIVACY_PATH} style={styles.footerLink} {...focusRingProps()} testID="public-privacy">
-                {PRIVACY_LINK}
+                {copy.privacyLink}
               </Link>
               <Link href={TERMS_PATH} style={styles.footerLink} {...focusRingProps()} testID="public-terms">
-                {TERMS_LINK}
+                {copy.termsLink}
               </Link>
             </View>
           </Container>
@@ -416,7 +411,8 @@ function HowCard({
   return (
     <View style={wide ? styles.cardWide : null}>
       <Card>
-        <View style={[styles.sample, { backgroundColor: tint }]} {...HIDDEN}>
+        {/* A amostra é o conteúdo da aula: em inglês nas duas versões. */}
+        <View style={[styles.sample, { backgroundColor: tint }]} {...HIDDEN} {...web({ lang: 'en' })}>
           {sample}
         </View>
         <View style={styles.cardBody}>
