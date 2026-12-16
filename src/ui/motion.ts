@@ -16,6 +16,8 @@ export const motion = {
   confettiMs: 1800,
   confettiStepMs: 300,
   confettiStaggerMs: 40,
+  /** Pastilha do seletor de idioma da página pública (6.6) deslizando até a opção marcada [ASSUMPTION]. */
+  switchMs: 220,
 } as const;
 
 /**

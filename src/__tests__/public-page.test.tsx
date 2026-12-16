@@ -2,7 +2,7 @@
 import { router } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { useFonts } from 'expo-font';
-import { Dimensions, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, Animated, Dimensions, Platform, ScrollView, StyleSheet, Text } from 'react-native';
 import type { ReactTestRendererJSON } from 'react-test-renderer';
 
 import { META_SPLASH_TIMEOUT_MS, queryClient, RootLayout } from '../../app/_layout';
@@ -34,6 +34,8 @@ import {
 } from '../landing/copy';
 import { LANDING_LANG_KEY, readLandingLang, saveLandingLang } from '../landing/language';
 import { switchKey } from '../landing/LanguageSwitch';
+import { motion } from '../ui/motion';
+import { color } from '../ui/tokens';
 import { LEGAL_BACK } from '../legal/LegalScreen';
 import { PRIVACY_LINK, TERMS_LINK } from '../legal/paths';
 import { HOME_PATH, isPublicPagePath } from '../navigation/home';
@@ -456,19 +458,29 @@ describe('página pública (6.1)', () => {
     [1440, 'row', 'en'],
     [360, 'column', 'pt'],
     [1440, 'row', 'pt'],
-  ] as const)('largura %i: o hero em %s (%s)', async (width, direction, lang) => {
-    jest.spyOn(Dimensions, 'get').mockReturnValue({ width, height: 800, scale: 1, fontScale: 1 });
-    await open('/');
-    if (lang === 'pt') await fireEvent.press(screen.getByRole('radio', { name: LANGUAGE_NAMES.pt }));
-    const hero = screen.getByTestId('public-hero');
-    expect(StyleSheet.flatten(hero.props.style).flexDirection ?? 'column').toBe(direction);
-    // Na ordem da leitura, empilhado ou em linha: texto, ações, cena.
-    const order = texts(hero as never);
-    const copy = LANDING_COPY[lang];
-    expect(order.indexOf(copy.title)).toBeLessThan(order.indexOf(copy.tryNow));
-    expect(order.indexOf(copy.tryNow)).toBeLessThan(order.indexOf(HERO_BUBBLE));
-    expectPublicPage(lang);
-  });
+  ] as const)(
+    'largura %i: o hero em %s e, no celular, links e seletor numa linha e o SIGN IN embaixo (%s)',
+    async (width, direction, lang) => {
+      jest.spyOn(Dimensions, 'get').mockReturnValue({ width, height: 800, scale: 1, fontScale: 1 });
+      await open('/');
+      if (lang === 'pt') await fireEvent.press(screen.getByRole('radio', { name: LANGUAGE_NAMES.pt }));
+      const hero = screen.getByTestId('public-hero');
+      expect(StyleSheet.flatten(hero.props.style).flexDirection ?? 'column').toBe(direction);
+      // Na ordem da leitura, empilhado ou em linha: texto, ações, cena.
+      const order = texts(hero as never);
+      const copy = LANDING_COPY[lang];
+      expect(order.indexOf(copy.title)).toBeLessThan(order.indexOf(copy.tryNow));
+      expect(order.indexOf(copy.tryNow)).toBeLessThan(order.indexOf(HERO_BUBBLE));
+      // Empilhado, o SIGN IN ocupa a última linha do cabeçalho, nos dois idiomas; em linha, fica ao lado do seletor.
+      const slot = StyleSheet.flatten(screen.getByTestId('sign-in-slot').props.style);
+      expect(slot.width).toBe(direction === 'column' ? '100%' : undefined);
+      // E, no celular, os links e o seletor numa linha que não quebra.
+      const row = screen.getByTestId('nav-row');
+      expect(StyleSheet.flatten(row.props.style).flexWrap ?? 'nowrap').toBe(direction === 'column' ? 'nowrap' : 'wrap');
+      expect(texts(row as never)).toEqual(expect.arrayContaining([copy.navHow, copy.navFaq, 'EN', 'PT']));
+      expectPublicPage(lang);
+    },
+  );
 
   it('nativo, /: a abertura do App redireciona para /app', async () => {
     Platform.OS = 'android';
@@ -828,6 +840,44 @@ describe('página pública em português (6.6)', () => {
     // Tocar na opção marcada não muda nada.
     await choose('pt');
     expect(radio('pt')).toBeChecked();
+  });
+
+  /** Dá ao seletor as posições das opções, como o `onLayout` do web. */
+  async function layoutOptions() {
+    await fireEvent(radio('en'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 80, height: 48 } } });
+    await fireEvent(radio('pt'), 'layout', { nativeEvent: { layout: { x: 84, y: 0, width: 76, height: 48 } } });
+  }
+
+  /** As animações da pastilha do seletor (as outras da página não contam). */
+  function thumbRuns(timing: jest.SpyInstance) {
+    return timing.mock.calls.filter(([, config]) => config.duration === motion.switchMs).map(([, config]) => config);
+  }
+
+  it('seletor: antes de medir, a marcada tem o fundo fixo; depois, a pastilha desliza até a opção escolhida', async () => {
+    const timing = jest.spyOn(Animated, 'timing');
+    await open('/');
+    expect(screen.queryByTestId('language-thumb', { includeHiddenElements: true })).toBeNull();
+    expect(StyleSheet.flatten(radio('en').props.style).backgroundColor).toBe(color.surface);
+    await layoutOptions();
+    const thumb = screen.getByTestId('language-thumb', { includeHiddenElements: true });
+    expect(StyleSheet.flatten(thumb.props.style)).toMatchObject({ left: 0, width: 80, backgroundColor: color.surface });
+    expect(StyleSheet.flatten(radio('en').props.style).backgroundColor).toBeUndefined();
+    expect(thumbRuns(timing)).toHaveLength(0);
+    await choose('pt');
+    expect(thumbRuns(timing)).toEqual([expect.objectContaining({ toValue: 1, useNativeDriver: false })]);
+    expect(radio('pt')).toBeChecked();
+    timing.mockRestore();
+  });
+
+  it('seletor: com "reduzir movimento", a pastilha troca de lugar sem animação', async () => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    const timing = jest.spyOn(Animated, 'timing');
+    await open('/');
+    await layoutOptions();
+    await choose('pt');
+    expect(thumbRuns(timing)).toHaveLength(0);
+    expect(radio('pt')).toBeChecked();
+    timing.mockRestore();
   });
 
   it('teclado: Espaço marca a opção focada, as setas marcam a outra e levam o foco a ela; com Ctrl, Cmd ou Alt, nada', async () => {

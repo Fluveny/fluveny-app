@@ -183,11 +183,17 @@ export default function PublicPage() {
             <View style={styles.logoPill}>
               <Logo width={landing.logoWidth} />
             </View>
-            <View style={styles.nav} {...web({ role: 'navigation' })}>
-              <Anchor label={copy.navHow} target={HOW_ID} onJump={jump} />
-              <Anchor label={copy.navFaq} target={FAQ_ID} onJump={jump} />
-              <LanguageSwitch value={lang} onChange={choose} label={copy.languageLabel} />
-              <View style={styles.shrink}>
+            <View style={[styles.nav, wide ? null : styles.navStacked]} {...web({ role: 'navigation' })}>
+              {/* No celular, nos dois idiomas: os links e o seletor numa linha só (o seletor à direita; em tela
+                  estreita, o rótulo do link quebra, não a linha) e o SIGN IN sozinho na última. */}
+              <View style={wide ? styles.navRow : styles.navRowStacked} testID="nav-row">
+                <View style={wide ? styles.navRow : styles.navLinksStacked}>
+                  <Anchor label={copy.navHow} target={HOW_ID} onJump={jump} />
+                  <Anchor label={copy.navFaq} target={FAQ_ID} onJump={jump} />
+                </View>
+                <LanguageSwitch value={lang} onChange={choose} label={copy.languageLabel} />
+              </View>
+              <View style={wide ? styles.shrink : styles.signInStacked} testID="sign-in-slot">
                 <Button label={copy.signIn} variant="ghost" disabled={busy} onPress={() => void leave(SIGN_IN_PATH)} />
               </View>
             </View>
@@ -525,6 +531,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[3],
   },
   nav: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing[6], flexShrink: 1, minWidth: 0 },
+  navStacked: { width: '100%' },
+  navRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing[6], flexShrink: 1, minWidth: 0 },
+  navRowStacked: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing[4],
+  },
+  navLinksStacked: { flexDirection: 'row', alignItems: 'center', gap: spacing[4], flexShrink: 1, minWidth: 0 },
+  signInStacked: { width: '100%', alignItems: 'flex-start' },
   // Com a fonte ampliada, o botão encolhe e o rótulo quebra em vez de sair da tela.
   shrink: { flexShrink: 1, minWidth: 0, maxWidth: '100%' },
   navLink: {
