@@ -15,6 +15,7 @@ import {
   type Dashboard,
 } from '../../src/dashboard/dashboard';
 import { MediaImage } from '../../src/media/registry';
+import { RemoteMediaProvider } from '../../src/media/remote';
 import { useOnline } from '../../src/network/useOnline';
 import { captureError } from '../../src/observability/sentry';
 import { ActivityTransition } from '../../src/player/ActivityTransition';
@@ -222,6 +223,8 @@ export default function Player() {
   // Os Badges novos desta sessão do player (3.16): os do Estágio (o Resumo) e a fila dos avisos.
   const { stageBadges, toast, receive: onBadges, release: releaseBadges, hide: hideToast } = useBadgeQueue();
   const { store } = visitor;
+  // As imagens remotas (8.6): as URLs do Estágio, do resumo da Unidade e dos Badges novos da sessão.
+  const remoteMedia = [stage?.media, unitSummary?.media, ...stageBadges.map((badge) => badge.media)];
 
   // A rede de agora, para o ACTIVITY_STARTED (sem rede, o evento é descartado); antes do efeito que a lê.
   // A sessão (VISITOR_SESSION_STARTED) sai no toque que abre o player (`openPlayer`), não aqui.
@@ -566,30 +569,34 @@ export default function Player() {
     const cached = client.getQueryData<Dashboard>(DASHBOARD_QUERY_KEY);
     const order = cached?.units?.find((unit) => unit?.unitKey === unitSummary.unitKey)?.order;
     return (
-      <UnitDoneWithSurvey
-        summary={unitSummary}
-        name={cached?.name ?? studentQuery.data?.name ?? null}
-        unitOrder={order}
-        onContinue={() => router.dismissTo(HOME_PATH)}
-        onSurvey={() => router.replace(SURVEY_PATH)}
-        alsoEarned={stageBadges}
-      />
+      <RemoteMediaProvider media={remoteMedia}>
+        <UnitDoneWithSurvey
+          summary={unitSummary}
+          name={cached?.name ?? studentQuery.data?.name ?? null}
+          unitOrder={order}
+          onContinue={() => router.dismissTo(HOME_PATH)}
+          onSurvey={() => router.replace(SURVEY_PATH)}
+          alsoEarned={stageBadges}
+        />
+      </RemoteMediaProvider>
     );
   }
 
   if (summary && stage) {
     return (
-      <StageSummary
-        stageNumber={stageNumber}
-        stageTitle={stageTitle}
-        completion={stage.completion}
-        summary={summary}
-        online={online}
-        onClose={leave}
-        onSignUp={() => router.navigate(SIGN_UP_PATH)}
-        onContinue={student ? () => router.dismissTo(HOME_PATH) : undefined}
-        badges={stageBadges}
-      />
+      <RemoteMediaProvider media={remoteMedia}>
+        <StageSummary
+          stageNumber={stageNumber}
+          stageTitle={stageTitle}
+          completion={stage.completion}
+          summary={summary}
+          online={online}
+          onClose={leave}
+          onSignUp={() => router.navigate(SIGN_UP_PATH)}
+          onContinue={student ? () => router.dismissTo(HOME_PATH) : undefined}
+          badges={stageBadges}
+        />
+      </RemoteMediaProvider>
     );
   }
 
@@ -647,51 +654,53 @@ export default function Player() {
   const xp = student ? (typeof serverXp === 'number' ? serverXp : undefined) : visitor.xp;
   return (
     <PlayerSessionContext.Provider value={session}>
-      <ExpressionsProvider expressions={usefulExpressions} disabled={shownSheet !== null} dialog={desktop}>
-        <KeyTargetsContext.Provider value={web ? keyTargets : null}>
-          <PlayerFrame
-            desktop={desktop}
-            keyboard={web}
-            stageNumber={stageNumber}
-            stageTitle={stageTitle}
-            position={position + 1}
-            total={total}
-            xp={xp}
-            online={online}
-            footer={shownFooter}
-            sheet={shownSheet}
-            onClose={leave}
-            contentKey={current.activityKey}
-            bleed={Activity.bleed === true}
-            onInteraction={clock.touch}
-            overlay={
-              toast ? (
-                <BadgeToast
-                  key={toast.badgeKey}
-                  name={toast.name}
-                  criteria={toast.criteria}
-                  art={<MediaImage mediaKey={toast.mediaKey} alt={badgeLabel(toast)} size={BADGE_TOAST_ART} />}
-                  onHide={hideToast}
-                />
-              ) : null
-            }
-          >
-            <ActivityTransition id={current.activityKey}>
-              {/* O componente vem do registro: um Tipo sem componente cai em "Atividade em preparação". */}
-              {createElement(Activity, {
-                key: current.activityKey,
-                activity: current,
-                versionId: stage.versionId,
-                setFooter,
-                setSheet,
-                advance: onAdvance,
-                complete: onComplete,
-                clearCompletionError,
-              })}
-            </ActivityTransition>
-          </PlayerFrame>
-        </KeyTargetsContext.Provider>
-      </ExpressionsProvider>
+      <RemoteMediaProvider media={remoteMedia}>
+        <ExpressionsProvider expressions={usefulExpressions} disabled={shownSheet !== null} dialog={desktop}>
+          <KeyTargetsContext.Provider value={web ? keyTargets : null}>
+            <PlayerFrame
+              desktop={desktop}
+              keyboard={web}
+              stageNumber={stageNumber}
+              stageTitle={stageTitle}
+              position={position + 1}
+              total={total}
+              xp={xp}
+              online={online}
+              footer={shownFooter}
+              sheet={shownSheet}
+              onClose={leave}
+              contentKey={current.activityKey}
+              bleed={Activity.bleed === true}
+              onInteraction={clock.touch}
+              overlay={
+                toast ? (
+                  <BadgeToast
+                    key={toast.badgeKey}
+                    name={toast.name}
+                    criteria={toast.criteria}
+                    art={<MediaImage mediaKey={toast.mediaKey} alt={badgeLabel(toast)} size={BADGE_TOAST_ART} />}
+                    onHide={hideToast}
+                  />
+                ) : null
+              }
+            >
+              <ActivityTransition id={current.activityKey}>
+                {/* O componente vem do registro: um Tipo sem componente cai em "Atividade em preparação". */}
+                {createElement(Activity, {
+                  key: current.activityKey,
+                  activity: current,
+                  versionId: stage.versionId,
+                  setFooter,
+                  setSheet,
+                  advance: onAdvance,
+                  complete: onComplete,
+                  clearCompletionError,
+                })}
+              </ActivityTransition>
+            </PlayerFrame>
+          </KeyTargetsContext.Provider>
+        </ExpressionsProvider>
+      </RemoteMediaProvider>
     </PlayerSessionContext.Provider>
   );
 }

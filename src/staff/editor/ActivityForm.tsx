@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { captureError } from '../../observability/sentry';
 import { color, spacing, typography } from '../../ui/tokens';
 import type { Focusable } from '../ConfirmDialog';
-import { newKeys } from '../contentDrafts';
+import { newKeys, type MediaEntry } from '../contentDrafts';
 import { EditorContext, type EditorEnv, type FieldUpdate, type SwipeItem } from './context';
 import { ObjectFields } from './fields/ObjectField';
 import { editorFocus } from './focus';
@@ -79,9 +79,12 @@ export function ActivityForm({
   onChange,
   savedValue,
   unitKey,
-  mediaKeys,
+  mediaCatalog,
+  uploadImage,
+  reloadDraft,
   swipeItems,
   busy,
+  locked = false,
   fields,
   onInvalid,
 }: {
@@ -92,10 +95,15 @@ export function ActivityForm({
   /** A Atividade gravada: as chaves dela já estão no servidor e não vão no `avoid`. */
   savedValue: unknown;
   unitKey: string;
-  mediaKeys: readonly string[];
+  /** O catálogo de mídia inteiro do rascunho (8.6). */
+  mediaCatalog: Readonly<Record<string, MediaEntry>>;
+  uploadImage: EditorEnv['uploadImage'];
+  reloadDraft: EditorEnv['reloadDraft'];
   /** Os cartões dos Swipes da Unidade no rascunho (`swipeItemRef`). */
   swipeItems: readonly SwipeItem[];
   busy: boolean;
+  /** A Atividade em conflito: o envio de imagem trava. */
+  locked?: boolean;
   fields: FieldRegistry;
   /** Os ponteiros dos campos com texto que não vale (o inteiro inválido). */
   onInvalid: (pointer: string, invalid: boolean) => void;
@@ -130,9 +138,12 @@ export function ActivityForm({
     () => ({
       files,
       placeholder: placeholderPattern(files),
-      mediaKeys,
+      mediaCatalog,
+      uploadImage,
+      reloadDraft,
       swipeItems,
       busy,
+      locked,
       keysFull,
       focusWithin,
       reportInvalid: onInvalid,
@@ -151,7 +162,21 @@ export function ActivityForm({
         return keys;
       },
     }),
-    [files, mediaKeys, swipeItems, busy, fields, root, unitKey, keysFull, focusWithin, onInvalid],
+    [
+      files,
+      mediaCatalog,
+      uploadImage,
+      reloadDraft,
+      swipeItems,
+      busy,
+      locked,
+      fields,
+      root,
+      unitKey,
+      keysFull,
+      focusWithin,
+      onInvalid,
+    ],
   );
 
   return (

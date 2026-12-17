@@ -62,6 +62,8 @@ const UNIT_PATH = '/api/v1/units/unit-1';
 const UNIT_SUMMARY = '/api/v1/students/me/units/unit-1/summary';
 const STAGE_SUMMARY = '/api/v1/students/me/units/unit-1/stages/stage-1/summary';
 const BADGES = '/api/v1/students/me/badges';
+const ATTEMPTS = '/api/v1/students/me/attempts';
+const HIDDEN = { includeHiddenElements: true } as const;
 const BADGE_LABEL = 'Campus Explorer badge. Finish every stage of Unit 1.';
 
 const MOCK_STAGE = mockRoutes['/api/v1/units/{unitKey}/stages/{stageKey}'].get(new Request('http://mock')).data;
@@ -270,6 +272,55 @@ describe('conclusão da Unidade no player (3.9)', () => {
     expect(captureError).not.toHaveBeenCalled();
     await fireEvent.press(button(UNIT_DONE_CONTINUE));
     await waitFor(() => expect(screen).toHavePathname('/app'));
+  });
+
+  it('artes remotas (8.6): o Badge da Unidade pelo `media` do resumo e o do Estágio pelo `media` dos newBadges', async () => {
+    const unitUrl = 'https://media.exemplo.test/media/unit-1/image-unit-remote.png';
+    const stageUrl = 'https://media.exemplo.test/media/unit-1/image-stage-remote.png';
+    // A requisição em curso (a última do `fetch`), respondida pelo mock com a sessão dela.
+    const viaMock = async () => {
+      const [input, init] = (global.fetch as jest.Mock).mock.calls.at(-1)! as [string, RequestInit | undefined];
+      const url = String(input);
+      const routes = mockRoutes as unknown as Record<string, Record<string, (request: Request) => unknown>>;
+      const route = url.includes('/summary') ? '/api/v1/students/me/units/{unitKey}/summary' : ATTEMPTS;
+      const response = await mockResponse(
+        routes[route]!.get ?? routes[route]!.post!,
+        new Request(url, init),
+        200,
+        false,
+      );
+      return (await response.json()) as { data: Record<string, unknown> };
+    };
+    override[`GET ${UNIT_SUMMARY}`] = async () => {
+      const { data } = await viaMock();
+      const badge = data.badge as Record<string, unknown>;
+      return json({
+        data: {
+          ...data,
+          badge: { ...badge, mediaKey: 'image-unit-remote' },
+          media: { 'image-unit-remote': { url: unitUrl } },
+        },
+      });
+    };
+    override[`POST ${ATTEMPTS}`] = async () => {
+      const { data } = await viaMock();
+      const stageBadge = {
+        badgeKey: 'panel-badge',
+        unitKey: 'unit-1',
+        name: 'Panel Badge',
+        mediaKey: 'image-stage-remote',
+        criteria: 'Finish the choice.',
+        media: { 'image-stage-remote': { url: stageUrl } },
+      };
+      return json({ data: { ...data, newBadges: [...((data.newBadges as unknown[]) ?? []), stageBadge] } });
+    };
+    const student = await signedUp();
+    seedRest();
+    await open(PLAYER_URL, student, cachedDashboard('Rafael'));
+    await finishChoice();
+    expect(await screen.findByTestId('unit-done')).toBeTruthy();
+    expect(screen.getByTestId('unit-done-badge-remote', HIDDEN).props.source).toEqual({ uri: unitUrl });
+    expect(screen.getByTestId('unit-done-also-panel-badge-remote', HIDDEN).props.source).toEqual({ uri: stageUrl });
   });
 
   it('sem nome no painel nem no perfil: a frase sem o prefixo', async () => {

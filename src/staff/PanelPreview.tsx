@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 
 import { ApiError } from '../api/client';
 import { UNKNOWN_ERROR } from '../api/errors';
+import { RemoteMediaProvider } from '../media/remote';
 import { useOnline } from '../network/useOnline';
 import type { CompletionResult, UngradedOutcome } from '../player/completion';
 import { PlayerSessionContext, type PlayerSession } from '../player/playerSession';
@@ -31,6 +32,7 @@ import {
   DEFAULT_NAME,
   DEFAULT_PRONOUN,
   previewChoicesOf,
+  previewMediaOf,
   usePreviewUnits,
   usePreviewVersion,
   versionLabel,
@@ -481,33 +483,36 @@ function PreviewPlayer({
   const Activity = resolveActivity(activity.type);
   return (
     <PlayerSessionContext.Provider value={session}>
-      <ExpressionsProvider
-        expressions={version.usefulExpressions as unknown as UsefulExpression[]}
-        disabled={sheet !== null}
-      >
-        <PlayerFrame
-          stageNumber={position.stage + 1}
-          stageTitle={plain(stage.title, context)}
-          position={position.activity + 1}
-          total={stage.activities.length}
-          online={online}
-          footer={footer}
-          sheet={sheet}
-          contentKey={`${stage.stageKey}:${activity.activityKey}`}
-          bleed={Activity.bleed === true}
+      {/* As imagens remotas (8.6), se a Versão trouxer `media` (o rascunho da 8.8); sem ele, o `alt`. */}
+      <RemoteMediaProvider media={[previewMediaOf(version), previewMediaOf(stage)]}>
+        <ExpressionsProvider
+          expressions={version.usefulExpressions as unknown as UsefulExpression[]}
+          disabled={sheet !== null}
         >
-          {createElement(Activity, {
-            key: `${stage.stageKey}:${activity.activityKey}`,
-            activity,
-            versionId: version.versionId,
-            setFooter,
-            setSheet,
-            advance,
-            complete,
-            clearCompletionError: noop,
-          })}
-        </PlayerFrame>
-      </ExpressionsProvider>
+          <PlayerFrame
+            stageNumber={position.stage + 1}
+            stageTitle={plain(stage.title, context)}
+            position={position.activity + 1}
+            total={stage.activities.length}
+            online={online}
+            footer={footer}
+            sheet={sheet}
+            contentKey={`${stage.stageKey}:${activity.activityKey}`}
+            bleed={Activity.bleed === true}
+          >
+            {createElement(Activity, {
+              key: `${stage.stageKey}:${activity.activityKey}`,
+              activity,
+              versionId: version.versionId,
+              setFooter,
+              setSheet,
+              advance,
+              complete,
+              clearCompletionError: noop,
+            })}
+          </PlayerFrame>
+        </ExpressionsProvider>
+      </RemoteMediaProvider>
     </PlayerSessionContext.Provider>
   );
 }

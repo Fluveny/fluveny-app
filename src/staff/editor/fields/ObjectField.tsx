@@ -133,6 +133,11 @@ export function ObjectFields({
                 withProperty(previous, property.name, update(isObject(previous) ? previous[property.name] : undefined)),
               )
             }
+            setSibling={(name, update) =>
+              onChange((previous) =>
+                withProperty(previous, name, update(isObject(previous) ? previous[name] : undefined)),
+              )
+            }
           />
         ) : null;
         if (index < 0 || firstOf(index) !== property.name) return field;

@@ -58,6 +58,14 @@ export function asPlayerActivity(activity: PreviewActivity): ActivityView {
   return activity as unknown as ActivityView;
 }
 
+/**
+ * O `media` (`{mediaKey: {url}}`, 8.6) da Versão ou do Estágio da prévia, se a resposta trouxer:
+ * a da 4.4 ainda não traz (a 8.8 completa), e aí as imagens remotas caem no `alt`.
+ */
+export function previewMediaOf(view: unknown): unknown {
+  return view && typeof view === 'object' ? (view as { media?: unknown }).media : undefined;
+}
+
 /** O hash abreviado do seletor: `sha256:` e os 12 primeiros dígitos. */
 export function shortHash(versionId: string): string {
   const [prefix, hex] = versionId.includes(':') ? versionId.split(':', 2) : ['', versionId];

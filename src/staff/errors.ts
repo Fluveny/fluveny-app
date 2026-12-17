@@ -35,6 +35,12 @@ export const PANEL_ERRORS: Readonly<Record<string, string>> = {
   ACTIVITY_KEY_MISMATCH: 'A chave da Atividade não pode mudar. Recarregue a página e tente de novo.',
   ACTIVITY_TYPE_CHANGED: 'O Tipo da Atividade não pode mudar. Recarregue a página e tente de novo.',
   INVALID_ID: 'Esta chave não está no formato esperado.',
+  // Conteúdo (8.6): o envio de imagem do rascunho. [ASSUMPTION: copy]
+  MEDIA_TYPE_UNSUPPORTED: 'Envie PNG ou JPEG.',
+  MEDIA_TOO_LARGE: 'A imagem passa de 1 MB.',
+  MEDIA_DIMENSIONS: 'Lados entre 64 e 2048 pixels.',
+  MEDIA_STORAGE_DISABLED: 'O envio de imagens ainda não está ligado neste ambiente.',
+  MEDIA_STORAGE_UNAVAILABLE: 'O armazenamento de imagens não respondeu. Tente de novo.',
 };
 
 export const PANEL_GENERIC_ERROR = 'Algo deu errado do nosso lado. Tente de novo em instantes.';

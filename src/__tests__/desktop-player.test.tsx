@@ -476,6 +476,7 @@ describe('telas de fim e moldura no computador, soltas (7.2)', () => {
             xpAwarded: 120,
             skippedCount: 0,
             studyTimeMs: 60_000,
+            media: {},
           }}
           name="Ana"
           onContinue={jest.fn()}

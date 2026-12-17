@@ -398,6 +398,34 @@ export function postAt<P extends PostPaths>(
   return request<PostData<P>>(fillPath(path, params), { ...init, method: 'POST', headers, body: JSON.stringify(body) });
 }
 
+type MultipartPaths = {
+  [P in keyof paths]: paths[P] extends {
+    post: {
+      requestBody: { content: { 'multipart/form-data': unknown } };
+      responses: { 200: unknown } | { 201: unknown };
+    };
+  }
+    ? P
+    : never;
+}[keyof paths];
+
+/**
+ * `POST` em `multipart/form-data` de uma rota com parâmetros (o envio de imagem do rascunho, 8.6):
+ * `postMultipart('/api/v1/admin/content/drafts/{unitKey}/media', { unitKey }, form)`. Sem
+ * `Content-Type` manual: o `fetch` põe o `boundary` do `FormData`. O `X-Fluveny-Client` e a sessão
+ * vão como em toda requisição (`request`). Devolve o `data` da resposta 200 (ou 201).
+ */
+export function postMultipart<P extends MultipartPaths & PostPaths>(
+  path: P,
+  params: PathParams<P>,
+  form: FormData,
+  init?: RequestInit,
+): Promise<PostData<P>> {
+  const headers = new Headers(init?.headers);
+  headers.delete('Content-Type');
+  return request<PostData<P>>(fillPath(path, params), { ...init, method: 'POST', headers, body: form });
+}
+
 /**
  * `POST` de uma rota que responde `202` sem corpo (os eventos do Visitante, 1.20).
  * Rota sem corpo de requisição (o reenvio da confirmação, 2.2) vai sem corpo e

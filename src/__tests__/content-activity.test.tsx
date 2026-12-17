@@ -24,6 +24,7 @@ import editorWidgets from '../api/editor-widgets.json';
 import { mockResponse } from '../api/mocks/handlers';
 import editorSchema from '../api/mocks/editor-schema.json';
 import {
+  forceMockMediaStorage,
   MOCK_CREATED,
   MOCK_NO_CONTENT,
   MOCK_STAFF_PASSWORD,
@@ -35,6 +36,7 @@ import {
   queueMockDraftKeys,
   resetMockStudents,
   seedMockDraftActivities,
+  touchMockDraft,
   touchMockDraftActivity,
 } from '../api/mocks/routes';
 import { AppProviders, createQueryClient } from '../AppProviders';
@@ -53,7 +55,15 @@ import {
 import { INTEGER_INVALID, integerBelow } from '../staff/editor/fields/Integer';
 import { missingKeyLabel } from '../staff/editor/fields/KeyRef';
 import { ADD_LABEL, ITEM_REMOVE_LABEL, ITEM_UP_LABEL } from '../staff/editor/fields/ListField';
-import { MEDIA_EMPTY } from '../staff/editor/fields/Media';
+import {
+  MEDIA_ALT_TOO_LONG,
+  MEDIA_CONFLICT,
+  MEDIA_EMPTY,
+  MEDIA_RELOAD_FAILED,
+  MEDIA_RELOAD_LABEL,
+  MEDIA_SEND_LABEL,
+  mediaUploaded,
+} from '../staff/editor/fields/Media';
 import {
   SHAPE_SWITCH_CANCEL,
   SHAPE_SWITCH_CONFIRM,
@@ -205,6 +215,7 @@ const DRAFT_GET = 'GET /api/v1/admin/content/drafts/unit-1';
 function draftWith(
   mutate: (draft: {
     media: Record<string, unknown>;
+    catalog: Record<string, unknown>;
     stages: { activities: { activity: Record<string, unknown> }[] }[];
   }) => void,
 ) {
@@ -680,7 +691,7 @@ describe('Formulário de Atividade (8.4), revisão', () => {
 
   it('Mídia com o catálogo vazio: o aviso e nenhuma opção', async () => {
     draftWith((draft) => {
-      draft.media = {};
+      draft.catalog = {};
     });
     await openActivity('Escolha s1-greetings');
     expect(within(field('editor-items-0-options-0-mediaKey')).getByText(MEDIA_EMPTY)).toBeTruthy();
@@ -1292,5 +1303,195 @@ describe('Tipos ricos (8.5)', () => {
     expect(field('editor-entries')).toBeTruthy();
     await save();
     expect(lastSave('s9-reading').activity).toEqual({ activityKey: 's9-reading', type: 'reading', title: 't' });
+  });
+});
+
+/** Um PNG com o cabeçalho de `width`×`height` (a API e o mock leem as dimensões do IHDR). */
+function pngFile(width: number, height: number, name = 'person.png', extra = 0): File {
+  const bytes = new Uint8Array(33 + extra);
+  bytes.set([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]);
+  const view = new DataView(bytes.buffer);
+  view.setUint32(16, width);
+  view.setUint32(20, height);
+  return new File([bytes], name, { type: 'image/png' });
+}
+
+const MEDIA_FIELD = 'editor-items-0-options-0-mediaKey';
+/** As miniaturas ficam ocultas do leitor (o rótulo é da opção). */
+const HIDDEN = { includeHiddenElements: true } as const;
+const UPLOAD = `${MEDIA_FIELD}-upload`;
+const MEDIA_UPLOAD_PATH = '/api/v1/admin/content/drafts/unit-1/media';
+const REMOTE_URL = 'https://media.exemplo.test/media/unit-1/image-old-abc123.png';
+
+/** Abre a Escolha, ENVIAR IMAGEM no campo da 1ª opção, escolhe o arquivo e escreve o texto alternativo. */
+async function fillUpload(file: File | null, alt: string) {
+  await openActivity('Escolha s1-greetings');
+  await fireEvent.press(field(`${MEDIA_FIELD}-upload-open`));
+  if (file) await fireEvent(field(`${UPLOAD}-file`), 'pick', file);
+  await fireEvent.changeText(field(`${UPLOAD}-alt`), alt);
+}
+
+describe('Imagens no formulário de Atividade (8.6)', () => {
+  it('o campo lista o catálogo inteiro: a arte local da bundled e a miniatura da remote pela URL', async () => {
+    draftWith((draft) => {
+      draft.catalog['image-old'] = { kind: 'image', source: 'remote', url: REMOTE_URL, alt: 'An old photo.' };
+    });
+    await openActivity('Escolha s1-greetings');
+    const media = within(field(MEDIA_FIELD));
+    expect(media.getByTestId(`${MEDIA_FIELD}-test-person-thumb`, HIDDEN)).toBeTruthy();
+    const remote = media.getByTestId(`${MEDIA_FIELD}-image-old-thumb-remote`, HIDDEN);
+    expect(remote.props.source).toEqual({ uri: REMOTE_URL });
+    expect(media.getByTestId(`${MEDIA_FIELD}-image-old`).props.accessibilityLabel).toBe('image-old, enviada');
+    expect(media.getByTestId(`${MEDIA_FIELD}-test-person`).props.accessibilityLabel).toBe('test-person, no App');
+  });
+
+  it('envio: PNG 800×600 com texto alternativo; a imagem entra no catálogo, fica escolhida e o alt vazio ao lado é preenchido', async () => {
+    await fillUpload(pngFile(800, 600), '  A student waving.  ');
+    await fireEvent.press(button(MEDIA_SEND_LABEL));
+    const uploaded = await screen.findByTestId(`${MEDIA_FIELD}-uploaded`);
+    const posts = requests('POST', MEDIA_UPLOAD_PATH);
+    expect(posts).toHaveLength(1);
+    // multipart sem Content-Type manual, com o X-Fluveny-Client de toda escrita.
+    const init = (global.fetch as jest.Mock).mock.calls.find(([url]) => String(url).endsWith(MEDIA_UPLOAD_PATH))![1];
+    const headers = new Headers(init.headers);
+    expect(headers.get('Content-Type')).toBeNull();
+    expect(headers.get('X-Fluveny-Client')).toBe('web');
+    const form = init.body as FormData;
+    expect(form.get('alt')).toBe('A student waving.');
+    expect(form.get('revision')).toBe('1');
+    expect(form.get('prefix')).toBeNull();
+    const mediaKey = /Imagem enviada: (\S+)\./.exec(String(uploaded.props.children))![1]!;
+    expect(uploaded).toHaveTextContent(mediaUploaded(mediaKey));
+    expect(mediaKey).toMatch(/^image-/);
+    expect(field(`${MEDIA_FIELD}-${mediaKey}`).props.accessibilityState?.selected).toBe(true);
+    expect(screen.getByTestId(`${MEDIA_FIELD}-${mediaKey}-thumb-remote`, HIDDEN).props.source.uri).toMatch(
+      /^data:image\/png;base64,/,
+    );
+    await save();
+    const option = (
+      (lastSave('s1-greetings').activity.items as Record<string, unknown>[])[0]!.options as Record<string, unknown>[]
+    )[0]!;
+    expect(option.mediaKey).toBe(mediaKey);
+    expect(option.alt).toBe('A student waving.');
+  });
+
+  it('envio com prefixo; o alt já escrito ao lado fica como estava', async () => {
+    draftWith((draft) => {
+      firstOption(draft).alt = 'Already written.';
+    });
+    await fillUpload(pngFile(64, 64), 'A cup.');
+    await fireEvent.changeText(field(`${UPLOAD}-prefix`), 'cup');
+    await fireEvent.press(button(MEDIA_SEND_LABEL));
+    await screen.findByTestId(`${MEDIA_FIELD}-uploaded`);
+    await save();
+    const option = (
+      (lastSave('s1-greetings').activity.items as Record<string, unknown>[])[0]!.options as Record<string, unknown>[]
+    )[0]!;
+    expect(option.mediaKey).toMatch(/^cup-/);
+    expect(option.alt).toBe('Already written.');
+  });
+
+  it('envio sem texto alternativo: ENVIAR desabilitado', async () => {
+    await fillUpload(pngFile(800, 600), '   ');
+    expect(disabled(`${UPLOAD}-send`)).toBe(true);
+    await fireEvent.changeText(field(`${UPLOAD}-alt`), 'x');
+    expect(disabled(`${UPLOAD}-send`)).toBe(false);
+  });
+
+  it('GIF: o erro aparece no navegador, sem chamar a API; arquivo acima de 1 MB também', async () => {
+    await fillUpload(new File([new Uint8Array([71, 73, 70, 56])], 'a.gif', { type: 'image/gif' }), 'A gif.');
+    expect(field(`${UPLOAD}-failure`)).toHaveTextContent(panelErrorFor('MEDIA_TYPE_UNSUPPORTED'));
+    expect(disabled(`${UPLOAD}-send`)).toBe(true);
+    await fireEvent(field(`${UPLOAD}-file`), 'pick', pngFile(800, 600, 'big.png', 1024 * 1024));
+    expect(field(`${UPLOAD}-failure`)).toHaveTextContent(panelErrorFor('MEDIA_TOO_LARGE'));
+    expect(disabled(`${UPLOAD}-send`)).toBe(true);
+    expect(requests('POST', MEDIA_UPLOAD_PATH)).toHaveLength(0);
+  });
+
+  it('dimensões fora da faixa: a mensagem do catálogo, vinda da API; nada é escolhido', async () => {
+    await fillUpload(pngFile(4000, 100), 'Too wide.');
+    await fireEvent.press(button(MEDIA_SEND_LABEL));
+    expect(await screen.findByText(panelErrorFor('MEDIA_DIMENSIONS'))).toBeTruthy();
+    expect(screen.queryByTestId(`${MEDIA_FIELD}-uploaded`)).toBeNull();
+  });
+
+  it.each(['MEDIA_STORAGE_DISABLED', 'MEDIA_STORAGE_UNAVAILABLE'] as const)(
+    'sem bucket (503 %s): a mensagem do catálogo',
+    async (code) => {
+      forceMockMediaStorage(code);
+      await fillUpload(pngFile(800, 600), 'A photo.');
+      await fireEvent.press(button(MEDIA_SEND_LABEL));
+      expect(await screen.findByText(panelErrorFor(code))).toBeTruthy();
+      expect(PANEL_ERRORS[code]).toBeTruthy();
+    },
+  );
+
+  it('409 no envio: a faixa de conflito; RECARREGAR relê a Unidade e o próximo envio leva a revisão nova', async () => {
+    await fillUpload(pngFile(800, 600), 'A photo.');
+    touchMockDraft('unit-1');
+    await fireEvent.press(button(MEDIA_SEND_LABEL));
+    expect(await screen.findByText(MEDIA_CONFLICT)).toBeTruthy();
+    expect(disabled(`${UPLOAD}-send`)).toBe(true);
+    await fireEvent.press(button(MEDIA_RELOAD_LABEL));
+    await waitFor(() => expect(screen.queryByText(MEDIA_CONFLICT)).toBeNull());
+    await fireEvent.press(button(MEDIA_SEND_LABEL));
+    await screen.findByTestId(`${MEDIA_FIELD}-uploaded`);
+    const forms = (global.fetch as jest.Mock).mock.calls
+      .filter(([url]) => String(url).endsWith(MEDIA_UPLOAD_PATH))
+      .map(([, init]) => (init.body as FormData).get('revision'));
+    expect(forms).toEqual(['1', '2']);
+  });
+
+  /** As revisões mandadas nos envios de imagem, na ordem. */
+  const sentRevisions = () =>
+    (global.fetch as jest.Mock).mock.calls
+      .filter(([url]) => String(url).endsWith(MEDIA_UPLOAD_PATH))
+      .map(([, init]) => (init.body as FormData).get('revision'));
+
+  it('dois envios seguidos: o segundo leva a revisão do primeiro, mesmo com a releitura atrasada; sem RECARREGAR', async () => {
+    await fillUpload(pngFile(800, 600), 'First.');
+    // A releitura da Unidade volta com a revisão antiga (atrasada): vale a do último envio.
+    const stale = await (
+      await mockResponse(
+        routes['/api/v1/admin/content/drafts/{unitKey}']!.get!,
+        new Request('https://api.exemplo.test/api/v1/admin/content/drafts/unit-1'),
+        200,
+        false,
+      )
+    ).json();
+    override[DRAFT_GET] = () => json(stale);
+    await fireEvent.press(button(MEDIA_SEND_LABEL));
+    await screen.findByTestId(`${MEDIA_FIELD}-uploaded`);
+    await fireEvent.press(field(`${MEDIA_FIELD}-upload-open`));
+    await fireEvent(field(`${UPLOAD}-file`), 'pick', pngFile(64, 64, 'second.png'));
+    await fireEvent.changeText(field(`${UPLOAD}-alt`), 'Second.');
+    await fireEvent.press(button(MEDIA_SEND_LABEL));
+    await screen.findByTestId(`${MEDIA_FIELD}-uploaded`);
+    expect(sentRevisions()).toEqual(['1', '2']);
+    expect(screen.queryByText(MEDIA_CONFLICT)).toBeNull();
+  });
+
+  it('RECARREGAR que falha: a faixa de conflito fica, com o erro do catálogo, e vai ao Sentry', async () => {
+    await fillUpload(pngFile(800, 600), 'A photo.');
+    touchMockDraft('unit-1');
+    await fireEvent.press(button(MEDIA_SEND_LABEL));
+    expect(await screen.findByText(MEDIA_CONFLICT)).toBeTruthy();
+    (captureError as jest.Mock).mockClear();
+    override[DRAFT_GET] = () => json({ code: 'INTERNAL_ERROR' }, 500);
+    await fireEvent.press(button(MEDIA_RELOAD_LABEL));
+    const failure = await screen.findByTestId(`${UPLOAD}-reload-failure`);
+    expect(failure).toHaveTextContent(`${MEDIA_RELOAD_FAILED} ${panelErrorFor('INTERNAL_ERROR')}`);
+    expect(screen.getByText(MEDIA_CONFLICT)).toBeTruthy();
+    expect(disabled(`${UPLOAD}-send`)).toBe(true);
+    expect(captureError).toHaveBeenCalled();
+  });
+
+  it('texto alternativo acima de 200 caracteres (contados por caractere): o erro com o limite e ENVIAR desligado', async () => {
+    await fillUpload(pngFile(800, 600), '😀'.repeat(200));
+    expect(screen.queryByText(MEDIA_ALT_TOO_LONG)).toBeNull();
+    expect(disabled(`${UPLOAD}-send`)).toBe(false);
+    await fireEvent.changeText(field(`${UPLOAD}-alt`), '😀'.repeat(201));
+    expect(screen.getByText(MEDIA_ALT_TOO_LONG)).toBeTruthy();
+    expect(disabled(`${UPLOAD}-send`)).toBe(true);
   });
 });

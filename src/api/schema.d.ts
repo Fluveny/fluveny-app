@@ -107,6 +107,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/content/drafts/{unitKey}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Envia uma imagem nova (história 8.6), em multipart: file, alt (texto alternativo padrão, em inglês, de 1 a 200 caracteres), prefix (opcional, o começo do mediaKey em kebab-case; ausente, image) e revision (a revisão lida da Unidade). O arquivo é validado pelo conteúdo, não pela extensão nem pelo Content-Type: PNG, JPEG ou WebP, até 1 MiB, cada lado de 64 a 2048 px. Grava no bucket com cache imutável, gera o mediaKey e acrescenta {kind: image, source: remote, url, alt} ao catálogo do rascunho; a revisão da Unidade sobe 1. Nada é apagado nem sobrescrito no bucket. Outro formato: 422 MEDIA_TYPE_UNSUPPORTED; mais de 1 MiB: 422 MEDIA_TOO_LARGE; lado fora da faixa: 422 MEDIA_DIMENSIONS; alt vazio ou longo, prefix inválido ou sem file ou revision: 400 VALIDATION_FAILED. Sem bucket configurado: 503 MEDIA_STORAGE_DISABLED. Revisão velha: 409 DRAFT_CONFLICT, com a Unidade atual em current (um objeto já enviado fica órfão no bucket). Unidade sem rascunho: 404 DRAFT_NOT_FOUND. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED. */
+        post: operations["uploadDraftImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/content/drafts/{unitKey}/stage-order": {
         parameters: {
             query?: never;
@@ -1119,6 +1136,10 @@ export interface components {
             data: components["schemas"]["ContentIndicators"];
             message?: string;
         };
+        ApiResponseDraftMediaUploaded: {
+            data: components["schemas"]["DraftMediaUploaded"];
+            message?: string;
+        };
         ApiResponseDraftNewKey: {
             data: components["schemas"]["DraftNewKey"];
             message?: string;
@@ -1587,6 +1608,22 @@ export interface components {
             speaker: string;
             text: components["schemas"]["ContentText"];
         };
+        DraftImageUpload: {
+            /** @description O texto alternativo padrão, em inglês; o conteúdo continua com o próprio alt onde usa a imagem. */
+            alt: string;
+            /**
+             * Format: binary
+             * @description PNG, JPEG ou WebP, até 1 MiB, lados de 64 a 2048 px.
+             */
+            file: string;
+            /** @description O começo do mediaKey, em kebab-case; ausente, image. */
+            prefix?: string;
+            /**
+             * Format: int64
+             * @description A revisão lida da Unidade.
+             */
+            revision: number;
+        };
         DraftKeyCreate: {
             /** @description As chaves que o Painel já pôs em itens ainda não gravados; nenhuma chave nova sai daqui. */
             avoid?: string[];
@@ -1597,6 +1634,19 @@ export interface components {
             count?: number;
             /** @description O começo da chave, em kebab-case (ex. item, option). */
             prefix: string;
+        };
+        DraftMediaUploaded: {
+            /** @description O catálogo de mídia inteiro do rascunho, já com a imagem nova ({kind: image, source: remote, url, alt}), como o catalog do GET. */
+            catalog: unknown;
+            /** @description O mediaKey novo, gerado pelo servidor. */
+            mediaKey: string;
+            /** @description As pendências do rascunho inteiro depois do envio. */
+            problems: components["schemas"]["ContentProblem"][];
+            /**
+             * Format: int64
+             * @description A revisão da Unidade depois do envio (o envio a sobe).
+             */
+            unitRevision: number;
         };
         DraftNewKey: {
             /** @description A primeira de keys. */
@@ -1888,6 +1938,10 @@ export interface components {
         NewBadge: {
             badgeKey: string;
             criteria: string;
+            /** @description A arte enviada pelo Painel (source remote), por mediaKey, com a URL; vazio quando a arte vem no App (bundled). */
+            media: {
+                [key: string]: components["schemas"]["RemoteMediaStudentView"];
+            };
             mediaKey: string;
             name: string;
             unitKey: string;
@@ -2010,6 +2064,9 @@ export interface components {
             name: components["schemas"]["ContentText"];
             posterKey: string;
             text: components["schemas"]["ContentText"];
+        };
+        RemoteMediaStudentView: {
+            url: string;
         };
         RequestEmailChange: {
             currentPassword: string;
@@ -2177,6 +2234,10 @@ export interface components {
             activities: components["schemas"]["ActivityStudentView"][];
             /** @description A frase do resumo do fim do Estágio, crua (pode ter placeholders e variantes he/she/they). Só quando o conteúdo tem. */
             completion?: components["schemas"]["ContentText"];
+            /** @description As imagens enviadas pelo Painel (source remote) que as Atividades do Estágio usam, por mediaKey, com a URL. Imagens que vêm no App (bundled) não aparecem: o App as resolve pelo registro local. */
+            media: {
+                [key: string]: components["schemas"]["RemoteMediaStudentView"];
+            };
             stageKey: string;
             title: components["schemas"]["ContentText"];
             versionId: string;
@@ -2233,6 +2294,10 @@ export interface components {
         StudentBadges: {
             badges: components["schemas"]["StudentBadge"][];
             catalog: components["schemas"]["BadgeCatalogEntry"][];
+            /** @description As artes enviadas pelo Painel (source remote) dos Badges, por mediaKey, com a URL. As que vêm no App (bundled) não aparecem. */
+            media: {
+                [key: string]: components["schemas"]["RemoteMediaStudentView"];
+            };
         };
         StudentCompletion: {
             activityKey: string;
@@ -2356,6 +2421,10 @@ export interface components {
             badge?: components["schemas"]["StudentBadge"];
             /** Format: date-time */
             completedAt: string;
+            /** @description A arte do Badge, se foi enviada pelo Painel (source remote), por mediaKey, com a URL; vazio se ela vem no App. */
+            media: {
+                [key: string]: components["schemas"]["RemoteMediaStudentView"];
+            };
             /**
              * Format: int32
              * @description As Atividades puladas da Unidade, contadas na conclusão (as mesmas do Badge).
@@ -2449,6 +2518,8 @@ export interface components {
             usefulExpressions: components["schemas"]["UsefulExpressionContent"][];
         };
         UnitDraft: {
+            /** @description O catálogo de mídia inteiro do rascunho (história 8.6): mediaKey → {kind, source, url?, alt?}, inclusive as imagens enviadas que nenhuma Atividade usa ainda. */
+            catalog: unknown;
             /** @description As entradas do catálogo de mídia que o rascunho referencia, como no pacote de publicação. */
             media: unknown;
             /** @description As pendências de validação do rascunho remontado; vazia quando ele pode virar versão. */
@@ -2868,6 +2939,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseDraftNewKey"];
+                };
+            };
+        };
+    };
+    uploadDraftImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["DraftImageUpload"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseDraftMediaUploaded"];
                 };
             };
         };

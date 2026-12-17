@@ -6,6 +6,7 @@ import { ApiError } from '../api/client';
 import { messageFor } from '../api/errors';
 import { useLeave } from '../auth/FormFrame';
 import { LockedBadgeArt, MediaImage } from '../media/registry';
+import { RemoteMediaProvider } from '../media/remote';
 import { reportReadFailure } from '../player/studentProgress';
 import { Button, Card, useShellContentStyle } from '../ui';
 import { color, spacing, typography } from '../ui/tokens';
@@ -61,11 +62,13 @@ export function BadgesScreen() {
               {NO_BADGES}
             </Text>
           ) : (
-            <View style={styles.grid} testID="badges-grid">
-              {catalog.map((entry) => (
-                <BadgeTile key={entry.badgeKey} entry={entry} />
-              ))}
-            </View>
+            <RemoteMediaProvider media={[data?.media]}>
+              <View style={styles.grid} testID="badges-grid">
+                {catalog.map((entry) => (
+                  <BadgeTile key={entry.badgeKey} entry={entry} />
+                ))}
+              </View>
+            </RemoteMediaProvider>
           )
         ) : isPending && !error ? (
           <View style={styles.center}>

@@ -10,6 +10,7 @@ import { ConfirmationBanner, studentGreeting } from '../auth/StudentHome';
 import { badgeLabel, latestBadge, useBadges } from '../badges/badges';
 import { BADGES_ROUTE } from '../badges/paths';
 import { MediaImage } from '../media/registry';
+import { RemoteMediaProvider } from '../media/remote';
 import type { StudentProfile } from '../auth/student';
 import { useOnline } from '../network/useOnline';
 import { OFFLINE_LABEL, OFFLINE_TEXT } from '../network/text';
@@ -417,12 +418,14 @@ function LatestBadge({ count }: { count: number }) {
       <Card tone="reward">
         <View style={styles.stageRow}>
           <View accessible={false} importantForAccessibility="no-hide-descendants" aria-hidden>
-            <MediaImage
-              mediaKey={badge.mediaKey}
-              alt={badgeLabel(badge)}
-              size={LATEST_BADGE_ART}
-              testID={`dashboard-latest-badge-${badge.badgeKey}`}
-            />
+            <RemoteMediaProvider media={[data.media]}>
+              <MediaImage
+                mediaKey={badge.mediaKey}
+                alt={badgeLabel(badge)}
+                size={LATEST_BADGE_ART}
+                testID={`dashboard-latest-badge-${badge.badgeKey}`}
+              />
+            </RemoteMediaProvider>
           </View>
           <View style={styles.stageText}>
             <Text style={styles.latestEyebrow}>{LATEST_BADGE}</Text>

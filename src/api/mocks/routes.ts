@@ -1211,7 +1211,18 @@ export const MOCK_FREE_LIKES = free('likes-free', 'Your answer', 'What do you li
  * arte de teste (`test-person`) e uma chave fora do registro, que mostra o `alt`.
  */
 export const CHOICE_VARIANTS_STAGE_KEY = 'choice-variants';
+/**
+ * A imagem remota do mock (8.6): uma opção do Guess Who do `choice-variants` usa esta chave, que
+ * não está no registro do App; a URL vem no `media` do Estágio (um PNG de 64×64 em `data:`).
+ */
+export const MOCK_REMOTE_MEDIA_KEY = 'image-mock-person';
+export const MOCK_REMOTE_MEDIA_URL =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAtUlEQVR42u3Yuw2AMAxFUe8/BTWTMAodbAAt4hOQErD9uJLLFPd0dmycltRjAAAAAAAAAAAAAABoAeahu5rogEL6Swz7vr6twVzqGxrMq76VwRzrmxh+D6isrzcAAAAAAAAArBLJAem3UYV7QOEiU7iJFX4l+NgCAAAAgLNHfec1AFzrnxjUAe71twZpQJD6skEXEKq+YBAFBKy/MigCwtafGuQAweuPBi1AivqdQQiQqH5rWAF90NuJ6Hj6KwAAAABJRU5ErkJggg==';
 const CHOICE_VARIANTS_TITLE = 'Choice variants';
+/** O `media` do Estágio `choice-variants` (8.6): a URL da imagem remota que a opção usa. */
+const CHOICE_VARIANTS_MEDIA: Record<string, { url: string }> = {
+  [MOCK_REMOTE_MEDIA_KEY]: { url: MOCK_REMOTE_MEDIA_URL },
+};
 const choiceVariantActivities: ActivityView[] = [
   MOCK_READING_DIARY,
   choice(
@@ -1281,6 +1292,11 @@ const choiceVariantActivities: ActivityView[] = [
             { mediaKey: 'test-person', alt: 'A young man with short brown hair and a teal T-shirt.' },
           ],
           ['unknown-person', 'Someone else', { mediaKey: 'mock-unknown', alt: 'A woman with long black hair.' }],
+          [
+            'remote-person',
+            null,
+            { mediaKey: MOCK_REMOTE_MEDIA_KEY, alt: 'A person with light skin and a teal T-shirt, from the Panel.' },
+          ],
         ],
         correct: 'test-person',
         justification: 'He has **short brown hair**.',
@@ -2068,6 +2084,7 @@ export const MOCK_UNIT_BADGE = {
   name: 'Campus Explorer',
   mediaKey: 'badge-campus-explorer',
   criteria: 'Finish every stage of Unit 1.',
+  media: {},
 } as const;
 
 /** O Badge `STAGE_COMPLETED{stage-1}` do catálogo proposto da Unit 1 (3.15). */
@@ -2077,6 +2094,7 @@ export const MOCK_STAGE_BADGE = {
   name: 'Meet & Greet',
   mediaKey: 'badge-meet-and-greet',
   criteria: 'Finish stage 1.',
+  media: {},
 } as const;
 
 /** O Badge `SPEECH_ANSWERED_COUNT{1}` do catálogo proposto (3.15). */
@@ -2086,6 +2104,7 @@ export const MOCK_SPEECH_BADGE = {
   name: 'First Words',
   mediaKey: 'badge-first-words',
   criteria: 'Answer your first speaking activity.',
+  media: {},
 } as const;
 
 /**
@@ -2098,6 +2117,7 @@ export const MOCK_CORRECT_BADGE = {
   name: 'Sharp Mind',
   mediaKey: 'badge-sharp-mind',
   criteria: 'Get an activity right on the first try.',
+  media: {},
 } as const;
 
 type MockBadgeRule =
@@ -2113,6 +2133,11 @@ export const MOCK_BADGE_CATALOG: readonly { badge: NewBadge; rule: MockBadgeRule
   { badge: MOCK_SPEECH_BADGE, rule: { type: 'SPEECH_ANSWERED_COUNT', n: 1 } },
   { badge: MOCK_CORRECT_BADGE, rule: { type: 'FIRST_TRY_CORRECT_COUNT', n: 1 } },
 ];
+
+/** O Badge sem o `media` do `NewBadge` (8.6): como o perfil e o catálogo o guardam. */
+function badgeEntry({ media: _media, ...badge }: NewBadge) {
+  return badge;
+}
 
 /** Uma primeira resposta, para as regras: a Atividade, o `outcome` e o Resultado. */
 type MockFirst = { activityKey: string; outcome: string; resultPct?: number };
@@ -2179,7 +2204,7 @@ function mockNewBadges(who: Respondent, activityKey: string): NewBadge[] {
     }
     const earned = studentBadges.get(email) ?? [];
     if (earned.some((entry) => entry.badgeKey === badge.badgeKey) || !mockRuleMet(rule, firsts)) continue;
-    studentBadges.set(email, [...earned, { ...badge, earnedAt }]);
+    studentBadges.set(email, [...earned, { ...badgeEntry(badge), earnedAt }]);
     granted.push({ ...badge });
   }
   return granted;
@@ -2220,7 +2245,7 @@ function reconcileMockUnit(email: string): UnitCompletion | undefined {
   unitCompletions.set(email, completion);
   studentBadges.set(email, [
     ...(studentBadges.get(email) ?? []),
-    { ...MOCK_UNIT_BADGE, earnedAt: completion.completedAt },
+    { ...badgeEntry(MOCK_UNIT_BADGE), earnedAt: completion.completedAt },
   ]);
   return completion;
 }
@@ -2352,6 +2377,7 @@ function studentUnitSummary(request: Request) {
       skippedCount: completion.skippedCount,
       studyTimeMs: records.reduce((sum, record) => sum + (record.studyTimeMs ?? 0), 0),
       ...(badge ? { badge } : {}),
+      media: {},
     },
   };
 }
@@ -2407,11 +2433,13 @@ function studentBadgeList(request: Request) {
   const catalog = [
     ...MOCK_BADGE_CATALOG.map(({ badge }) => {
       const got = byKey.get(badge.badgeKey);
-      return got ? { ...badge, earned: true, earnedAt: got.earnedAt } : { ...badge, earned: false };
+      const entry = badgeEntry(badge);
+      return got ? { ...entry, earned: true, earnedAt: got.earnedAt } : { ...entry, earned: false };
     }),
     ...badges.filter((badge) => !inCatalog.has(badge.badgeKey)).map((badge) => ({ ...badge, earned: true })),
   ];
-  return { data: { badges, catalog } };
+  // As artes do mock vêm todas no App (`bundled`): nenhuma URL remota.
+  return { data: { badges, catalog, media: {} } };
 }
 
 /** As rotas que só respondem `201 Created` no contrato (sem 200), por `MÉTODO caminho`. */
@@ -2422,6 +2450,7 @@ export const MOCK_CREATED: ReadonlySet<string> = new Set([
   'POST /api/v1/admin/content/drafts',
   'POST /api/v1/admin/content/drafts/{unitKey}/stages',
   'POST /api/v1/admin/content/drafts/{unitKey}/stages/{stageKey}/activities',
+  'POST /api/v1/admin/content/drafts/{unitKey}/media',
 ]);
 
 /** As rotas que respondem `204 No Content` no contrato (as outras sem corpo dão 202), por `MÉTODO caminho`. */
@@ -3847,7 +3876,10 @@ type MockDraftUnit = {
   updatedBy: string;
   updatedAt: string;
   stages: MockDraftStage[];
+  /** O catálogo de mídia do rascunho (8.6): `mediaKey → {kind, source, url?, alt?}`. */
+  catalog: Record<string, MockMediaEntry>;
 };
+type MockMediaEntry = { kind: string; source: string; url?: string; alt?: string };
 
 const MOCK_DRAFT_AT = '2026-12-17T12:00:00Z';
 
@@ -4001,7 +4033,7 @@ export function mockDraftVenn(): Record<string, unknown> {
 }
 
 /** O catálogo de mídia do rascunho de exemplo. */
-const MOCK_DRAFT_MEDIA = { 'test-person': { kind: 'image', source: 'bundled' } };
+const MOCK_DRAFT_MEDIA: Record<string, MockMediaEntry> = { 'test-person': { kind: 'image', source: 'bundled' } };
 
 function initialDrafts(): MockDraftUnit[] {
   const stage = (
@@ -4024,6 +4056,7 @@ function initialDrafts(): MockDraftUnit[] {
       revision: 1,
       updatedBy: 'import',
       updatedAt: MOCK_DRAFT_AT,
+      catalog: structuredClone(MOCK_DRAFT_MEDIA),
       stages: [
         {
           ...stage('stage-1', 'Meet & Greet', [
@@ -4088,6 +4121,7 @@ export function resetMockDrafts() {
   mockDrafts = initialDrafts();
   queuedDraftKeys = new Map();
   draftsDisabled = false;
+  mediaStorageFailure = null;
   draftKeySeq = 0;
   usedDraftKeys.clear();
 }
@@ -4310,6 +4344,26 @@ function draftProblems(unit: MockDraftUnit): components['schemas']['ContentProbl
   return problems;
 }
 
+/** As entradas do catálogo que as Atividades do rascunho usam (o `media` do pacote de publicação). */
+function referencedMedia(unit: MockDraftUnit): Record<string, MockMediaEntry> {
+  const used = new Set<string>();
+  const walk = (value: unknown) => {
+    if (Array.isArray(value)) value.forEach(walk);
+    else if (value && typeof value === 'object') {
+      for (const [name, entry] of Object.entries(value as Record<string, unknown>)) {
+        if (name === 'mediaKey' && typeof entry === 'string') used.add(entry);
+        else walk(entry);
+      }
+    }
+  };
+  for (const stage of unit.stages) for (const activity of stage.activities) walk(activity.json);
+  return Object.fromEntries(
+    Object.entries(unit.catalog)
+      .filter(([key]) => used.has(key))
+      .map(([key, entry]) => [key, structuredClone(entry)]),
+  );
+}
+
 function draftView(unit: MockDraftUnit): components['schemas']['UnitDraft'] {
   return {
     unitKey: unit.unitKey,
@@ -4318,7 +4372,8 @@ function draftView(unit: MockDraftUnit): components['schemas']['UnitDraft'] {
     updatedBy: unit.updatedBy,
     updatedAt: unit.updatedAt,
     stages: unit.stages.map(stageView),
-    media: unit.unitKey === 'unit-1' ? structuredClone(MOCK_DRAFT_MEDIA) : {},
+    media: referencedMedia(unit),
+    catalog: structuredClone(unit.catalog),
     problems: draftProblems(unit),
   };
 }
@@ -4351,6 +4406,7 @@ async function mockCreateDraft(request: Request) {
     updatedBy: author,
     updatedAt: new Date().toISOString(),
     stages: [],
+    catalog: {},
   };
   mockDrafts.push(unit);
   return { data: draftView(unit) };
@@ -4523,6 +4579,7 @@ function draftKeysInUse(): Set<string> {
   };
   for (const unit of mockDrafts) {
     keys.add(unit.unitKey);
+    for (const mediaKey of Object.keys(unit.catalog)) keys.add(mediaKey);
     for (const stage of unit.stages) {
       keys.add(stage.stageKey);
       for (const activity of stage.activities) walk(activity.json);
@@ -4553,6 +4610,87 @@ async function mockSaveDraftActivity(request: Request) {
   });
   const stage = unit.stages.find((entry) => entry.activities.includes(activity))!;
   return { data: { activity: activityView(stage, activity), problems: draftProblems(unit) } };
+}
+
+/** O destino das imagens do mock (8.6): `null` grava; o código força o 503 (`forceMockMediaStorage`). */
+let mediaStorageFailure: 'MEDIA_STORAGE_DISABLED' | 'MEDIA_STORAGE_UNAVAILABLE' | null = null;
+
+/** Força o `503` do envio de imagem: sem bucket (`MEDIA_STORAGE_DISABLED`) ou bucket fora (`…_UNAVAILABLE`). */
+export function forceMockMediaStorage(code: 'MEDIA_STORAGE_DISABLED' | 'MEDIA_STORAGE_UNAVAILABLE' | null) {
+  mediaStorageFailure = code;
+}
+
+/** O maior arquivo do envio: 1 MiB. */
+const MOCK_IMAGE_MAX = 1024 * 1024;
+
+/** Os bytes em base64, sem `Buffer` (o mock também roda no navegador). */
+function base64Of(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
+/**
+ * `POST .../drafts/{unitKey}/media` (8.6), em `multipart`: as regras da API (PNG ou JPEG pela
+ * assinatura, até 1 MiB, lados de 64 a 2048 px pelo cabeçalho do PNG; `alt` de 1 a 200; `prefix`
+ * em kebab-case; a revisão da Unidade). Grava no catálogo do rascunho com a URL `data:` do próprio
+ * arquivo, sobe a revisão da Unidade e responde `201 {mediaKey, catalog, unitRevision, problems}`.
+ */
+async function mockUploadDraftImage(request: Request) {
+  const author = draftsStaff(request);
+  const unit = draftUnitOf(request);
+  if (mediaStorageFailure) throw new MockProblem(503, mediaStorageFailure);
+  // O `FormData` do React Native não tipa o `get`; o do `Request` (Node e navegador) o tem.
+  const form = (await request.formData().catch(() => null)) as unknown as { get(name: string): unknown } | null;
+  const file = form?.get('file');
+  const alt = form?.get('alt');
+  const prefix = form?.get('prefix') ?? null;
+  const revision = Number(form?.get('revision'));
+  const altLength = typeof alt === 'string' ? [...alt.trim()].length : 0;
+  if (
+    !(file instanceof Blob) ||
+    altLength < 1 ||
+    altLength > 200 ||
+    !Number.isInteger(revision) ||
+    (prefix !== null && (typeof prefix !== 'string' || prefix.length > 24 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(prefix)))
+  ) {
+    throw new MockProblem(400, 'VALIDATION_FAILED');
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const png = [137, 80, 78, 71, 13, 10, 26, 10].every((byte, i) => bytes[i] === byte);
+  const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (!png && !jpeg) throw new MockProblem(422, 'MEDIA_TYPE_UNSUPPORTED');
+  if (bytes.length > MOCK_IMAGE_MAX) throw new MockProblem(422, 'MEDIA_TOO_LARGE');
+  if (png) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const [width, height] = bytes.length >= 24 ? [view.getUint32(16), view.getUint32(20)] : [0, 0];
+    if ([width, height].some((side) => side < 64 || side > 2048)) throw new MockProblem(422, 'MEDIA_DIMENSIONS');
+  }
+  if (revision !== unit.revision) throw new MockProblem(409, 'DRAFT_CONFLICT');
+  const taken = draftKeysInUse();
+  let mediaKey = '';
+  while (!mediaKey || taken.has(mediaKey)) {
+    draftKeySeq += 1;
+    mediaKey = `${prefix ?? 'image'}-${draftKeySeq.toString(36).padStart(4, '0')}`;
+  }
+  usedDraftKeys.add(mediaKey);
+  unit.catalog[mediaKey] = {
+    kind: 'image',
+    source: 'remote',
+    url: `data:${png ? 'image/png' : 'image/jpeg'};base64,${base64Of(bytes)}`,
+    alt: (alt as string).trim(),
+  };
+  Object.assign(unit, { revision: unit.revision + 1, updatedBy: author, updatedAt: new Date().toISOString() });
+  return {
+    data: {
+      mediaKey,
+      catalog: structuredClone(unit.catalog),
+      unitRevision: unit.revision,
+      problems: draftProblems(unit),
+    },
+  };
 }
 
 async function mockNewDraftKeys(request: Request) {
@@ -4620,6 +4758,8 @@ export const MOCK_META: components['schemas']['Meta'] = {
     { type: 'gaps:profile', sinceAppVersion: '0.3.0' },
     { type: 'choice:personalized', sinceAppVersion: '0.3.0' },
     { type: 'venn', sinceAppVersion: '0.3.0' },
+    // A imagem enviada pelo Painel (8.6): a publicação a recusa abaixo do App 0.4.0.
+    { type: 'media:remote', sinceAppVersion: '0.4.0' },
   ],
 };
 
@@ -4656,6 +4796,7 @@ export const mockRoutes: MockRoutes = {
               title: CHOICE_VARIANTS_TITLE,
               completion: STAGE_COMPLETION,
               activities: choiceVariantActivities,
+              media: CHOICE_VARIANTS_MEDIA,
             },
           }
         : {
@@ -4665,6 +4806,7 @@ export const mockRoutes: MockRoutes = {
               title: STAGE_1_TITLE,
               completion: STAGE_COMPLETION,
               activities: stage1Activities,
+              media: {},
             },
           },
   },
@@ -4841,6 +4983,9 @@ export const mockRoutes: MockRoutes = {
   },
   '/api/v1/admin/content/drafts/{unitKey}/keys': {
     post: mockNewDraftKeys,
+  },
+  '/api/v1/admin/content/drafts/{unitKey}/media': {
+    post: mockUploadDraftImage,
   },
   '/api/v1/admin/content/schema': {
     get: (request) => {

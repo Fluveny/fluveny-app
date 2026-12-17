@@ -12,12 +12,16 @@ import {
   activityTitle,
   activityTypeLabel,
   DRAFT_CONFLICT,
+  draftQueryKey,
   isDraftsDisabled,
+  mediaCatalogOf,
   plainText,
   refreshDrafts,
   saveActivity,
   stageTitle,
   storeSavedActivity,
+  storeUploadedImage,
+  uploadImage,
   useEditorSchema,
   useUnitDraft,
   type ActivityDraft,
@@ -119,11 +123,6 @@ export function swipeItemsOf(draft: UnitDraft): SwipeItem[] {
   return [...found].map(([key, label]) => ({ key, label }));
 }
 
-/** As chaves do catálogo `media` do rascunho (objeto `{mediaKey: {...}}`; outra forma, nenhuma). */
-export function mediaKeysOf(media: unknown): string[] {
-  return isObject(media) ? Object.keys(media).sort() : [];
-}
-
 /**
  * A página de uma Atividade do rascunho (8.4): à esquerda, a árvore da Unidade (cada Atividade é um
  * link); no centro, o formulário guiado pelo schema e SALVAR; à direita, as pendências desta
@@ -216,6 +215,7 @@ export function ContentActivity({ unitKey, activityKey }: { unitKey: string; act
         schema={schema.data}
         onBack={back}
         onConflict={() => setConflict(true)}
+        locked={conflict}
       />
     </View>
   );
@@ -250,6 +250,7 @@ function ActivityEditor({
   schema,
   onBack,
   onConflict,
+  locked,
 }: {
   unitKey: string;
   draft: UnitDraft;
@@ -257,6 +258,8 @@ function ActivityEditor({
   schema: EditorSchema;
   onBack: () => void;
   onConflict: () => void;
+  /** A faixa de conflito da Atividade está de pé: o envio de imagem trava. */
+  locked: boolean;
 }) {
   const client = useQueryClient();
   const mounted = useMounted();
@@ -285,7 +288,29 @@ function ActivityEditor({
   const [justSaved, setJustSaved] = useState(false);
   const inFlight = useRef(false);
   const [fields] = useState<FieldRegistry>(() => new Map());
-  const mediaKeys = useMemo(() => mediaKeysOf(draft.media), [draft.media]);
+  // O catálogo inteiro (8.6): as imagens enviadas que nenhuma Atividade usa ainda também aparecem.
+  const mediaCatalog = useMemo(() => mediaCatalogOf(draft.catalog), [draft.catalog]);
+  // O envio de imagem usa a revisão da Unidade mais nova: a do cache, ou a do último envio que deu
+  // certo, se for maior (o cache pode ter saído ou ainda não ter a resposta).
+  const lastUploadRevision = useRef(0);
+  const upload = useCallback(
+    async (file: Blob, fileName: string, alt: string, prefix: string) => {
+      const cached = client.getQueryData<UnitDraft>(draftQueryKey(unitKey))?.revision ?? draft.revision;
+      const revision = Math.max(cached, lastUploadRevision.current);
+      const result = await uploadImage(unitKey, revision, file, fileName, alt, prefix);
+      lastUploadRevision.current = Math.max(lastUploadRevision.current, result.unitRevision);
+      storeUploadedImage(client, unitKey, result);
+      void refreshDrafts(client);
+      return result.mediaKey;
+    },
+    [client, unitKey, draft.revision],
+  );
+  // Relê a Unidade e rejeita na falha (o formulário do envio mostra o erro); a revisão relida vale.
+  const reloadDraft = useCallback(async () => {
+    await client.refetchQueries({ queryKey: draftQueryKey(unitKey) }, { throwOnError: true });
+    lastUploadRevision.current = 0;
+    void refreshDrafts(client);
+  }, [client, unitKey]);
   const swipeItems = useMemo(() => swipeItemsOf(draft), [draft]);
   const dirty = editable && (!jsonEqual(value, saved) || invalid.size > 0);
   useUnsavedChanges(dirty);
@@ -378,9 +403,12 @@ function ActivityEditor({
                 }}
                 savedValue={saved}
                 unitKey={unitKey}
-                mediaKeys={mediaKeys}
+                mediaCatalog={mediaCatalog}
+                uploadImage={upload}
+                reloadDraft={reloadDraft}
                 swipeItems={swipeItems}
                 busy={saving}
+                locked={locked}
                 fields={fields}
                 onInvalid={onInvalid}
               />

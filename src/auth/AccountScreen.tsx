@@ -9,6 +9,7 @@ import { messageFor, NETWORK_ERROR } from '../api/errors';
 import { badgeLabel, useBadges } from '../badges/badges';
 import { BADGES_ROUTE } from '../badges/paths';
 import { MediaImage } from '../media/registry';
+import { RemoteMediaProvider } from '../media/remote';
 import countries from '../player/countries.json';
 import { reportReadFailure } from '../player/studentProgress';
 import { AvatarPortrait, Button, Card, StatusBanner, TextField, useShellContentStyle, WordChip } from '../ui';
@@ -188,24 +189,26 @@ function ProfileSection({ avatar }: { avatar: StudentProfile['avatar'] }) {
   const badges = Array.isArray(data?.badges) ? data.badges.filter(Boolean) : null;
   return (
     <Section title={PROFILE_SECTION} testID="account-profile">
-      <View style={styles.profileRow}>
-        <AvatarPortrait look={avatar} size={AVATAR_SIZE} testID="account-avatar" />
-        {badges && badges.length > 0
-          ? badges.map((badge) => (
-              <View key={badge.badgeKey} style={styles.badge}>
-                <MediaImage
-                  mediaKey={badge.mediaKey}
-                  alt={badgeLabel(badge)}
-                  size={PROFILE_BADGE_SIZE}
-                  testID={`account-badge-${badge.badgeKey}`}
-                />
-                <Text style={styles.badgeName} accessibilityElementsHidden importantForAccessibility="no">
-                  {badge.name}
-                </Text>
-              </View>
-            ))
-          : null}
-      </View>
+      <RemoteMediaProvider media={[data?.media]}>
+        <View style={styles.profileRow}>
+          <AvatarPortrait look={avatar} size={AVATAR_SIZE} testID="account-avatar" />
+          {badges && badges.length > 0
+            ? badges.map((badge) => (
+                <View key={badge.badgeKey} style={styles.badge}>
+                  <MediaImage
+                    mediaKey={badge.mediaKey}
+                    alt={badgeLabel(badge)}
+                    size={PROFILE_BADGE_SIZE}
+                    testID={`account-badge-${badge.badgeKey}`}
+                  />
+                  <Text style={styles.badgeName} accessibilityElementsHidden importantForAccessibility="no">
+                    {badge.name}
+                  </Text>
+                </View>
+              ))
+            : null}
+        </View>
+      </RemoteMediaProvider>
       {badges && badges.length === 0 ? (
         <Text style={styles.body} testID="account-no-badge">
           {NO_BADGE_YET}

@@ -5,7 +5,19 @@
 // saem do cache com a equipe (`forgetStaff`) e são relidas depois de cada escrita.
 import { useQuery, type QueryClient } from '@tanstack/react-query';
 
-import { ApiError, deleteAt, get, getAt, post, postAt, putAt, type GetData, type PostBody } from '../api/client';
+import {
+  ApiError,
+  deleteAt,
+  get,
+  getAt,
+  post,
+  postAt,
+  postMultipart,
+  putAt,
+  type GetData,
+  type PostBody,
+  type PostData,
+} from '../api/client';
 import { useMeta, type Meta } from '../api/meta';
 import { isAtMost } from '../api/semver';
 import { renderPlain, type ContentText } from '../renderer';
@@ -23,6 +35,8 @@ export const DRAFT_ACTIVITY_ORDER_PATH = '/api/v1/admin/content/drafts/{unitKey}
 export const DRAFT_ACTIVITY_SAVE_PATH = '/api/v1/admin/content/drafts/{unitKey}/activities/{activityKey}';
 export const DRAFT_KEYS_PATH = '/api/v1/admin/content/drafts/{unitKey}/keys';
 export const CONTENT_SCHEMA_PATH = '/api/v1/admin/content/schema';
+/** O envio de imagem do rascunho (8.6), em `multipart`. */
+export const DRAFT_MEDIA_PATH = '/api/v1/admin/content/drafts/{unitKey}/media';
 
 /** As Unidades com rascunho; o prefixo também cobre o rascunho de cada Unidade. */
 export const DRAFTS_QUERY_KEY = ['staff', 'content', 'drafts'] as const;
@@ -45,6 +59,7 @@ export type NewUnit = PostBody<typeof DRAFTS_PATH>;
 export type NewStage = PostBody<typeof DRAFT_STAGES_PATH>;
 export type EditorSchema = GetData<typeof CONTENT_SCHEMA_PATH>;
 export type SavedActivity = Awaited<ReturnType<typeof saveActivity>>;
+export type UploadedImage = PostData<typeof DRAFT_MEDIA_PATH>;
 
 /** Quanto tempo a lista de rascunhos vale sem ser relida (30 min). */
 export const DRAFTS_STALE_MS = 30 * 60 * 1000;
@@ -192,6 +207,92 @@ export function storeSavedActivity(client: QueryClient, unitKey: string, saved: 
             ),
           })),
         }
+      : draft,
+  );
+}
+
+// Imagens do rascunho (8.6). O catálogo (`catalog`) é o JSON do `media.json`, sem tipo no contrato:
+// lido entrada a entrada.
+
+/** Uma entrada do catálogo de mídia: `bundled` (a arte vem no App) ou `remote` (enviada, com `url`). */
+export type MediaEntry = { kind: string; source: string; url?: string; alt?: string };
+
+/** O catálogo de mídia (`{mediaKey: {kind, source, url?, alt?}}`); outra forma, ou entrada malformada, fica de fora. */
+export function mediaCatalogOf(catalog: unknown): Record<string, MediaEntry> {
+  const entries: Record<string, MediaEntry> = {};
+  if (!catalog || typeof catalog !== 'object' || Array.isArray(catalog)) return entries;
+  for (const [key, value] of Object.entries(catalog as Record<string, unknown>)) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+    const entry = value as Record<string, unknown>;
+    entries[key] = {
+      kind: typeof entry.kind === 'string' ? entry.kind : '',
+      source: typeof entry.source === 'string' ? entry.source : '',
+      ...(typeof entry.url === 'string' ? { url: entry.url } : {}),
+      ...(typeof entry.alt === 'string' ? { alt: entry.alt } : {}),
+    };
+  }
+  return entries;
+}
+
+/** Os tipos de arquivo que o envio aceita (a API confere pelo conteúdo; aqui, pelo tipo do navegador). */
+export const IMAGE_TYPES: readonly string[] = ['image/png', 'image/jpeg'];
+/** O maior arquivo que o envio aceita: 1 MiB. */
+export const IMAGE_MAX_BYTES = 1024 * 1024;
+/** O maior texto alternativo, em code points, como a API. */
+export const IMAGE_ALT_MAX = 200;
+/** O prefixo opcional do `mediaKey`: kebab-case, até 24 caracteres (`DraftKeys.KEY_PREFIX`). */
+export const IMAGE_PREFIX = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+export const IMAGE_PREFIX_MAX = 24;
+
+/**
+ * A conferência do arquivo no navegador, antes de chamar a API: o `code` do catálogo de erros
+ * (`MEDIA_TYPE_UNSUPPORTED`, `MEDIA_TOO_LARGE`) ou `null`. As dimensões só a API confere.
+ */
+export function imageFileProblem(file: { type: string; size: number }): string | null {
+  if (!IMAGE_TYPES.includes(file.type)) return 'MEDIA_TYPE_UNSUPPORTED';
+  if (file.size > IMAGE_MAX_BYTES) return 'MEDIA_TOO_LARGE';
+  return null;
+}
+
+/** O texto alternativo vale: de 1 a 200 caracteres (code points), sem contar os espaços das pontas. */
+export function imageAltOk(alt: string): boolean {
+  const length = [...alt.trim()].length;
+  return length >= 1 && length <= IMAGE_ALT_MAX;
+}
+
+/** O prefixo vale: vazio (a API usa `image`) ou kebab-case até 24. */
+export function imagePrefixOk(prefix: string): boolean {
+  const trimmed = prefix.trim();
+  return !trimmed || (trimmed.length <= IMAGE_PREFIX_MAX && IMAGE_PREFIX.test(trimmed));
+}
+
+/**
+ * Envia a imagem com a revisão da Unidade lida; a resposta traz o `mediaKey` novo, o catálogo
+ * inteiro, a revisão nova da Unidade e as pendências. Rejeita com `409 DRAFT_CONFLICT`, 422
+ * (`MEDIA_TYPE_UNSUPPORTED`, `MEDIA_TOO_LARGE`, `MEDIA_DIMENSIONS`), 503 (`MEDIA_STORAGE_DISABLED`,
+ * `MEDIA_STORAGE_UNAVAILABLE`), 400, rede.
+ */
+export function uploadImage(
+  unitKey: string,
+  revision: number,
+  file: Blob,
+  fileName: string,
+  alt: string,
+  prefix: string,
+): Promise<UploadedImage> {
+  const form = new FormData();
+  form.append('file', file, fileName);
+  form.append('alt', alt.trim());
+  if (prefix.trim()) form.append('prefix', prefix.trim());
+  form.append('revision', String(revision));
+  return postMultipart(DRAFT_MEDIA_PATH, { unitKey }, form);
+}
+
+/** Põe o catálogo, a revisão da Unidade e as pendências do envio no rascunho em cache, sem reler. */
+export function storeUploadedImage(client: QueryClient, unitKey: string, uploaded: UploadedImage) {
+  client.setQueryData<UnitDraft>(draftQueryKey(unitKey), (draft) =>
+    draft
+      ? { ...draft, catalog: uploaded.catalog, revision: uploaded.unitRevision, problems: uploaded.problems }
       : draft,
   );
 }

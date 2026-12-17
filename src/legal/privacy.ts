@@ -11,7 +11,7 @@ import { PRIVACY_VERSION } from './versions';
 export const PRIVACY_POLICY: LegalDocument = {
   title: 'Política de privacidade',
   version: PRIVACY_VERSION,
-  date: '2026-12-04',
+  date: '2026-12-17',
   sections: [
     {
       title: 'Sobre esta política',
@@ -62,7 +62,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       title: 'Seu endereço IP',
       paragraphs: [
         'No servidor do Fluveny, o endereço IP da sua conexão é usado só para limitar o número de requisições e proteger o serviço contra abuso. Essa contagem fica na memória do servidor, e o servidor do Fluveny não grava o IP.',
-        'A Cloudflare e o Render, que levam as requisições até o servidor, podem manter registros de acesso próprios, com o IP, pelas regras deles.',
+        'A Cloudflare e o Render, que levam as requisições até o servidor, podem manter registros de acesso próprios, com o IP, pelas regras deles. O mesmo vale para a Cloudflare quando o App ou o site buscam as imagens do conteúdo, que ela entrega direto.',
       ],
     },
     {
@@ -76,7 +76,7 @@ export const PRIVACY_POLICY: LegalDocument = {
     {
       title: 'Com quem os dados passam',
       paragraphs: [
-        'Cloudflare: serve o site e repassa as requisições do App e do site para o servidor.',
+        'Cloudflare: serve o site, repassa as requisições do App e do site para o servidor e guarda e entrega as imagens do conteúdo que a equipe do Fluveny envia. O App e o site buscam essas imagens direto na Cloudflare, sem nenhum dado da sua conta.',
         'Render: hospeda o servidor (a API) do Fluveny.',
         'MongoDB Atlas: guarda o banco de dados do servidor.',
         'O reconhecimento de fala do navegador ou do Android, como explicado acima.',

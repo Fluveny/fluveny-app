@@ -23,6 +23,7 @@ const SUMMARY: StudentUnitSummary = {
   skippedCount: 2,
   studyTimeMs: 25 * 60_000,
   badge: BADGE,
+  media: {},
 };
 
 const SHARP_MIND = {
@@ -31,6 +32,7 @@ const SHARP_MIND = {
   name: 'Sharp Mind',
   mediaKey: 'badge-sharp-mind',
   criteria: 'Get 10 activities right on the first try.',
+  media: {},
 };
 
 async function show(
@@ -99,7 +101,8 @@ describe('UnitDone (3.9)', () => {
 
   it('3.16: os outros Badges do último Estágio na linha "You also earned", sem repetir o da Unidade', async () => {
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
-    const { earnedAt: _earnedAt, ...unitBadge } = BADGE;
+    const { earnedAt: _earnedAt, ...rest } = BADGE;
+    const unitBadge = { ...rest, media: {} };
     await show(SUMMARY, jest.fn(), [unitBadge, SHARP_MIND]);
     expect(screen.getByText(UNIT_ALSO_EARNED)).toBeTruthy();
     expect(screen.getByRole('image', { name: badgeLabel(SHARP_MIND) }).props.testID).toBe('unit-done-also-sharp-mind');
@@ -108,14 +111,16 @@ describe('UnitDone (3.9)', () => {
 
   it('3.16: só o Badge da Unidade no Estágio: sem a linha "You also earned"', async () => {
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
-    const { earnedAt: _earnedAt, ...unitBadge } = BADGE;
+    const { earnedAt: _earnedAt, ...rest } = BADGE;
+    const unitBadge = { ...rest, media: {} };
     await show(SUMMARY, jest.fn(), [unitBadge]);
     expect(screen.queryByTestId('unit-done-also')).toBeNull();
   });
 
   it('3.16: sem o Badge da Unidade na resposta, sem a linha "You also earned" (não se sabe qual é o do UNIT_COMPLETED)', async () => {
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
-    const { earnedAt: _earnedAt, ...unitBadge } = BADGE;
+    const { earnedAt: _earnedAt, ...rest } = BADGE;
+    const unitBadge = { ...rest, media: {} };
     const { badge: _badge, ...without } = SUMMARY;
     await show(without, jest.fn(), [unitBadge, SHARP_MIND]);
     expect(screen.queryByTestId('unit-done-also')).toBeNull();

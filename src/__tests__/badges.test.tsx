@@ -267,6 +267,17 @@ describe('aviso "New badge!" no player (3.16)', () => {
     );
   });
 
+  it('Badge com arte remota (8.6) na última Atividade: o Resumo desenha a imagem pela URL dos newBadges', async () => {
+    servedStage = { ...MOCK_STAGE, activities: [CHOICE] };
+    override[`POST ${STUDENT_ATTEMPTS}`] = attemptsWith([REMOTE_CORRECT_BADGE]);
+    const student = await signedUp();
+    await openApp('/player', student);
+    await answerChoice();
+    await fireEvent.press(button(CONTINUE_LABEL));
+    expect(await screen.findByTestId('stage-summary')).toBeTruthy();
+    expect(screen.getByTestId('stage-badge-sharp-mind-remote', HIDDEN).props.source).toEqual({ uri: REMOTE_URL });
+  });
+
   it('Visitante, Badge no meio: o mesmo aviso depois do CONTINUAR', async () => {
     await openApp('/player');
     await answerChoice();
@@ -377,6 +388,13 @@ describe('aviso "New badge!" no player (3.16)', () => {
   });
 });
 
+/** A arte remota (8.6): uma chave fora do registro, com a URL no `media`. */
+const REMOTE_KEY = 'image-badge-remote';
+const REMOTE_URL = 'https://media.exemplo.test/media/unit-1/image-badge-remote.png';
+const REMOTE_MEDIA = { [REMOTE_KEY]: { url: REMOTE_URL } };
+const HIDDEN = { includeHiddenElements: true } as const;
+const REMOTE_CORRECT_BADGE: NewBadge = { ...MOCK_CORRECT_BADGE, mediaKey: REMOTE_KEY, media: REMOTE_MEDIA };
+
 const CATALOG = [
   { ...MOCK_STAGE_BADGE, earned: true, earnedAt: '2026-12-04T10:00:00Z' },
   { ...MOCK_SPEECH_BADGE, earned: false },
@@ -418,6 +436,16 @@ describe('tela Badges (3.16)', () => {
     );
   });
 
+  it('Badge com arte remota (8.6): a imagem pela URL do `media` da resposta', async () => {
+    override[`GET ${BADGES}`] = () =>
+      json({ data: { badges: [], catalog: [{ ...CATALOG[0], mediaKey: REMOTE_KEY }], media: REMOTE_MEDIA } });
+    const student = await signedUp();
+    await openApp('/badges', student);
+    expect((await screen.findByTestId('badge-art-meet-and-greet-remote', HIDDEN)).props.source).toEqual({
+      uri: REMOTE_URL,
+    });
+  });
+
   it('catálogo vazio: "No badges yet."', async () => {
     override[`GET ${BADGES}`] = () => json({ data: { badges: [], catalog: [] } });
     const student = await signedUp();
@@ -449,6 +477,17 @@ describe('entradas da tela Badges (3.16)', () => {
     await fireEvent.press(stat);
     await waitFor(() => expect(screen).toHavePathname('/badges'));
     expect(await screen.findByRole('header', { name: BADGES_TITLE })).toBeTruthy();
+  });
+
+  it('Conta: o Badge com arte remota (8.6) no perfil, pela URL do `media` dos Badges', async () => {
+    const { earned: _earned, ...entry } = CATALOG[0]!;
+    override[`GET ${BADGES}`] = () =>
+      json({ data: { badges: [{ ...entry, mediaKey: REMOTE_KEY }], catalog: [], media: REMOTE_MEDIA } });
+    const student = await signedUp();
+    await openApp('/conta', student);
+    expect((await screen.findByTestId('account-badge-meet-and-greet-remote', HIDDEN)).props.source).toEqual({
+      uri: REMOTE_URL,
+    });
   });
 
   it('Conta: SEE ALL BADGES abre /badges', async () => {

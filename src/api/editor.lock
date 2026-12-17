@@ -1,9 +1,9 @@
 {
   "repo": "Fluveny/fluveny-api",
   "path": "src/main/java/com/fluveny/fluveny_backend/content/draft/EditorForm.java",
-  "sha": "22c73ba9264272ec974df550f1021fa4b22ea9ce",
+  "sha": "99c575df972cdaf80a913f3e9704e5608ff0fa43",
   "files": {
     "src/api/editor-widgets.json": "9c1d48c5ab0dfc40ea7f2f2b37f4270f604437da30172648c72ceae975b39b3a",
-    "src/api/mocks/editor-schema.json": "65e488f23d25d1b846d1c293bb083d45bf57ebe3335f02cd50c4e64e7ca7af85"
+    "src/api/mocks/editor-schema.json": "9ae8f92ffa1752a97372c17a89cf895b31ce50b94b8dc2eeabf2992455abe425"
   }
 }

@@ -53,6 +53,7 @@ jest.mock('../observability/sentry', () => {
 
 const DASHBOARD = '/api/v1/students/me/dashboard';
 const BADGES = '/api/v1/students/me/badges';
+const REMOTE_BADGE_URL = 'https://media.exemplo.test/media/unit-1/image-badge-remote.png';
 const SURVEY = '/api/v1/students/me/survey';
 
 const routes = {
@@ -308,6 +309,24 @@ describe('casca de computador e tela inicial (7.1)', () => {
       within(card).getByTestId('dashboard-latest-badge-first-words', { includeHiddenElements: true }),
     ).toBeTruthy();
     expect(ofRoute('GET', BADGES)).toHaveLength(1);
+  });
+
+  it('LATEST BADGE com arte remota (8.6): a imagem pela URL do `media` dos Badges', async () => {
+    await signedIn();
+    answering(dashboard({ badgeCount: 1 }));
+    harness.override[`GET ${BADGES}`] = () =>
+      json({
+        data: {
+          badges: [{ ...badge('first-words', 'First Words', '2026-12-12T10:00:00Z'), mediaKey: 'image-badge-remote' }],
+          catalog: [],
+          media: { 'image-badge-remote': { url: REMOTE_BADGE_URL } },
+        },
+      });
+    await open('/app');
+    await screen.findByLabelText(latestBadgeLabel('First Words'));
+    expect(
+      screen.getByTestId('dashboard-latest-badge-first-words-remote', { includeHiddenElements: true }).props.source,
+    ).toEqual({ uri: REMOTE_BADGE_URL });
   });
 
   it('com Badge e a leitura dos Badges falhando: o cartão some, o resto fica', async () => {
