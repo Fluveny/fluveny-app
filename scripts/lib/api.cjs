@@ -27,6 +27,11 @@ const SCHEMA_DIR = 'content/schema/';
 const EDITOR_WIDGETS_COPY = join(ROOT, 'src/api/editor-widgets.json');
 const EDITOR_SCHEMA_COPY = join(ROOT, 'src/api/mocks/editor-schema.json');
 const EDITOR_LOCK = join(ROOT, 'src/api/editor.lock');
+// Expressões Úteis e Badges reais da unit-1 (8.7): o fixture do mock do Painel, tirado do
+// `unit.json` da API no sha do contrato (só as duas listas), com lock do sha256 do fixture.
+const UNIT_CONTENT_PATH = 'content/units/unit-1/unit.json';
+const UNIT_CONTENT_COPY = join(ROOT, 'src/api/mocks/unit-1-unit-content.json');
+const UNIT_CONTENT_LOCK = join(ROOT, 'src/api/mocks/unit-1-unit-content.lock');
 
 // openapi-typescript 7.13 pede typescript ^5; o App usa o 6. O gerador fica
 // isolado em tools/openapi-types, com as versões presas no package-lock dele.
@@ -96,6 +101,26 @@ function countriesAt(sha) {
   return fileAt(sha, COUNTRIES_PATH);
 }
 
+/**
+ * O fixture das Expressões Úteis e dos Badges (8.7) a partir do texto do `unit.json`: só as duas
+ * listas, nessa ordem (ausente vale `[]`), em JSON com 2 espaços e quebra de linha no fim.
+ */
+function unitContentFrom(unitJson) {
+  const unit = JSON.parse(unitJson);
+  const list = (name) => {
+    const value = unit[name];
+    if (value === undefined) return [];
+    if (!Array.isArray(value)) throw new Error(`${UNIT_CONTENT_PATH}: ${name} não é lista`);
+    return value;
+  };
+  return JSON.stringify({ usefulExpressions: list('usefulExpressions'), badges: list('badges') }, null, 2) + '\n';
+}
+
+/** O fixture das Expressões Úteis e dos Badges da unit-1 no sha. */
+async function unitContentAt(sha) {
+  return unitContentFrom(await fileAt(sha, UNIT_CONTENT_PATH));
+}
+
 /** O código Java sem comentários de linha e de bloco (fora de string), com os literais intactos. */
 function stripJavaComments(java) {
   let out = '';
@@ -128,7 +153,7 @@ function stripJavaComments(java) {
  * tokens dentro da chamada até o `);` dela, sem comentários. Qualquer coisa além de string e
  * vírgula ali (uma constante, outra chamada) falha, em vez de pular em silêncio.
  */
-function javaStrings(java, name) {
+function javaStrings(java, name, { allowEmpty = false } = {}) {
   const code = stripJavaComments(java);
   const start = new RegExp(`\\b${name}\\s*=\\s*(?:List|Set)\\.of\\s*\\(`).exec(code);
   if (!start) throw new Error(`${EDITOR_FORM_PATH} sem a constante ${name}`);
@@ -162,20 +187,31 @@ function javaStrings(java, name) {
     expectValue = false;
     index = end + 1;
   }
-  if (values.length === 0) throw new Error(`${EDITOR_FORM_PATH}: ${name} vazio`);
+  if (values.length === 0 && !allowEmpty) throw new Error(`${EDITOR_FORM_PATH}: ${name} vazio`);
   return values;
 }
 
-/** Os Tipos com formulário (na ordem da API) e o registro de `widget` (em ordem alfabética) do `EditorForm.java`. */
+/**
+ * Os Tipos com formulário (na ordem da API), o registro de `widget` (em ordem alfabética) e as partes
+ * da Unidade com formulário (`UNIT_PARTS`, desde a 8.7, na ordem da API; ausente num sha antigo ou
+ * `List.of()`, lista vazia: sem formulário da Unidade) do `EditorForm.java`.
+ */
 function parseEditorForm(java) {
-  return { editorTypes: javaStrings(java, 'TYPES'), widgets: [...javaStrings(java, 'WIDGETS')].sort() };
+  const unitParts = new RegExp('\\bUNIT_PARTS\\s*=').test(stripJavaComments(java))
+    ? javaStrings(java, 'UNIT_PARTS', { allowEmpty: true })
+    : [];
+  return {
+    editorTypes: javaStrings(java, 'TYPES'),
+    widgets: [...javaStrings(java, 'WIDGETS')].sort(),
+    unitEditor: unitParts,
+  };
 }
 
 /**
  * O que o api:sync grava para o formulário de Atividade (8.4) no sha: `widgets`, o texto de
  * `src/api/editor-widgets.json` (a lista de `widget`), e `schema`, o de
  * `src/api/mocks/editor-schema.json` (o `data` de `GET /admin/content/schema`: os `.schema.json`
- * de `content/schema` pelo caminho relativo, `editorTypes` e `widgets`).
+ * de `content/schema` pelo caminho relativo, `editorTypes`, `widgets` e `unitEditor`, 8.7).
  */
 async function editorAt(sha) {
   const form = parseEditorForm(await fileAt(sha, EDITOR_FORM_PATH));
@@ -190,7 +226,12 @@ async function editorAt(sha) {
   for (const path of paths) files[path.slice(SCHEMA_DIR.length)] = JSON.parse(await fileAt(sha, path));
   return {
     widgets: JSON.stringify(form.widgets, null, 2) + '\n',
-    schema: JSON.stringify({ files, editorTypes: form.editorTypes, widgets: form.widgets }, null, 2) + '\n',
+    schema:
+      JSON.stringify(
+        { files, editorTypes: form.editorTypes, widgets: form.widgets, unitEditor: form.unitEditor },
+        null,
+        2,
+      ) + '\n',
   };
 }
 
@@ -316,7 +357,7 @@ function readCountriesLock() {
  * nesse sha é o do lock. Devolve as falhas (vazio quando confere). `lock` e
  * `copy` vêm dos arquivos; os testes passam outros.
  */
-async function checkLockedCopy(contractLock, { path, copyFile, lockFile }, overrides = {}) {
+async function checkLockedCopy(contractLock, { path, copyFile, lockFile, derive = (text) => text }, overrides = {}) {
   const failures = [];
   const copyName = relative(copyFile);
   let lock;
@@ -340,7 +381,7 @@ async function checkLockedCopy(contractLock, { path, copyFile, lockFile }, overr
     );
   }
   try {
-    const upstream = await fileAt(lock.sha, path);
+    const upstream = derive(await fileAt(lock.sha, path));
     if (sha256(upstream) !== lock.sha256) {
       failures.push(
         `O ${path} da API em ${lock.sha.slice(0, 12)} não é o do lock. Rode \`npm run api:sync ${lock.sha}\`.`,
@@ -366,6 +407,15 @@ function checkCountries(contractLock, overrides = {}) {
   return checkLockedCopy(
     contractLock,
     { path: COUNTRIES_PATH, copyFile: COUNTRIES_COPY, lockFile: COUNTRIES_LOCK },
+    overrides,
+  );
+}
+
+/** Conferências do fixture das Expressões Úteis e dos Badges da unit-1 (8.7), tirado do `unit.json`. */
+function checkUnitContent(contractLock, overrides = {}) {
+  return checkLockedCopy(
+    contractLock,
+    { path: UNIT_CONTENT_PATH, copyFile: UNIT_CONTENT_COPY, lockFile: UNIT_CONTENT_LOCK, derive: unitContentFrom },
     overrides,
   );
 }
@@ -444,6 +494,12 @@ module.exports = {
   EDITOR_WIDGETS_COPY,
   EDITOR_SCHEMA_COPY,
   EDITOR_LOCK,
+  UNIT_CONTENT_PATH,
+  UNIT_CONTENT_COPY,
+  UNIT_CONTENT_LOCK,
+  unitContentFrom,
+  unitContentAt,
+  checkUnitContent,
   editorLock,
   OPENAPI_TYPESCRIPT_CLI,
   sha256,

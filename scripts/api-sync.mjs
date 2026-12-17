@@ -8,9 +8,11 @@
 // formulário de Atividade do Painel (8.4), grava src/api/editor-widgets.json (o
 // registro de `widget` do EditorForm.java) e src/api/mocks/editor-schema.json (os
 // arquivos de content/schema, o fixture do mock), com o src/api/editor.lock (sha e
-// sha256 das duas, que o api:check confere sem rede). É o único jeito de mudar esses
+// sha256 das duas, que o api:check confere sem rede) e, para o mock do Painel (8.7), o
+// src/api/mocks/unit-1-unit-content.json (as Expressões Úteis e os Badges do
+// content/units/unit-1/unit.json), com o lock dele. É o único jeito de mudar esses
 // arquivos (AD-11).
-// Atômico: baixa e gera os tipos numa pasta temporária; só então grava os dez
+// Atômico: baixa e gera os tipos numa pasta temporária; só então grava os doze
 // arquivos como temporários na pasta de destino e os renomeia no fim (o rename
 // na mesma pasta não deixa arquivo pela metade).
 import { renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -33,6 +35,10 @@ const {
   EDITOR_WIDGETS_COPY,
   EDITOR_SCHEMA_COPY,
   EDITOR_LOCK,
+  UNIT_CONTENT_COPY,
+  UNIT_CONTENT_LOCK,
+  UNIT_CONTENT_PATH,
+  unitContentAt,
   editorLock,
   contractAt,
   editorAt,
@@ -55,6 +61,7 @@ async function main() {
   const countries = await countriesAt(sha);
   JSON.parse(countries);
   const editor = await editorAt(sha);
+  const unitContent = await unitContentAt(sha);
 
   const types = withTempDir((dir) => {
     const copy = join(dir, 'openapi.json');
@@ -64,6 +71,7 @@ async function main() {
   const lock = { repo: API_REPO, path: CONTRACT_PATH, sha, sha256: sha256(contract) };
   const vectorsLock = { repo: API_REPO, path: VECTORS_PATH, sha, sha256: sha256(vectors) };
   const countriesLock = { repo: API_REPO, path: COUNTRIES_PATH, sha, sha256: sha256(countries) };
+  const unitContentLock = { repo: API_REPO, path: UNIT_CONTENT_PATH, sha, sha256: sha256(unitContent) };
 
   const outputs = [
     [COPY, contract],
@@ -76,6 +84,8 @@ async function main() {
     [EDITOR_WIDGETS_COPY, editor.widgets],
     [EDITOR_SCHEMA_COPY, editor.schema],
     [EDITOR_LOCK, JSON.stringify(editorLock(sha, editor), null, 2) + '\n'],
+    [UNIT_CONTENT_COPY, unitContent],
+    [UNIT_CONTENT_LOCK, JSON.stringify(unitContentLock, null, 2) + '\n'],
   ];
   const temps = outputs.map(([target]) => `${target}.${process.pid}.tmp`);
   try {
@@ -85,7 +95,7 @@ async function main() {
     for (const temp of temps) rmSync(temp, { force: true });
   }
   console.log(
-    `Contrato de ${API_REPO}@${sha.slice(0, 12)} copiado; tipos regenerados; vetores de renderização, países, registro de widget e schema do editor copiados.`,
+    `Contrato de ${API_REPO}@${sha.slice(0, 12)} copiado; tipos regenerados; vetores de renderização, países, registro de widget, schema do editor e Expressões e Badges da unit-1 copiados.`,
   );
 }
 

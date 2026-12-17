@@ -5,7 +5,7 @@ import { captureError } from '../../observability/sentry';
 import { color, spacing, typography } from '../../ui/tokens';
 import type { Focusable } from '../ConfirmDialog';
 import { newKeys, type MediaEntry } from '../contentDrafts';
-import { EditorContext, type EditorEnv, type FieldUpdate, type SwipeItem } from './context';
+import { EditorContext, type EditorEnv, type FieldUpdate, type StageOption, type SwipeItem } from './context';
 import { ObjectFields } from './fields/ObjectField';
 import { editorFocus } from './focus';
 import {
@@ -16,6 +16,7 @@ import {
   pointerOf,
   pointerSegments,
   type SchemaFiles,
+  type SchemaNode,
 } from './schema';
 
 /** O título do formulário, que também recebe o foco da pendência sem campo. [ASSUMPTION: copy] */
@@ -67,32 +68,12 @@ export function focusField(fields: FieldRegistry, pointer: string): string | nul
   return null;
 }
 
-/**
- * O formulário genérico de Atividade (8.4): percorre o schema do Tipo e desenha cada campo pelo
- * `widget` (explícito ou deduzido), na ordem e com o rótulo e a ajuda da anotação. O valor é a
- * Atividade inteira; cada campo troca só a própria parte.
- */
-export function ActivityForm({
-  files,
-  type,
-  value,
-  onChange,
-  savedValue,
-  unitKey,
-  mediaCatalog,
-  uploadImage,
-  reloadDraft,
-  swipeItems,
-  busy,
-  locked = false,
-  fields,
-  onInvalid,
-}: {
+/** As props comuns do formulário pelo schema (Atividade, 8.4; partes da Unidade, 8.7). */
+export type SchemaFormProps = {
   files: SchemaFiles;
-  type: string;
   value: unknown;
   onChange: FieldUpdate;
-  /** A Atividade gravada: as chaves dela já estão no servidor e não vão no `avoid`. */
+  /** O valor gravado: as chaves dele já estão no servidor e não vão no `avoid`. */
   savedValue: unknown;
   unitKey: string;
   /** O catálogo de mídia inteiro do rascunho (8.6). */
@@ -101,14 +82,54 @@ export function ActivityForm({
   reloadDraft: EditorEnv['reloadDraft'];
   /** Os cartões dos Swipes da Unidade no rascunho (`swipeItemRef`). */
   swipeItems: readonly SwipeItem[];
+  /** Os Estágios da Unidade no rascunho (`stageRef`, 8.7). */
+  stages?: readonly StageOption[];
   busy: boolean;
-  /** A Atividade em conflito: o envio de imagem trava. */
+  /** O valor em conflito: o envio de imagem trava. */
   locked?: boolean;
   fields: FieldRegistry;
   /** Os ponteiros dos campos com texto que não vale (o inteiro inválido). */
   onInvalid: (pointer: string, invalid: boolean) => void;
-}) {
+};
+
+const NO_STAGES: readonly StageOption[] = [];
+
+/**
+ * O formulário genérico de Atividade (8.4): percorre o schema do Tipo e desenha cada campo pelo
+ * `widget` (explícito ou deduzido), na ordem e com o rótulo e a ajuda da anotação. O valor é a
+ * Atividade inteira; cada campo troca só a própria parte.
+ */
+export function ActivityForm({ type, files, ...props }: SchemaFormProps & { type: string }) {
   const root = useMemo(() => activityNode(files, type), [files, type]);
+  return <SchemaForm {...props} files={files} root={root} title={FORM_TITLE} />;
+}
+
+/**
+ * O formulário pelo schema a partir de um nó raiz de objeto: o da Atividade (8.4) ou o das partes da
+ * Unidade (8.7, `unitEditorNode`), em que cada parte é uma lista de primeiro nível.
+ */
+export function SchemaForm({
+  root,
+  title,
+  files,
+  value,
+  onChange,
+  savedValue,
+  unitKey,
+  mediaCatalog,
+  uploadImage,
+  reloadDraft,
+  swipeItems,
+  stages = NO_STAGES,
+  busy,
+  locked = false,
+  fields,
+  onInvalid,
+}: SchemaFormProps & {
+  root: SchemaNode;
+  /** O título do formulário, que também recebe o foco da pendência sem campo. */
+  title: string;
+}) {
   // O valor mais novo, para o `avoid` das chaves pedidas depois de um `await`.
   const latest = useRef({ value, savedValue });
   useEffect(() => {
@@ -142,6 +163,7 @@ export function ActivityForm({
       uploadImage,
       reloadDraft,
       swipeItems,
+      stages,
       busy,
       locked,
       keysFull,
@@ -168,6 +190,7 @@ export function ActivityForm({
       uploadImage,
       reloadDraft,
       swipeItems,
+      stages,
       busy,
       locked,
       fields,
@@ -184,7 +207,7 @@ export function ActivityForm({
       <View style={styles.form} testID="editor-form">
         <View ref={(node) => env.register('', node as Focusable | null)} tabIndex={-1} nativeID={fieldId('')}>
           <Text style={styles.title} accessibilityRole="header">
-            {FORM_TITLE}
+            {title}
           </Text>
         </View>
         <ObjectFields node={root} value={value} onChange={onChange} pointer="" enclosing={[]} />

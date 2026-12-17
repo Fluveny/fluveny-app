@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // npm run api:check (CI): falha se a cópia do contrato, o lock ou os tipos
 // divergirem (AD-11), e o mesmo para os vetores de renderização (AD-8) e a
-// lista de países (1.13), o registro de `widget` e o schema do editor (8.4, pelo editor.lock, sem rede), que precisam estar no sha do contrato. Avisa, sem falhar, se a cópia estiver atrás da `main` da API.
+// lista de países (1.13), o registro de `widget` e o schema do editor (8.4, pelo editor.lock, sem rede) e o fixture das Expressões e Badges da unit-1 (8.7), que precisam estar no sha do contrato. Avisa, sem falhar, se a cópia estiver atrás da `main` da API.
 import { readFileSync } from 'node:fs';
 
 import api from './lib/api.cjs';
@@ -11,6 +11,7 @@ const {
   TYPES,
   checkCountries,
   checkEditor,
+  checkUnitContent,
   checkVectors,
   contractAt,
   mainSha,
@@ -55,6 +56,7 @@ async function main() {
   failures.push(...(await checkVectors(lock)));
   failures.push(...(await checkCountries(lock)));
   failures.push(...(await checkEditor(lock)));
+  failures.push(...(await checkUnitContent(lock)));
 
   if (failures.length > 0) {
     for (const failure of failures) console.error(`✗ ${failure}`);
@@ -73,7 +75,7 @@ async function main() {
   }
 
   console.log(
-    `✓ Contrato ${lock.sha.slice(0, 12)}: cópia, lock, tipos, vetores de renderização, países e editor conferem.`,
+    `✓ Contrato ${lock.sha.slice(0, 12)}: cópia, lock, tipos, vetores de renderização, países, editor e Expressões e Badges da unit-1 conferem.`,
   );
 }
 

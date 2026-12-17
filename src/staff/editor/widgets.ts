@@ -18,6 +18,8 @@ import { ListField } from './fields/ListField';
 import { MediaField } from './fields/Media';
 import { ObjectField } from './fields/ObjectField';
 import { StringField } from './fields/PlainString';
+import { RuleByTypeField } from './fields/RuleByType';
+import { StageRefField } from './fields/StageRef';
 import { SwipeItemRefField } from './fields/SwipeItemRef';
 import { TextareaField } from './fields/Textarea';
 import { VariableNameField } from './fields/VariableName';
@@ -38,6 +40,9 @@ export const EDITOR_WIDGETS: Readonly<Record<string, ComponentType<FieldProps>>>
   swipeItemRef: SwipeItemRefField,
   emoji: EmojiField,
   exclusiveGroup: ObjectField,
+  // 8.7: a regra do Badge (o `oneOf` por `type`) e o Estágio da regra.
+  ruleByType: RuleByTypeField,
+  stageRef: StageRefField,
 };
 
 /** As deduções do schema que não têm nome no registro da API. */

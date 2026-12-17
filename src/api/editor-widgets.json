@@ -10,6 +10,8 @@
   "list",
   "media",
   "object",
+  "ruleByType",
+  "stageRef",
   "swipeItemRef",
   "textarea",
   "variableName"

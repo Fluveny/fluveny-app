@@ -35,6 +35,8 @@ export const DRAFT_ACTIVITY_ORDER_PATH = '/api/v1/admin/content/drafts/{unitKey}
 export const DRAFT_ACTIVITY_SAVE_PATH = '/api/v1/admin/content/drafts/{unitKey}/activities/{activityKey}';
 export const DRAFT_KEYS_PATH = '/api/v1/admin/content/drafts/{unitKey}/keys';
 export const CONTENT_SCHEMA_PATH = '/api/v1/admin/content/schema';
+/** As Expressões Úteis e os Badges da Unidade (8.7), gravados juntos com a revisão da Unidade. */
+export const DRAFT_UNIT_CONTENT_PATH = '/api/v1/admin/content/drafts/{unitKey}/unit-content';
 /** O envio de imagem do rascunho (8.6), em `multipart`. */
 export const DRAFT_MEDIA_PATH = '/api/v1/admin/content/drafts/{unitKey}/media';
 
@@ -60,6 +62,7 @@ export type NewStage = PostBody<typeof DRAFT_STAGES_PATH>;
 export type EditorSchema = GetData<typeof CONTENT_SCHEMA_PATH>;
 export type SavedActivity = Awaited<ReturnType<typeof saveActivity>>;
 export type UploadedImage = PostData<typeof DRAFT_MEDIA_PATH>;
+export type SavedUnitContent = Awaited<ReturnType<typeof saveUnitContent>>;
 
 /** Quanto tempo a lista de rascunhos vale sem ser relida (30 min). */
 export const DRAFTS_STALE_MS = 30 * 60 * 1000;
@@ -182,6 +185,40 @@ export function useEditorSchema() {
  */
 export function saveActivity(unitKey: string, activityKey: string, revision: number, activity: unknown) {
   return putAt(DRAFT_ACTIVITY_SAVE_PATH, { unitKey, activityKey }, { revision, activity });
+}
+
+/**
+ * Grava as Expressões Úteis e os Badges da Unidade (8.7), as duas listas inteiras (`[]` esvazia), se a
+ * `revision` da Unidade é a gravada; a resposta traz a Unidade com a revisão nova e as pendências do
+ * rascunho inteiro. Rejeita com `409 DRAFT_CONFLICT`, 400, 404, rede.
+ */
+export function saveUnitContent(
+  unitKey: string,
+  revision: number,
+  usefulExpressions: readonly unknown[],
+  badges: readonly unknown[],
+) {
+  return putAt(
+    DRAFT_UNIT_CONTENT_PATH,
+    { unitKey },
+    { revision, usefulExpressions: [...usefulExpressions], badges: [...badges] },
+  );
+}
+
+/** Põe a Unidade gravada (revisão, autor, `unit.json`) e as pendências novas no rascunho em cache, sem reler. */
+export function storeSavedUnitContent(client: QueryClient, unitKey: string, saved: SavedUnitContent) {
+  client.setQueryData<UnitDraft>(draftQueryKey(unitKey), (draft) =>
+    draft
+      ? {
+          ...draft,
+          unit: saved.unit.unit,
+          revision: saved.unit.revision,
+          updatedBy: saved.unit.updatedBy,
+          updatedAt: saved.unit.updatedAt,
+          problems: saved.problems,
+        }
+      : draft,
+  );
 }
 
 /** `count` chaves novas `<prefix>-<sufixo>` para itens novos, fora de `avoid` (as chaves ainda não gravadas). */
@@ -409,4 +446,15 @@ export function stageCompletion(stage: StageDraft): { text: string; editable: bo
 /** O título da Atividade na árvore; sem ele, vazio. */
 export function activityTitle(activity: ActivityDraft): string {
   return plainText(field(activity.activity, 'title'), '');
+}
+
+/** Uma lista do `unit.json` (`usefulExpressions`, `badges`); ausente ou de outra forma, vazia. */
+export function unitList(unit: unknown, name: string): unknown[] {
+  const list = field(unit, name);
+  return Array.isArray(list) ? list : [];
+}
+
+/** Os Estágios da Unidade no rascunho, na ordem, com o título em texto simples (`stageRef`, 8.7). */
+export function stageOptionsOf(draft: UnitDraft): { key: string; title: string }[] {
+  return draft.stages.map((stage) => ({ key: stage.stageKey, title: stageTitle(stage) }));
 }

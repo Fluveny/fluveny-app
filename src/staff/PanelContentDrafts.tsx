@@ -51,6 +51,11 @@ export function activityDraftPath(unitKey: string, activityKey: string) {
   return { pathname: '/painel/conteudo/[unitKey]/[activityKey]', params: { unitKey, activityKey } } as const;
 }
 
+/** A página das Expressões Úteis e dos Badges da Unidade (`/painel/conteudo/<unitKey>/unidade`, 8.7). */
+export function unitContentPath(unitKey: string) {
+  return { pathname: '/painel/conteudo/[unitKey]/unidade', params: { unitKey } } as const;
+}
+
 /** O texto da coluna Estágios: o número e, sem nenhum, "Em breve" (a Unidade aparece assim ao aluno). */
 export function stagesLabel(count: number): string {
   return count === 0 ? `0 · ${COMING_SOON_TAG}` : String(count);

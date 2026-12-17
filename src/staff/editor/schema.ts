@@ -5,7 +5,9 @@
 // sobre o valor da Atividade (pointer, condição de visibilidade, chaves). Sem
 // React: as funções puras ficam aqui e são testadas sozinhas. Desde a 8.5, o
 // `visibleWhen` de presença (`present`), o grupo exclusivo da raiz (`exclusive`)
-// e a tolerância a anotação desconhecida (`tolerance.ts`).
+// e a tolerância a anotação desconhecida (`tolerance.ts`). Desde a 8.7, as partes
+// da Unidade com formulário (`unitEditor`), a regra do Badge (`ruleByType`, um
+// `oneOf` discriminado por `type`) e o filtro `mediaKinds` do campo de mídia.
 import knownWidgets from '../../api/editor-widgets.json';
 import { warnUnknownAnnotation } from './tolerance';
 
@@ -24,6 +26,10 @@ export type EditorAnnotation = {
   visibleWhen?: { field: string; in?: readonly string[]; present?: boolean };
   /** Só na raiz (`exclusiveGroup`, 8.5): os grupos de listas das quais só uma vale por vez. */
   exclusive?: readonly (readonly string[])[];
+  /** `ruleByType` (8.7): o rótulo pt-BR de cada valor de `type` dos ramos do `oneOf`. */
+  typeLabels?: Readonly<Record<string, string>>;
+  /** `media` (8.7): os `kind` do catálogo que o seletor oferece (a arte do Badge: `["image"]`). */
+  mediaKinds?: readonly string[];
 };
 
 /** Os `widget` do registro da API no sha do contrato (`editor-widgets.json`). */
@@ -126,6 +132,52 @@ export function resolveNode(files: SchemaFiles, file: string, raw: unknown): Sch
   return { schema: merged, file: at, text: merged['x-fluveny-text'] === true, annotation };
 }
 
+/** O arquivo do schema da Unidade (as Expressões Úteis e os Badges, 8.7). */
+export const UNIT_SCHEMA_FILE = 'unit.schema.json';
+
+/** As partes da Unidade que a página das Expressões e dos Badges edita e grava (8.7). */
+export const UNIT_EDITOR_PARTS = ['usefulExpressions', 'badges'] as const;
+
+/**
+ * A raiz do formulário da Unidade (8.7): um objeto só com as partes de `unitEditor` (`usefulExpressions`
+ * e `badges`) do `unit.schema.json`, cada uma uma lista de primeiro nível, na ordem da anotação. Lança
+ * sem o arquivo, com uma parte que o schema não tem ou que não resolve (com o item da lista): o
+ * formulário fica indisponível, nunca com a parte de fora em silêncio.
+ */
+export function unitEditorNode(files: SchemaFiles, parts: readonly string[]): SchemaNode {
+  const unit = files[UNIT_SCHEMA_FILE];
+  if (!isObject(unit)) throw new Error('schema da Unidade ausente');
+  const all = isObject(unit.properties) ? unit.properties : {};
+  const properties: JsonObject = {};
+  for (const part of parts) {
+    if (!(part in all)) throw new Error(`a parte ${part} não está no schema da Unidade`);
+    const node = resolveNode(files, UNIT_SCHEMA_FILE, all[part]);
+    if (node.schema.items !== undefined) itemNodeOf(files, node);
+    properties[part] = all[part];
+  }
+  return {
+    schema: { type: 'object', properties, required: Object.keys(properties) },
+    file: UNIT_SCHEMA_FILE,
+    text: false,
+    annotation: {},
+  };
+}
+
+/**
+ * A raiz do formulário da Unidade só quando `unitEditor` é exatamente `usefulExpressions` e `badges` e as
+ * duas resolvem no `unit.schema.json`; senão `null`, e a página fica sem formulário e sem SALVAR (a
+ * gravação manda as duas listas: uma que o formulário não carregou seria apagada).
+ */
+export function unitEditorRoot(files: SchemaFiles, parts: unknown): SchemaNode | null {
+  if (!Array.isArray(parts) || parts.length !== UNIT_EDITOR_PARTS.length) return null;
+  if (!UNIT_EDITOR_PARTS.every((part) => parts.includes(part))) return null;
+  try {
+    return unitEditorNode(files, parts as string[]);
+  } catch {
+    return null;
+  }
+}
+
 /** O nó da raiz do schema do Tipo. */
 export function activityNode(files: SchemaFiles, type: string): SchemaNode {
   const file = activitySchemaFile(type);
@@ -188,6 +240,43 @@ export function widgetOf(node: SchemaNode): string {
 
 /** O `widget` é um objeto de campos: `object`, ou o `exclusiveGroup` (o objeto com a escolha da forma). */
 export const isObjectWidget = (widget: string) => widget === 'object' || widget === 'exclusiveGroup';
+
+/** Um ramo do `oneOf` da regra (`ruleByType`, 8.7): o objeto e os valores de `type` dele. */
+export type RuleBranch = { node: SchemaNode; types: string[] };
+
+/**
+ * Os ramos do `oneOf` de um `ruleByType`, cada um com os valores do `type` dele (`const` ou `enum`), na
+ * ordem do schema. Ramo sem `type` discriminante, ou que não resolve, fica de fora; valor de `type`
+ * já visto num ramo anterior também.
+ */
+export function ruleBranches(files: SchemaFiles, node: SchemaNode): RuleBranch[] {
+  const options = Array.isArray(node.schema.oneOf) ? node.schema.oneOf : [];
+  const seen = new Set<string>();
+  const branches: RuleBranch[] = [];
+  for (const option of options) {
+    let branch: SchemaNode;
+    let type: JsonObject;
+    try {
+      branch = resolveNode(files, node.file, option);
+      const properties = isObject(branch.schema.properties) ? branch.schema.properties : {};
+      type = resolveNode(files, branch.file, properties.type).schema;
+    } catch {
+      continue;
+    }
+    const values = 'const' in type ? [type.const] : Array.isArray(type.enum) ? type.enum : [];
+    const types = values.filter((value): value is string => typeof value === 'string' && !seen.has(value));
+    if (types.length === 0) continue;
+    for (const value of types) seen.add(value);
+    branches.push({ node: branch, types });
+  }
+  return branches;
+}
+
+/** O ramo do valor da regra, pelo `type` dele; `null` sem ramo (valor ausente, sem `type` ou desconhecido). */
+export function branchOf(branches: readonly RuleBranch[], value: unknown): RuleBranch | null {
+  const type = isObject(value) ? value.type : undefined;
+  return typeof type === 'string' ? (branches.find((branch) => branch.types.includes(type)) ?? null) : null;
+}
 
 /** Um objeto que envolve o campo, do mais externo ao mais interno: o nó e o valor atual. */
 export type Enclosing = { node: SchemaNode; value: unknown };
@@ -378,6 +467,9 @@ export function collectKeys(files: SchemaFiles, node: SchemaNode, value: unknown
   } else if (widget === 'list' && Array.isArray(value)) {
     const item = itemNodeOf(files, node);
     for (const entry of value) collectKeys(files, item, entry, into);
+  } else if (widget === 'ruleByType' && isObject(value)) {
+    const branch = branchOf(ruleBranches(files, node), value);
+    if (branch) collectKeys(files, branch.node, value, into);
   } else if ((isObjectWidget(widget) || node.schema.type === 'object') && isObject(value)) {
     for (const property of propertiesOf(files, node)) collectKeys(files, property.node, value[property.name], into);
   }
@@ -410,6 +502,11 @@ export function cleanForSave(
     return value
       .map((entry) => cleanForSave(files, item, entry, enclosing) ?? blank)
       .filter((entry) => entry !== undefined);
+  }
+  // A regra do Badge (8.7): limpa pelo ramo do `type` escolhido; sem ramo, fica como está.
+  if (widget === 'ruleByType' && isObject(value)) {
+    const branch = branchOf(ruleBranches(files, node), value);
+    return branch ? cleanForSave(files, branch.node, value, enclosing) : value;
   }
   if ((isObjectWidget(widget) || node.schema.type === 'object') && isObject(value) && !node.text) {
     const inside = [...enclosing, { node, value }];
@@ -502,23 +599,57 @@ export function activityProblems(
 
 /**
  * O rótulo pt-BR do campo do ponteiro, como o formulário o mostra ("Itens 1 › Justificativa"),
- * para o leitor de tela; `null` quando o ponteiro não leva a campo (`''` ou fora do schema).
+ * para o leitor de tela; `null` quando o ponteiro não leva a campo (`''` ou fora do schema). Com o
+ * `value` do formulário, a regra do Badge (`ruleByType`) desce pelo ramo do `type` atual; sem valor
+ * (ou sem ramo), pelo primeiro ramo.
  */
-export function pointerLabel(files: SchemaFiles, root: SchemaNode, pointer: string): string | null {
+export function pointerLabel(files: SchemaFiles, root: SchemaNode, pointer: string, value?: unknown): string | null {
   const parts: string[] = [];
   let node = root;
+  let current: unknown = value;
   for (const segment of pointerSegments(pointer)) {
+    const inside = Array.isArray(current) || isObject(current) ? (current as JsonObject)[segment] : undefined;
     if (widgetOf(node) === 'list' && /^\d+$/.test(segment)) {
       node = itemNodeOf(files, node);
       parts.push(`${parts.pop() ?? ''} ${Number(segment) + 1}`.trim());
     } else if (node.text && ['he', 'she', 'they'].includes(segment)) {
       parts.push(`${parts.pop() ?? ''} (${segment})`.trim());
+    } else if (widgetOf(node) === 'ruleByType') {
+      const branches = ruleBranches(files, node);
+      const branch = branchOf(branches, current) ?? branches[0];
+      const property = branch ? propertiesOf(files, branch.node).find((entry) => entry.name === segment) : undefined;
+      if (!property) return null;
+      node = property.node;
+      parts.push(property.node.annotation.label ?? segment);
     } else {
       const property = propertiesOf(files, node).find((entry) => entry.name === segment);
       if (!property) return null;
       node = property.node;
       parts.push(property.node.annotation.label ?? segment);
     }
+    current = inside;
   }
   return parts.length ? parts.join(' › ') : null;
+}
+
+/** Uma pendência da parte Unidade (8.7) com o ponteiro no `unit.json` (`/badges/0/rule/stageKey`). */
+export type UnitProblem = ActivityProblem;
+
+/**
+ * As pendências das partes da Unidade com formulário (`unitEditor`), entre as do rascunho inteiro: as do
+ * arquivo `units/<unitKey>/unit.json` cujo ponteiro é a parte ou está dentro dela.
+ */
+export function unitContentProblems(
+  problems: readonly { file: string; pointer: string; message: string; rule: string }[],
+  unitKey: string,
+  parts: readonly string[],
+): UnitProblem[] {
+  const file = `units/${unitKey}/unit.json`;
+  return problems
+    .filter((problem) => problem.file === file || problem.file.endsWith(`/${file}`))
+    .filter((problem) => {
+      const [first] = pointerSegments(problem.pointer);
+      return first !== undefined && parts.includes(first);
+    })
+    .map((problem) => ({ pointer: problem.pointer, message: problem.message, rule: problem.rule }));
 }

@@ -244,6 +244,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/content/drafts/{unitKey}/unit-content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Grava as Expressões Úteis (usefulExpressions) e o catálogo de Badges (badges), as duas listas inteiras, da Unidade se revision é a da Unidade; a revisão sobe 1, e título, order, stages e schemaVersion não mudam. Como na Atividade, conteúdo fora do JSON Schema é gravado e volta em problems (regra de Badge desconhecida, campo faltando, stageKey fora de stages, dois Badges UNIT_COMPLETED, badgeKey ou expressionKey repetido, badgeKey de outra Unidade, arte fora do catálogo ou que não é imagem, marcação [[texto|expressionKey]] de uma Expressão que saiu). Revisão velha: 409 DRAFT_CONFLICT, com a Unidade atual em current. Unidade sem rascunho: 404 DRAFT_NOT_FOUND. Nada é publicado. Sem revision, sem uma das listas, ou lista nula ou que não é lista: 400 VALIDATION_FAILED. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED. */
+        put: operations["saveUnitContentDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/content/schema": {
         parameters: {
             query?: never;
@@ -1224,6 +1241,10 @@ export interface components {
             data: components["schemas"]["TeamAccount"];
             message?: string;
         };
+        ApiResponseUnitContentDraftSaved: {
+            data: components["schemas"]["UnitContentDraftSaved"];
+            message?: string;
+        };
         ApiResponseUnitDraft: {
             data: components["schemas"]["UnitDraft"];
             message?: string;
@@ -1543,6 +1564,8 @@ export interface components {
             editorTypes: string[];
             /** @description Os arquivos do JSON Schema do conteúdo, pelo caminho relativo a content/schema (activities/choice.schema.json, text.schema.json…), com as anotações x-fluveny-editor. */
             files: unknown;
+            /** @description As propriedades do unit.schema.json com formulário no Painel (usefulExpressions e badges), gravadas por PUT .../drafts/{unitKey}/unit-content. */
+            unitEditor: string[];
             /** @description O registro dos nomes de widget de x-fluveny-editor, em ordem alfabética. */
             widgets: string[];
         };
@@ -2517,6 +2540,20 @@ export interface components {
             unitKey: string;
             usefulExpressions: components["schemas"]["UsefulExpressionContent"][];
         };
+        UnitContentDraftSaved: {
+            /** @description As pendências do rascunho inteiro depois da gravação, inclusive as de schema das Expressões Úteis e dos Badges. */
+            problems: components["schemas"]["ContentProblem"][];
+            /** @description A parte Unidade depois da gravação, com a revisão nova. */
+            unit: components["schemas"]["UnitDraftSummary"];
+        };
+        UnitContentDraftWrite: {
+            /** @description O catálogo de Badges da Unidade, cada um {badgeKey, name, mediaKey, criteria, rule}; [] esvazia. */
+            badges: unknown[];
+            /** Format: int64 */
+            revision: number;
+            /** @description As Expressões Úteis da Unidade, cada uma {expressionKey, term, meaning, examples}, no formato do unit.schema.json. */
+            usefulExpressions: unknown[];
+        };
         UnitDraft: {
             /** @description O catálogo de mídia inteiro do rascunho (história 8.6): mediaKey → {kind, source, url?, alt?}, inclusive as imagens enviadas que nenhuma Atividade usa ainda. */
             catalog: unknown;
@@ -3175,6 +3212,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseUnitDraft"];
+                };
+            };
+        };
+    };
+    saveUnitContentDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnitContentDraftWrite"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseUnitContentDraftSaved"];
                 };
             };
         };

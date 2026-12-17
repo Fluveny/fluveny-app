@@ -1,7 +1,8 @@
 // O que os campos do formulário de Atividade (8.4) recebem: as props comuns de
 // cada componente do registro (`widgets.ts`) e o ambiente do formulário
-// (schema, catálogo de mídia, itens dos Swipes, chaves novas, registro dos
-// campos para o foco).
+// (schema, catálogo de mídia, itens dos Swipes, Estágios da Unidade, chaves
+// novas, registro dos campos para o foco). Desde a 8.7, o mesmo formulário
+// monta as Expressões Úteis e os Badges da Unidade.
 import { createContext, useContext } from 'react';
 
 import type { Focusable } from '../ConfirmDialog';
@@ -34,6 +35,9 @@ export type FieldProps = {
 /** Um cartão de Swipe do rascunho: a Variável (`itemKey`) e o `label` em texto simples. */
 export type SwipeItem = { key: string; label: string };
 
+/** Um Estágio da Unidade no rascunho (`stageRef`, 8.7): a chave e o título em texto simples. */
+export type StageOption = { key: string; title: string };
+
 export type EditorEnv = {
   files: SchemaFiles;
   /** A gramática dos placeholders (`x-fluveny-placeholder`). */
@@ -49,6 +53,8 @@ export type EditorEnv = {
   reloadDraft: () => Promise<void>;
   /** Os itens dos Swipes da Unidade no rascunho (`swipeItemRef`, 8.5): o `itemKey` e o texto do cartão. */
   swipeItems: readonly SwipeItem[];
+  /** Os Estágios da Unidade no rascunho, na ordem (`stageRef`, 8.7). */
+  stages: readonly StageOption[];
   /** Guarda o nó focável do campo pelo ponteiro (`null` tira), para a pendência levar o foco a ele. */
   register: (pointer: string, node: Focusable | null) => void;
   /** Chaves novas para itens novos (`POST .../keys`), fora das que o formulário ainda não gravou. */
@@ -69,7 +75,7 @@ export const EditorContext = createContext<EditorEnv | null>(null);
 
 export function useEditor(): EditorEnv {
   const env = useContext(EditorContext);
-  if (!env) throw new Error('campo do editor fora do ActivityForm');
+  if (!env) throw new Error('campo do editor fora do SchemaForm');
   return env;
 }
 

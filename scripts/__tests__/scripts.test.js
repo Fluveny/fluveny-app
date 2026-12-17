@@ -198,6 +198,64 @@ describe('api: checkCountries()', () => {
   });
 });
 
+describe('api: Expressões e Badges da unit-1 (8.7)', () => {
+  const sha = 'b'.repeat(40);
+  const unitJson = JSON.stringify({
+    unitKey: 'unit-1',
+    title: 'Unit 1',
+    stages: ['stage-1'],
+    badges: [{ badgeKey: 'b', rule: { type: 'UNIT_COMPLETED' } }],
+    usefulExpressions: [{ expressionKey: 'e', term: 'E' }],
+  });
+  const copy = api.unitContentFrom(unitJson);
+  const lock = { repo: 'Fluveny/fluveny-api', path: 'content/units/unit-1/unit.json', sha, sha256: api.sha256(copy) };
+  const upstream = (body) => jest.fn().mockResolvedValue({ ok: true, text: async () => body });
+
+  const originalFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  it('unitContentFrom: só as duas listas, nessa ordem; ausente vale []; não lista falha', () => {
+    expect(JSON.parse(copy)).toEqual({
+      usefulExpressions: [{ expressionKey: 'e', term: 'E' }],
+      badges: [{ badgeKey: 'b', rule: { type: 'UNIT_COMPLETED' } }],
+    });
+    expect(Object.keys(JSON.parse(copy))).toEqual(['usefulExpressions', 'badges']);
+    expect(copy.endsWith('\n')).toBe(true);
+    expect(JSON.parse(api.unitContentFrom('{}'))).toEqual({ usefulExpressions: [], badges: [] });
+    expect(() => api.unitContentFrom('{"badges": {}}')).toThrow('badges não é lista');
+  });
+
+  it('cópia, lock e unit.json da API no sha do contrato: confere', async () => {
+    global.fetch = upstream(unitJson);
+    await expect(api.checkUnitContent({ sha }, { lock, copy })).resolves.toEqual([]);
+    expect(global.fetch.mock.calls[0][0]).toBe(
+      `https://raw.githubusercontent.com/Fluveny/fluveny-api/${sha}/content/units/unit-1/unit.json`,
+    );
+  });
+
+  it('cópia editada à mão, outro sha ou unit.json da API diferente: falha', async () => {
+    global.fetch = upstream(unitJson);
+    expect(await api.checkUnitContent({ sha }, { lock, copy: copy + ' ' })).toEqual([
+      expect.stringContaining('src/api/mocks/unit-1-unit-content.json não bate'),
+    ]);
+    expect(await api.checkUnitContent({ sha: 'd'.repeat(40) }, { lock, copy })).toEqual([
+      expect.stringContaining('sha do contrato'),
+    ]);
+    global.fetch = upstream(JSON.stringify({ badges: [] }));
+    expect(await api.checkUnitContent({ sha }, { lock, copy })).toEqual([expect.stringContaining('não é o do lock')]);
+  });
+
+  it('os arquivos gravados pelo api:sync conferem com o lock do contrato', async () => {
+    const { readFileSync } = require('node:fs');
+    const committed = JSON.parse(readFileSync(api.UNIT_CONTENT_COPY, 'utf8'));
+    // O unit.json da API tem mais campos; o fixture sai só das duas listas.
+    global.fetch = upstream(JSON.stringify({ unitKey: 'unit-1', ...committed, stages: [] }));
+    await expect(api.checkUnitContent(api.readLock())).resolves.toEqual([]);
+  });
+});
+
 describe('api: editor do Painel (8.4)', () => {
   const sha = 'e'.repeat(40);
   const java = `
@@ -206,7 +264,8 @@ describe('api: editor do Painel (8.4)', () => {
                     "dialogue",
                     "choice");
     public static final Set<String> WIDGETS =
-            Set.of("list", "hidden", "enum");`;
+            Set.of("list", "hidden", "enum");
+    public static final List<String> UNIT_PARTS = List.of("usefulExpressions", "badges");`;
   const choice = { title: 'Escolha' };
   const text = { title: 'Texto' };
 
@@ -243,8 +302,25 @@ describe('api: editor do Painel (8.4)', () => {
     expect(api.parseEditorForm(java)).toEqual({
       editorTypes: ['dialogue', 'choice'],
       widgets: ['enum', 'hidden', 'list'],
+      unitEditor: ['usefulExpressions', 'badges'],
     });
     expect(() => api.parseEditorForm('class X {}')).toThrow('TYPES');
+  });
+
+  it('parseEditorForm: sem UNIT_PARTS (sha anterior à 8.7), unitEditor vazio; comentada não conta', () => {
+    const old = 'TYPES = List.of("a"); WIDGETS = Set.of("b"); // UNIT_PARTS = List.of("badges");';
+    expect(api.parseEditorForm(old)).toEqual({ editorTypes: ['a'], widgets: ['b'], unitEditor: [] });
+  });
+
+  it('parseEditorForm: UNIT_PARTS = List.of() é lista vazia (sem formulário); o que não é string falha', () => {
+    const none = 'TYPES = List.of("a"); WIDGETS = Set.of("b"); UNIT_PARTS = List.of();';
+    expect(api.parseEditorForm(none)).toEqual({ editorTypes: ['a'], widgets: ['b'], unitEditor: [] });
+    expect(() =>
+      api.parseEditorForm('TYPES = List.of("a"); WIDGETS = Set.of("b"); UNIT_PARTS = List.of("badges", PARTS);'),
+    ).toThrow('UNIT_PARTS tem algo além de strings');
+    expect(() => api.parseEditorForm('TYPES = List.of("a"); WIDGETS = Set.of("b"); UNIT_PARTS = List.of(1);')).toThrow(
+      'UNIT_PARTS tem algo além de strings',
+    );
   });
 
   it('parseEditorForm: comentários e parênteses dentro de string não enganam; o que não é string falha', () => {
@@ -255,7 +331,11 @@ describe('api: editor do Painel (8.4)', () => {
           "dialogue", // o Diálogo
           /* a Escolha */ "choice");
       static final Set<String> WIDGETS = Set.of("a)b", "list");`;
-    expect(api.parseEditorForm(tricky)).toEqual({ editorTypes: ['dialogue', 'choice'], widgets: ['a)b', 'list'] });
+    expect(api.parseEditorForm(tricky)).toEqual({
+      editorTypes: ['dialogue', 'choice'],
+      widgets: ['a)b', 'list'],
+      unitEditor: [],
+    });
     expect(() => api.parseEditorForm('TYPES = List.of("a", OUTRO); WIDGETS = Set.of("b");')).toThrow('além de strings');
     expect(() => api.parseEditorForm('TYPES = List.of("a" "b"); WIDGETS = Set.of("b");')).toThrow('além de strings');
     expect(() => api.parseEditorForm('TYPES = List.of(); WIDGETS = Set.of("b");')).toThrow('TYPES vazio');
@@ -272,6 +352,7 @@ describe('api: editor do Painel (8.4)', () => {
       files: { 'activities/choice.schema.json': choice, 'text.schema.json': text },
       editorTypes: ['dialogue', 'choice'],
       widgets: ['enum', 'hidden', 'list'],
+      unitEditor: ['usefulExpressions', 'badges'],
     });
   });
 

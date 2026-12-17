@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '../api/client';
@@ -27,14 +27,17 @@ import {
   stageCompletion,
   stageTitle,
   unitOrder,
+  unitList,
   unitTitle,
   useCreatableTypes,
+  useEditorSchema,
   useUnitDraft,
   type ActivityDraft,
   type DraftProblem,
   type StageDraft,
   type UnitDraft,
 } from './contentDrafts';
+import { pointerSegments, UNIT_EDITOR_PARTS, unitEditorRoot, type SchemaFiles } from './editor/schema';
 import { panelErrorFor } from './errors';
 import {
   activityDraftPath,
@@ -44,6 +47,7 @@ import {
   styles as listStyles,
   TITLE_EMPTY,
   TITLE_MAX,
+  unitContentPath,
   UnitForm,
   useMounted,
   writeFailure,
@@ -56,6 +60,11 @@ import { PANEL_ROOT } from './paths';
 export const BACK_LABEL = 'VOLTAR ÀS UNIDADES';
 export const EDIT_UNIT_LABEL = 'EDITAR UNIDADE';
 export const EDIT_LABEL = 'EDITAR';
+/** Abre a página das Expressões Úteis e dos Badges (8.7). [ASSUMPTION: copy] */
+export const EDIT_UNIT_CONTENT_LABEL = 'EDITAR EXPRESSÕES E BADGES';
+/** O resumo das duas listas da Unidade, ao lado do botão. [ASSUMPTION: copy] */
+export const unitContentSummary = (expressions: number, badges: number) =>
+  `${expressions === 1 ? '1 Expressão Útil' : `${expressions} Expressões Úteis`} · ${badges === 1 ? '1 Badge' : `${badges} Badges`}`;
 export const UP_LABEL = 'SUBIR';
 export const DOWN_LABEL = 'DESCER';
 export const REMOVE_LABEL = 'REMOVER';
@@ -461,6 +470,15 @@ function UnitBody({
   // Para onde o foco vai depois de criar (a linha nova) ou remover (NOVA ATIVIDADE do Estágio) uma Atividade.
   const [focusTo, setFocusTo] = useState<{ row: string } | { newIn: string } | null>(null);
   const router = useRouter();
+  // EDITAR EXPRESSÕES E BADGES só com o formulário disponível (8.7): `unitEditor` com as duas partes,
+  // as duas no `unit.schema.json`. Sem ele, o botão some e as pendências delas ficam sem link.
+  const editorSchema = useEditorSchema();
+  const unitContentReady = useMemo(
+    () =>
+      editorSchema.data !== undefined &&
+      unitEditorRoot(editorSchema.data.files as SchemaFiles, editorSchema.data.unitEditor) !== null,
+    [editorSchema.data],
+  );
   const rowRefs = useRef(new Map<string, Focusable | null>());
   const newActivityRefs = useRef(new Map<string, Focusable | null>());
   const mounted = useMounted();
@@ -566,6 +584,21 @@ function UnitBody({
             onPress={() => setEditingUnit(draft.revision)}
             testID="content-edit-unit-open"
           />
+          {unitContentReady ? (
+            <Button
+              label={EDIT_UNIT_CONTENT_LABEL}
+              variant="ghost"
+              small
+              onPress={() => router.push(unitContentPath(unitKey))}
+              testID="content-unit-content-open"
+            />
+          ) : null}
+          <Text style={listStyles.muted} testID="content-unit-content-summary">
+            {unitContentSummary(
+              unitList(draft.unit, 'usefulExpressions').length,
+              unitList(draft.unit, 'badges').length,
+            )}
+          </Text>
         </View>
       )}
       <View style={local.columns}>
@@ -799,7 +832,11 @@ function UnitBody({
             </View>
           )}
         </View>
-        <Problems problems={draft.problems} />
+        <Problems
+          problems={draft.problems}
+          unitKey={unitKey}
+          onOpenUnitContent={unitContentReady ? () => router.push(unitContentPath(unitKey)) : undefined}
+        />
       </View>
       <ConfirmDialog
         open={target !== null}
@@ -829,8 +866,30 @@ function UnitBody({
   );
 }
 
-/** As pendências do rascunho, na coluna da direita: o contador e a lista de mensagens da API. */
-function Problems({ problems }: { problems: readonly DraftProblem[] }) {
+/** A pendência é das Expressões Úteis ou dos Badges no `unit.json` da Unidade (8.7). */
+export function isUnitContentProblem(problem: DraftProblem, unitKey: string): boolean {
+  const file = `units/${unitKey}/unit.json`;
+  if (problem.file !== file && !problem.file.endsWith(`/${file}`)) return false;
+  const [first] = pointerSegments(problem.pointer);
+  return first !== undefined && (UNIT_EDITOR_PARTS as readonly string[]).includes(first);
+}
+
+/** O rótulo do link de uma pendência das Expressões ou dos Badges, no leitor de tela. [ASSUMPTION: copy] */
+export const unitContentProblemLabel = (message: string) => `${message} Abrir Expressões e Badges.`;
+
+/**
+ * As pendências do rascunho, na coluna da direita: o contador e a lista de mensagens da API. As das
+ * Expressões Úteis e dos Badges (8.7) são links para a página delas.
+ */
+function Problems({
+  problems,
+  unitKey,
+  onOpenUnitContent,
+}: {
+  problems: readonly DraftProblem[];
+  unitKey: string;
+  onOpenUnitContent?: () => void;
+}) {
   return (
     <View style={local.problems} testID="content-problems">
       <Text style={local.section} accessibilityRole="header">
@@ -841,8 +900,24 @@ function Problems({ problems }: { problems: readonly DraftProblem[] }) {
       </Text>
       {problems.map((problem, index) => (
         <View key={`${problem.file}${problem.pointer}${problem.rule}${index}`} style={local.problem}>
-          <Text style={listStyles.text}>{problem.message}</Text>
-          <Text style={listStyles.key}>{problem.key ?? problem.file}</Text>
+          {onOpenUnitContent && isUnitContentProblem(problem, unitKey) ? (
+            <Pressable
+              {...focusRingProps()}
+              accessibilityRole="link"
+              accessibilityLabel={unitContentProblemLabel(problem.message)}
+              onPress={onOpenUnitContent}
+              style={local.problemLink}
+              testID={`content-problem-unit-content-${index}`}
+            >
+              <Text style={local.activityLink}>{problem.message}</Text>
+              <Text style={listStyles.key}>{problem.key ?? problem.file}</Text>
+            </Pressable>
+          ) : (
+            <>
+              <Text style={listStyles.text}>{problem.message}</Text>
+              <Text style={listStyles.key}>{problem.key ?? problem.file}</Text>
+            </>
+          )}
         </View>
       ))}
     </View>
@@ -898,4 +973,5 @@ const local = StyleSheet.create({
   },
   count: { ...typography.bodyStrong, color: color.redDk },
   problem: { gap: spacing[1], paddingTop: spacing[2], borderTopWidth: size.border, borderTopColor: color.line },
+  problemLink: { gap: spacing[1], minHeight: size.touchMin, justifyContent: 'center', borderRadius: rounded.sm },
 });

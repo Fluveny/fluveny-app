@@ -219,6 +219,7 @@ import { pronounOf } from '../../auth/student';
 import { chooseVariant, renderPlain } from '../../renderer/render';
 import { USAGE_GROUPS } from '../../staff/usage';
 import mockEditorSchema from './editor-schema.json';
+import mockUnit1Content from './unit-1-unit-content.json';
 import type { components, paths } from '../schema';
 import { isAtMost } from '../semver';
 
@@ -3851,6 +3852,10 @@ async function mockPreviewAttempt(request: Request): Promise<{ data: AttemptResu
 // pendências seguem o formato da API: a Atividade no arquivo do Estágio, no
 // ponteiro `/activities/<posição>`. Desde a 8.5, o Estágio `stage-3` traz o
 // Swipe real da unit-1 e um Venn real (a fixture da API), para o `swipeItemRef`.
+// Desde a 8.7, a unit-1 traz as Expressões Úteis e os Badges reais
+// (`unit-1-unit-content.json`, copiado de `content/units/unit-1/unit.json` da API
+// no sha da 8.7a), `PUT .../unit-content` grava as duas listas com a revisão da
+// Unidade (`409`) e as pendências `BADGE_STAGE_NOT_FOUND` e `DUPLICATE_BADGE_RULE`.
 type MockDraftActivity = {
   activityKey: string;
   type: string;
@@ -3878,6 +3883,9 @@ type MockDraftUnit = {
   stages: MockDraftStage[];
   /** O catálogo de mídia do rascunho (8.6): `mediaKey → {kind, source, url?, alt?}`. */
   catalog: Record<string, MockMediaEntry>;
+  /** As Expressões Úteis e o catálogo de Badges da Unidade (8.7), como no `unit.json`. */
+  usefulExpressions: unknown[];
+  badges: unknown[];
 };
 type MockMediaEntry = { kind: string; source: string; url?: string; alt?: string };
 
@@ -4032,8 +4040,15 @@ export function mockDraftVenn(): Record<string, unknown> {
   };
 }
 
-/** O catálogo de mídia do rascunho de exemplo. */
-const MOCK_DRAFT_MEDIA: Record<string, MockMediaEntry> = { 'test-person': { kind: 'image', source: 'bundled' } };
+/**
+ * O catálogo de mídia do rascunho de exemplo: a arte do Badge da unit-1 (8.7) e um áudio, que o campo
+ * da arte do Badge (`mediaKinds: ["image"]`) não oferece.
+ */
+const MOCK_DRAFT_MEDIA: Record<string, MockMediaEntry> = {
+  'test-person': { kind: 'image', source: 'bundled' },
+  'badge-campus-explorer': { kind: 'image', source: 'bundled' },
+  'test-audio': { kind: 'audio', source: 'bundled' },
+};
 
 function initialDrafts(): MockDraftUnit[] {
   const stage = (
@@ -4057,6 +4072,8 @@ function initialDrafts(): MockDraftUnit[] {
       updatedBy: 'import',
       updatedAt: MOCK_DRAFT_AT,
       catalog: structuredClone(MOCK_DRAFT_MEDIA),
+      usefulExpressions: structuredClone(mockUnit1Content.usefulExpressions),
+      badges: structuredClone(mockUnit1Content.badges),
       stages: [
         {
           ...stage('stage-1', 'Meet & Greet', [
@@ -4263,7 +4280,8 @@ function unitJson(unit: MockDraftUnit) {
     schemaVersion: 1,
     title: unit.title,
     stages: unit.stages.map((stage) => stage.stageKey),
-    usefulExpressions: [],
+    usefulExpressions: structuredClone(unit.usefulExpressions),
+    badges: structuredClone(unit.badges),
   };
 }
 
@@ -4305,6 +4323,42 @@ function draftProblems(unit: MockDraftUnit): components['schemas']['ContentProbl
       message: 'A Unidade precisa de pelo menos um Estágio.',
     });
   }
+  // As regras dos Badges (8.7), como o `checkBadges` da API: o Estágio da regra fora de `stages` e
+  // mais de um Badge de concluir a Unidade (a pendência em cada `rule` repetida).
+  const unitFile = `units/${unit.unitKey}/unit.json`;
+  const stageKeys = new Set(unit.stages.map((stage) => stage.stageKey));
+  const rules = unit.badges.map((badge) =>
+    badge && typeof badge === 'object' ? ((badge as Record<string, unknown>).rule as Record<string, unknown>) : null,
+  );
+  const badgeKeyAt = (index: number) => {
+    const badge = unit.badges[index] as Record<string, unknown> | null;
+    return typeof badge?.badgeKey === 'string' ? badge.badgeKey : unit.unitKey;
+  };
+  rules.forEach((rule, index) => {
+    const stageKey = rule && typeof rule === 'object' ? rule.stageKey : undefined;
+    if (typeof stageKey === 'string' && !stageKeys.has(stageKey)) {
+      problems.push({
+        file: unitFile,
+        pointer: `/badges/${index}/rule/stageKey`,
+        key: stageKey,
+        rule: 'BADGE_STAGE_NOT_FOUND',
+        message: `O Estágio ${stageKey} da regra do Badge não está em stages da Unidade.`,
+      });
+    }
+  });
+  const unitCompleted = rules.flatMap((rule, index) => (rule?.type === 'UNIT_COMPLETED' ? [index] : []));
+  if (unitCompleted.length > 1) {
+    for (const index of unitCompleted) {
+      problems.push({
+        file: unitFile,
+        pointer: `/badges/${index}/rule`,
+        key: badgeKeyAt(index),
+        rule: 'DUPLICATE_BADGE_RULE',
+        message: `A Unidade tem ${unitCompleted.length} Badges UNIT_COMPLETED; ela concede no máximo um.`,
+      });
+    }
+  }
+  problems.push(...unitContentProblems(unit));
   for (const stage of unit.stages) {
     if (stage.activities.length === 0) {
       problems.push({
@@ -4339,6 +4393,129 @@ function draftProblems(unit: MockDraftUnit): components['schemas']['ContentProbl
           });
         }
       });
+    });
+  }
+  return problems;
+}
+
+/** Os campos obrigatórios de cada item das listas da Unidade (`$defs` do `unit.schema.json`). */
+const MOCK_UNIT_LIST_REQUIRED = {
+  usefulExpressions: { key: 'expressionKey', required: ['expressionKey', 'term', 'meaning', 'examples'] },
+  badges: { key: 'badgeKey', required: ['badgeKey', 'name', 'mediaKey', 'criteria', 'rule'] },
+} as const;
+
+/** Os `type` da regra do Badge (os ramos do `oneOf` de `badgeRule`). */
+const MOCK_BADGE_RULE_TYPES = new Set([
+  'UNIT_COMPLETED',
+  'STAGE_COMPLETED',
+  'STAGE_WITHOUT_FIRST_TRY_ERROR',
+  'FIRST_TRY_CORRECT_COUNT',
+  'SPEECH_ANSWERED_COUNT',
+  'EXTRA_HELP_COUNT',
+]);
+
+const asRecord = (value: unknown): Record<string, unknown> | null =>
+  value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+
+/**
+ * As pendências das Expressões Úteis e dos Badges (8.7) que o mock simula, como o `ContentValidator`
+ * da API: campo obrigatório faltando (`SCHEMA_VIOLATION` no item), chave repetida na lista
+ * (`DUPLICATE_KEY` em cada uma), regra de tipo desconhecido (`SCHEMA_VIOLATION` na `rule`), arte fora
+ * do catálogo (`MEDIA_NOT_FOUND`) ou que não é imagem (`MEDIA_NOT_IMAGE`), e o `[[texto|chave]]` de
+ * Atividade com chave fora das Expressões Úteis (`INVALID_MARKUP`, a mensagem do `MarkupChecker`).
+ */
+function unitContentProblems(unit: MockDraftUnit): components['schemas']['ContentProblem'][] {
+  const problems: components['schemas']['ContentProblem'][] = [];
+  const file = `units/${unit.unitKey}/unit.json`;
+  for (const part of ['usefulExpressions', 'badges'] as const) {
+    const { key, required } = MOCK_UNIT_LIST_REQUIRED[part];
+    const positions = new Map<string, number[]>();
+    unit[part].forEach((item, index) => {
+      const entry = asRecord(item);
+      const missing = required.filter((name) => entry?.[name] === undefined);
+      const itemKey = typeof entry?.[key] === 'string' ? (entry[key] as string) : unit.unitKey;
+      if (missing.length) {
+        problems.push({
+          file,
+          pointer: `/${part}/${index}`,
+          key: itemKey,
+          rule: 'SCHEMA_VIOLATION',
+          message: `Falta o campo obrigatório ${missing.map((name) => `"${name}"`).join(', ')}.`,
+        });
+      }
+      if (typeof entry?.[key] === 'string') positions.set(itemKey, [...(positions.get(itemKey) ?? []), index]);
+      if (part !== 'badges' || !entry) return;
+      const rule = asRecord(entry.rule);
+      if (entry.rule !== undefined && (typeof rule?.type !== 'string' || !MOCK_BADGE_RULE_TYPES.has(rule.type))) {
+        problems.push({
+          file,
+          pointer: `/badges/${index}/rule`,
+          key: itemKey,
+          rule: 'SCHEMA_VIOLATION',
+          message: `A regra do Badge tem o tipo desconhecido ${String(rule?.type)}.`,
+        });
+      }
+      if (typeof entry.mediaKey === 'string') {
+        const media = unit.catalog[entry.mediaKey];
+        if (!media) {
+          problems.push({
+            file,
+            pointer: `/badges/${index}/mediaKey`,
+            key: entry.mediaKey,
+            rule: 'MEDIA_NOT_FOUND',
+            message: `O mediaKey ${entry.mediaKey} não existe em content/media.json.`,
+          });
+        } else if (media.kind !== 'image') {
+          problems.push({
+            file,
+            pointer: `/badges/${index}/mediaKey`,
+            key: entry.mediaKey,
+            rule: 'MEDIA_NOT_IMAGE',
+            message: 'A arte do Badge precisa ser kind image.',
+          });
+        }
+      }
+    });
+    for (const [itemKey, indexes] of positions) {
+      if (indexes.length < 2) continue;
+      for (const index of indexes) {
+        problems.push({
+          file,
+          pointer: `/${part}/${index}/${key}`,
+          key: itemKey,
+          rule: 'DUPLICATE_KEY',
+          message: `O ${key} ${itemKey} se repete na mesma lista; ele precisa ser único.`,
+        });
+      }
+    }
+  }
+  const expressionKeys = new Set(
+    unit.usefulExpressions.flatMap((item) => {
+      const key = asRecord(item)?.expressionKey;
+      return typeof key === 'string' ? [key] : [];
+    }),
+  );
+  for (const stage of unit.stages) {
+    const stageFile = `units/${unit.unitKey}/stages/${stage.stageKey}.json`;
+    stage.activities.forEach((activity, index) => {
+      const walk = (value: unknown, pointer: string) => {
+        if (typeof value === 'string') {
+          for (const match of value.matchAll(/\[\[([^|\]]+)\|([^\]]+)\]\]/g)) {
+            if (expressionKeys.has(match[2]!)) continue;
+            problems.push({
+              file: stageFile,
+              pointer,
+              key: activity.activityKey,
+              rule: 'INVALID_MARKUP',
+              message: `O expressionKey ${match[2]} de ${match[0]} não existe em usefulExpressions da Unidade.`,
+            });
+          }
+        } else if (Array.isArray(value)) value.forEach((entry, at) => walk(entry, `${pointer}/${at}`));
+        else if (value && typeof value === 'object') {
+          for (const [name, entry] of Object.entries(value)) walk(entry, `${pointer}/${name}`);
+        }
+      };
+      walk(activity.json, `/activities/${index}`);
     });
   }
   return problems;
@@ -4407,6 +4584,8 @@ async function mockCreateDraft(request: Request) {
     updatedAt: new Date().toISOString(),
     stages: [],
     catalog: {},
+    usefulExpressions: [],
+    badges: [],
   };
   mockDrafts.push(unit);
   return { data: draftView(unit) };
@@ -4580,6 +4759,8 @@ function draftKeysInUse(): Set<string> {
   for (const unit of mockDrafts) {
     keys.add(unit.unitKey);
     for (const mediaKey of Object.keys(unit.catalog)) keys.add(mediaKey);
+    walk(unit.usefulExpressions);
+    walk(unit.badges);
     for (const stage of unit.stages) {
       keys.add(stage.stageKey);
       for (const activity of stage.activities) walk(activity.json);
@@ -4610,6 +4791,60 @@ async function mockSaveDraftActivity(request: Request) {
   });
   const stage = unit.stages.find((entry) => entry.activities.includes(activity))!;
   return { data: { activity: activityView(stage, activity), problems: draftProblems(unit) } };
+}
+
+/**
+ * `PUT .../drafts/{unitKey}/unit-content` (8.7): `{revision, usefulExpressions, badges}`, as duas listas
+ * obrigatórias (sem uma, ou que não é lista, `400`); revisão velha, `409 DRAFT_CONFLICT`. Grava as duas
+ * listas inteiras, sobe a revisão da Unidade e responde `{unit, problems}`.
+ */
+async function mockSaveDraftUnitContent(request: Request) {
+  const author = draftsStaff(request);
+  const unit = draftUnitOf(request);
+  const body = await draftBody(request);
+  const revision = draftRevision(body.revision);
+  if (!Array.isArray(body.usefulExpressions) || !Array.isArray(body.badges)) {
+    throw new MockProblem(400, 'VALIDATION_FAILED');
+  }
+  if (revision !== unit.revision) throw new MockProblem(409, 'DRAFT_CONFLICT');
+  Object.assign(unit, {
+    usefulExpressions: structuredClone(body.usefulExpressions),
+    badges: structuredClone(body.badges),
+    revision: unit.revision + 1,
+    updatedBy: author,
+    updatedAt: new Date().toISOString(),
+  });
+  return {
+    data: {
+      unit: {
+        unitKey: unit.unitKey,
+        unit: unitJson(unit),
+        revision: unit.revision,
+        updatedBy: unit.updatedBy,
+        updatedAt: unit.updatedAt,
+      },
+      problems: draftProblems(unit),
+    },
+  };
+}
+
+/** Troca as Expressões Úteis e os Badges gravados da Unidade, sem subir a revisão (testes da 8.7b). */
+export function seedMockDraftUnitContent(
+  unitKey: string,
+  content: { usefulExpressions?: readonly unknown[]; badges?: readonly unknown[] },
+) {
+  const unit = mockDrafts.find((entry) => entry.unitKey === unitKey);
+  if (!unit) return;
+  if (content.usefulExpressions) unit.usefulExpressions = structuredClone([...content.usefulExpressions]);
+  if (content.badges) unit.badges = structuredClone([...content.badges]);
+}
+
+/** O que a unit-1 do mock tem gravado em Expressões Úteis e Badges (testes da 8.7b). */
+export function mockDraftUnitContent(unitKey: string): { usefulExpressions: unknown[]; badges: unknown[] } | undefined {
+  const unit = mockDrafts.find((entry) => entry.unitKey === unitKey);
+  return unit
+    ? { usefulExpressions: structuredClone(unit.usefulExpressions), badges: structuredClone(unit.badges) }
+    : undefined;
 }
 
 /** O destino das imagens do mock (8.6): `null` grava; o código força o 503 (`forceMockMediaStorage`). */
@@ -4986,6 +5221,10 @@ export const mockRoutes: MockRoutes = {
   },
   '/api/v1/admin/content/drafts/{unitKey}/media': {
     post: mockUploadDraftImage,
+  },
+  // As Expressões Úteis e os Badges da Unidade (8.7).
+  '/api/v1/admin/content/drafts/{unitKey}/unit-content': {
+    put: mockSaveDraftUnitContent,
   },
   '/api/v1/admin/content/schema': {
     get: (request) => {

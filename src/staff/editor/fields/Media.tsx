@@ -22,7 +22,8 @@ import {
 } from '../../contentDrafts';
 import { panelErrorFor } from '../../errors';
 import { fieldTestId, useEditor, type FieldProps } from '../context';
-import { fieldId, propertiesOf } from '../schema';
+import { fieldId, propertiesOf, type SchemaNode } from '../schema';
+import { warnUnknownAnnotation } from '../tolerance';
 import { FilePicker, type PickedFile } from './FilePicker';
 import { missingKeyLabel } from './KeyRef';
 import { fieldStyles } from './styles';
@@ -53,6 +54,26 @@ export const MEDIA_SOURCE_LABELS: Readonly<Record<string, string>> = { bundled: 
 export const mediaOptionLabel = (mediaKey: string, entry: MediaEntry | undefined) =>
   entry ? `${mediaKey}, ${MEDIA_SOURCE_LABELS[entry.source] ?? entry.source}` : missingKeyLabel(mediaKey);
 
+/** O nome pt-BR de cada `kind` do catálogo (8.7). */
+export const MEDIA_KIND_NAMES: Readonly<Record<string, string>> = { image: 'imagem', video: 'vídeo', audio: 'áudio' };
+/** O valor gravado de um `kind` fora do `mediaKinds` (a arte do Badge que não é imagem). [ASSUMPTION: copy] */
+export const mediaKindError = (kinds: readonly string[]) =>
+  `Esta mídia não serve aqui. Escolha ${kinds.map((kind) => MEDIA_KIND_NAMES[kind] ?? kind).join(' ou ')}.`;
+
+/**
+ * Os `kind` que o campo aceita (`mediaKinds`, 8.7), ou `null` sem filtro. Malformado (não lista de
+ * textos, ou vazia) vale sem filtro, com um aviso no Sentry.
+ */
+export function mediaKindsOf(node: SchemaNode): readonly string[] | null {
+  const kinds: unknown = node.annotation.mediaKinds;
+  if (kinds === undefined) return null;
+  if (Array.isArray(kinds) && kinds.length > 0 && kinds.every((kind) => typeof kind === 'string' && kind)) {
+    return kinds as string[];
+  }
+  warnUnknownAnnotation('mediaKinds', JSON.stringify(kinds) ?? typeof kinds);
+  return null;
+}
+
 /** O lado da miniatura das opções, em dp. */
 const THUMB = 64;
 
@@ -77,10 +98,18 @@ const isBlank = (value: unknown) => value === undefined || (typeof value === 'st
 export function MediaField({ node, value, onChange, pointer, label, required, enclosing, setSibling }: FieldProps) {
   const env = useEditor();
   const catalog = env.mediaCatalog;
-  const keys = Object.keys(catalog).sort();
+  // Com `mediaKinds` (a arte do Badge, 8.7), só as entradas desses `kind`.
+  const kinds = mediaKindsOf(node);
+  const keys = Object.keys(catalog)
+    .filter((key) => !kinds || kinds.includes(catalog[key]!.kind))
+    .sort();
   const selected = typeof value === 'string' && value ? value : undefined;
-  // A chave gravada que saiu do catálogo continua à vista (e escolhida), marcada.
+  // A chave gravada que saiu do catálogo continua à vista (e escolhida), marcada; a de outro `kind`
+  // também, com o erro no campo.
   if (selected && !keys.includes(selected)) keys.push(selected);
+  const wrongKind = selected && kinds && catalog[selected] && !kinds.includes(catalog[selected].kind) ? kinds : null;
+  // O envio só manda imagem: sem `image` em `mediaKinds`, não há ENVIAR IMAGEM.
+  const canUpload = !kinds || kinds.includes('image');
   const testID = fieldTestId(pointer);
   const [open, setOpen] = useState(false);
   const [uploaded, setUploaded] = useState<string | null>(null);
@@ -145,12 +174,17 @@ export function MediaField({ node, value, onChange, pointer, label, required, en
           })}
         </View>
       </RemoteMediaProvider>
+      {wrongKind ? (
+        <Text style={fieldStyles.error} accessibilityRole="alert" testID={`${testID}-error`}>
+          {mediaKindError(wrongKind)}
+        </Text>
+      ) : null}
       {uploaded ? (
         <Text style={fieldStyles.muted} accessibilityRole="alert" testID={`${testID}-uploaded`}>
           {mediaUploaded(uploaded)}
         </Text>
       ) : null}
-      {open ? (
+      {!canUpload ? null : open ? (
         <UploadForm testID={`${testID}-upload`} onDone={done} onCancel={() => setOpen(false)} />
       ) : (
         <View style={fieldStyles.actions}>

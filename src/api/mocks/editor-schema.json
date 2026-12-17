@@ -3026,6 +3026,11 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/usefulExpression"
+          },
+          "x-fluveny-editor": {
+            "label": "Expressões Úteis",
+            "order": 1,
+            "help": "As expressões que o aluno consulta na Unidade. Um texto aponta para uma delas com [[texto|chave]]."
           }
         },
         "badges": {
@@ -3033,6 +3038,11 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/badge"
+          },
+          "x-fluveny-editor": {
+            "label": "Badges",
+            "order": 2,
+            "help": "O catálogo de Badges da Unidade, com no máximo um de concluir a Unidade. Um Badge que sai do catálogo continua no perfil de quem já ganhou."
           }
         }
       },
@@ -3050,24 +3060,63 @@
           ],
           "properties": {
             "badgeKey": {
-              "$ref": "key.schema.json"
+              "$ref": "key.schema.json",
+              "x-fluveny-editor": {
+                "label": "Chave do Badge",
+                "order": 1,
+                "widget": "generatedKey"
+              }
             },
             "name": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 60
+              "maxLength": 60,
+              "x-fluveny-editor": {
+                "label": "Nome",
+                "order": 2,
+                "help": "O nome do Badge, em inglês, que o aluno vê."
+              }
             },
             "mediaKey": {
-              "$ref": "key.schema.json"
+              "$ref": "key.schema.json",
+              "x-fluveny-editor": {
+                "label": "Arte",
+                "order": 3,
+                "help": "A imagem do Badge, do catálogo de mídia: uma que vem no App ou uma enviada pelo Painel.",
+                "widget": "media",
+                "mediaKinds": [
+                  "image"
+                ]
+              }
             },
             "criteria": {
               "description": "O critério, como o Aluno lê (\"Finish every stage of Unit 1.\").",
               "type": "string",
               "minLength": 1,
-              "maxLength": 200
+              "maxLength": 200,
+              "x-fluveny-editor": {
+                "label": "Critério",
+                "order": 4,
+                "help": "Como ganhar o Badge, em inglês, do jeito que o aluno lê (\"Finish every stage of Unit 1.\").",
+                "widget": "textarea"
+              }
             },
             "rule": {
-              "$ref": "#/$defs/badgeRule"
+              "$ref": "#/$defs/badgeRule",
+              "x-fluveny-editor": {
+                "label": "Regra",
+                "order": 5,
+                "help": "O que concede o Badge. Trocar o tipo descarta os campos do tipo anterior.",
+                "widget": "ruleByType",
+                "typeLabels": {
+                  "UNIT_COMPLETED": "Concluir a Unidade",
+                  "STAGE_COMPLETED": "Concluir um Estágio",
+                  "STAGE_WITHOUT_FIRST_TRY_ERROR": "Estágio sem erro na primeira tentativa",
+                  "FIRST_TRY_CORRECT_COUNT": "Acertos de primeira",
+                  "SPEECH_ANSWERED_COUNT": "Falas respondidas",
+                  "EXTRA_HELP_COUNT": "Usos do Extra Help"
+                }
+              }
             }
           }
         },
@@ -3097,7 +3146,12 @@
           ],
           "properties": {
             "type": {
-              "const": "UNIT_COMPLETED"
+              "const": "UNIT_COMPLETED",
+              "x-fluveny-editor": {
+                "label": "Tipo da regra",
+                "order": 1,
+                "widget": "hidden"
+              }
             }
           }
         },
@@ -3111,10 +3165,21 @@
           ],
           "properties": {
             "type": {
-              "const": "STAGE_COMPLETED"
+              "const": "STAGE_COMPLETED",
+              "x-fluveny-editor": {
+                "label": "Tipo da regra",
+                "order": 1,
+                "widget": "hidden"
+              }
             },
             "stageKey": {
-              "$ref": "key.schema.json"
+              "$ref": "key.schema.json",
+              "x-fluveny-editor": {
+                "label": "Estágio",
+                "order": 2,
+                "help": "O Estágio que o aluno precisa concluir.",
+                "widget": "stageRef"
+              }
             }
           }
         },
@@ -3127,10 +3192,21 @@
           ],
           "properties": {
             "type": {
-              "const": "STAGE_WITHOUT_FIRST_TRY_ERROR"
+              "const": "STAGE_WITHOUT_FIRST_TRY_ERROR",
+              "x-fluveny-editor": {
+                "label": "Tipo da regra",
+                "order": 1,
+                "widget": "hidden"
+              }
             },
             "stageKey": {
-              "$ref": "key.schema.json"
+              "$ref": "key.schema.json",
+              "x-fluveny-editor": {
+                "label": "Estágio",
+                "order": 2,
+                "help": "Opcional: só este Estágio. Sem ele, vale qualquer Estágio da Unidade.",
+                "widget": "stageRef"
+              }
             }
           }
         },
@@ -3148,12 +3224,27 @@
                 "FIRST_TRY_CORRECT_COUNT",
                 "SPEECH_ANSWERED_COUNT",
                 "EXTRA_HELP_COUNT"
-              ]
+              ],
+              "x-fluveny-editor": {
+                "label": "Tipo da regra",
+                "order": 1,
+                "widget": "hidden",
+                "enumLabels": {
+                  "FIRST_TRY_CORRECT_COUNT": "Acertos de primeira",
+                  "SPEECH_ANSWERED_COUNT": "Falas respondidas",
+                  "EXTRA_HELP_COUNT": "Usos do Extra Help"
+                }
+              }
             },
             "n": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 1000
+              "maximum": 1000,
+              "x-fluveny-editor": {
+                "label": "Quantidade",
+                "order": 2,
+                "help": "Quantas vezes, de 1 a 1000, contando só as primeiras tentativas."
+              }
             }
           }
         },
@@ -3169,18 +3260,40 @@
           ],
           "properties": {
             "expressionKey": {
-              "$ref": "key.schema.json"
+              "$ref": "key.schema.json",
+              "x-fluveny-editor": {
+                "label": "Chave da expressão",
+                "order": 1,
+                "widget": "generatedKey"
+              }
             },
             "term": {
-              "$ref": "text.schema.json"
+              "$ref": "text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Termo",
+                "order": 2,
+                "help": "A expressão, em inglês."
+              }
             },
             "meaning": {
-              "$ref": "text.schema.json"
+              "$ref": "text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Significado",
+                "order": 3,
+                "help": "O que a expressão quer dizer, em inglês.",
+                "widget": "textarea"
+              }
             },
             "examples": {
               "type": "array",
               "items": {
                 "$ref": "text.schema.json"
+              },
+              "x-fluveny-editor": {
+                "label": "Exemplos",
+                "order": 4,
+                "help": "Frases de exemplo, em inglês.",
+                "itemWidget": "textarea"
               }
             }
           }
@@ -3216,8 +3329,14 @@
     "list",
     "media",
     "object",
+    "ruleByType",
+    "stageRef",
     "swipeItemRef",
     "textarea",
     "variableName"
+  ],
+  "unitEditor": [
+    "usefulExpressions",
+    "badges"
   ]
 }

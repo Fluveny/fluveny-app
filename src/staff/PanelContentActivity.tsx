@@ -18,6 +18,7 @@ import {
   plainText,
   refreshDrafts,
   saveActivity,
+  stageOptionsOf,
   stageTitle,
   storeSavedActivity,
   storeUploadedImage,
@@ -38,9 +39,9 @@ import {
   isObject,
   jsonEqual,
   pointerLabel,
-  type ActivityProblem,
   type SchemaFiles,
 } from './editor/schema';
+import { editorLayout, Problems } from './EditorProblems';
 import { panelErrorFor } from './errors';
 import { useLeaveGuard, useUnsavedChanges } from './leaveGuard';
 import {
@@ -51,7 +52,7 @@ import {
   useMounted,
   writeFailure,
 } from './PanelContentDrafts';
-import { NO_PROBLEMS, PROBLEMS_TITLE, problemsCount, RELOAD_LABEL, stageHeading } from './PanelContentUnit';
+import { RELOAD_LABEL, stageHeading } from './PanelContentUnit';
 import { LOADING_LABEL, PanelShell, RETRY_LABEL } from './PanelShell';
 import { PANEL_ROOT } from './paths';
 
@@ -72,9 +73,6 @@ export const activityHeading = (activity: ActivityDraft) =>
 /** O rótulo da Atividade na árvore lateral. */
 export const treeLine = (activity: ActivityDraft) =>
   [activityTypeLabel(activity.type), activityTitle(activity) || activity.activityKey].join(' · ');
-/** O texto de uma pendência no leitor de tela: a mensagem e o campo (rótulo pt-BR) para onde ela leva. */
-export const problemLinkLabel = (problem: ActivityProblem, field: string | null) =>
-  `${problem.message} Ir para ${field ? `o campo ${field}` : 'o topo do formulário'}.`;
 export const SAVE_INVALID = 'Corrija os campos marcados.';
 export const RELOAD_FAILED = 'Não foi possível recarregar a Atividade.';
 
@@ -312,6 +310,7 @@ function ActivityEditor({
     void refreshDrafts(client);
   }, [client, unitKey]);
   const swipeItems = useMemo(() => swipeItemsOf(draft), [draft]);
+  const stages = useMemo(() => stageOptionsOf(draft), [draft]);
   const dirty = editable && (!jsonEqual(value, saved) || invalid.size > 0);
   useUnsavedChanges(dirty);
 
@@ -360,15 +359,15 @@ function ActivityEditor({
 
   return (
     <>
-      <View style={local.header}>
-        <Text style={local.heading} accessibilityRole="header" testID="content-activity-title">
+      <View style={editorLayout.header}>
+        <Text style={editorLayout.heading} accessibilityRole="header" testID="content-activity-title">
           {activityHeading(activity)}
         </Text>
         <Text style={listStyles.key}>
           {`${stageHeading(located.stagePosition + 1, stageTitle(stage))} · ${activity.activityKey}`}
         </Text>
       </View>
-      <View style={local.toolbar}>
+      <View style={editorLayout.toolbar}>
         <Button label={BACK_TO_UNIT_LABEL} variant="ghost" small onPress={onBack} testID="content-activity-back" />
         {editable ? (
           <Button label={SAVE_LABEL} small busy={saving} onPress={() => void save()} testID="content-activity-save" />
@@ -388,9 +387,9 @@ function ActivityEditor({
           {failure === SAVE_INVALID_CODE ? SAVE_INVALID : panelErrorFor(failure)}
         </Text>
       ) : null}
-      <View style={local.columns}>
+      <View style={editorLayout.columns}>
         <ActivityTree unitKey={unitKey} draft={draft} current={activity.activityKey} />
-        <View style={local.form}>
+        <View style={editorLayout.form}>
           {editable ? (
             <EditorBoundary fallback={null} onError={() => setBroken(true)}>
               <ActivityForm
@@ -407,6 +406,7 @@ function ActivityEditor({
                 uploadImage={upload}
                 reloadDraft={reloadDraft}
                 swipeItems={swipeItems}
+                stages={stages}
                 busy={saving}
                 locked={locked}
                 fields={fields}
@@ -430,8 +430,10 @@ function ActivityEditor({
         </View>
         <Problems
           problems={problems}
-          onOpen={editable ? (pointer) => focusField(fields, pointer) : undefined}
+          onOpen={editable ? (problem) => focusField(fields, problem.pointer) : undefined}
           labelOf={(pointer) => fieldLabelAt(files, activity.type, pointer)}
+          prefix="content-activity"
+          listLabel={ACTIVITY_PROBLEMS_LABEL}
         />
       </View>
     </>
@@ -474,52 +476,6 @@ function ActivityTree({ unitKey, draft, current }: { unitKey: string; draft: Uni
   );
 }
 
-/** As pendências da Atividade, à direita: cada uma leva o foco ao campo do `pointer`. */
-function Problems({
-  problems,
-  onOpen,
-  labelOf,
-}: {
-  problems: readonly ActivityProblem[];
-  onOpen?: (pointer: string) => void;
-  labelOf: (pointer: string) => string | null;
-}) {
-  return (
-    <View style={local.problems} testID="content-activity-problems">
-      <Text style={local.section} accessibilityRole="header">
-        {PROBLEMS_TITLE}
-      </Text>
-      <Text style={problems.length ? local.count : listStyles.muted} testID="content-activity-problems-count">
-        {problems.length ? problemsCount(problems.length) : NO_PROBLEMS}
-      </Text>
-      <View role="list" aria-label={ACTIVITY_PROBLEMS_LABEL} style={local.problemList}>
-        {problems.map((problem, index) => (
-          <View key={`${problem.pointer}${problem.rule}${index}`} role="listitem" style={local.problem}>
-            {onOpen ? (
-              <Pressable
-                {...focusRingProps()}
-                accessibilityRole="link"
-                accessibilityLabel={problemLinkLabel(problem, labelOf(problem.pointer))}
-                onPress={() => onOpen(problem.pointer)}
-                style={local.problemLink}
-                testID={`content-activity-problem-${index}`}
-              >
-                <Text style={local.problemText}>{problem.message}</Text>
-                {problem.pointer ? <Text style={listStyles.key}>{problem.pointer}</Text> : null}
-              </Pressable>
-            ) : (
-              <>
-                <Text style={listStyles.text}>{problem.message}</Text>
-                {problem.pointer ? <Text style={listStyles.key}>{problem.pointer}</Text> : null}
-              </>
-            )}
-          </View>
-        ))}
-      </View>
-    </View>
-  );
-}
-
 /** A página `/painel/conteudo/<unitKey>/<activityKey>`: o layout do Painel com o formulário da Atividade. */
 export function PanelContentActivity() {
   const { unitKey, activityKey } = useLocalSearchParams<{ unitKey?: string; activityKey?: string }>();
@@ -536,11 +492,6 @@ export function PanelContentActivity() {
 }
 
 const local = StyleSheet.create({
-  header: { gap: spacing[1] },
-  heading: { ...typography.title, color: color.ink },
-  toolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing[3] },
-  section: { ...typography.item, color: color.ink },
-  columns: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: spacing[6] },
   tree: { flexGrow: 1, flexBasis: 220, maxWidth: 300, gap: spacing[3] },
   treeStage: { gap: spacing[1] },
   treeItem: {
@@ -552,30 +503,6 @@ const local = StyleSheet.create({
   treeItemCurrent: { backgroundColor: color.blueLt },
   treeText: { ...typography.body, color: color.ink },
   treeTextCurrent: { ...typography.bodyStrong, color: color.blue },
-  form: {
-    flexGrow: 3,
-    flexBasis: 480,
-    padding: spacing[6],
-    backgroundColor: color.surface,
-    borderWidth: size.border,
-    borderColor: color.line,
-    borderRadius: rounded.md,
-  },
   readOnly: { gap: spacing[4] },
   json: { ...typography.caption, color: color.ink },
-  problems: {
-    flexGrow: 1,
-    flexBasis: 260,
-    gap: spacing[3],
-    padding: spacing[4],
-    backgroundColor: color.surface,
-    borderWidth: size.border,
-    borderColor: color.line,
-    borderRadius: rounded.md,
-  },
-  count: { ...typography.bodyStrong, color: color.redDk },
-  problemList: { gap: spacing[2] },
-  problem: { paddingTop: spacing[2], borderTopWidth: size.border, borderTopColor: color.line },
-  problemLink: { gap: spacing[1], minHeight: size.touchMin, justifyContent: 'center', borderRadius: rounded.sm },
-  problemText: { ...typography.body, color: color.blue, textDecorationLine: 'underline' },
 });
