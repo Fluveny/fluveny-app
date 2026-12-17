@@ -452,3 +452,69 @@ export function putNoContent<P extends PutNoContentPaths>(
   headers.set('Content-Type', 'application/json');
   return request<void>(path, { ...init, method: 'PUT', headers, body: JSON.stringify(body) }, readNothing);
 }
+
+type PutPaths = {
+  [P in keyof paths]: paths[P] extends {
+    put: { requestBody: { content: { 'application/json': unknown } }; responses: { 200: unknown } };
+  }
+    ? P
+    : never;
+}[keyof paths];
+
+/** O `data` do envelope `{data, message?}` da resposta 200 de `PUT path`. */
+export type PutData<P extends PutPaths> =
+  JsonOf<paths[P]['put']['responses'][200]> extends { data: infer D } ? D : never;
+
+/** O corpo JSON de `PUT path` de uma rota que responde 200 com corpo. */
+export type PutAtBody<P extends PutPaths> = paths[P]['put'] extends {
+  requestBody: { content: { 'application/json': infer B } };
+}
+  ? B
+  : never;
+
+/**
+ * `PUT` de uma rota com parâmetros que responde 200 com corpo (o rascunho do
+ * editor de conteúdo, 8.2): `putAt('/api/v1/admin/content/drafts/{unitKey}/unit', { unitKey }, body)`.
+ */
+export function putAt<P extends PutPaths>(
+  path: P,
+  params: PathParams<P>,
+  body: PutAtBody<P>,
+  init?: RequestInit,
+): Promise<PutData<P>> {
+  const headers = new Headers(init?.headers);
+  headers.set('Content-Type', 'application/json');
+  return request<PutData<P>>(fillPath(path, params), { ...init, method: 'PUT', headers, body: JSON.stringify(body) });
+}
+
+type DeletePaths = {
+  [P in keyof paths]: paths[P] extends { delete: { responses: { 200: unknown } } } ? P : never;
+}[keyof paths];
+
+/** O `data` do envelope `{data, message?}` da resposta 200 de `DELETE path`. */
+export type DeleteData<P extends DeletePaths> =
+  JsonOf<paths[P]['delete']['responses'][200]> extends { data: infer D } ? D : never;
+
+/** Os parâmetros de query de `DELETE path`, como o contrato pede. */
+export type DeleteQuery<P extends DeletePaths> = paths[P]['delete'] extends { parameters: { query?: infer Q } }
+  ? Exclude<Q, undefined>
+  : never;
+
+/**
+ * `DELETE` de uma rota com parâmetros e query que responde 200 com corpo (remover
+ * um Estágio do rascunho, 8.2):
+ * `deleteAt('/api/v1/admin/content/drafts/{unitKey}/stages/{stageKey}', { unitKey, stageKey }, { revision: 3 })`.
+ */
+export function deleteAt<P extends DeletePaths>(
+  path: P,
+  params: PathParams<P>,
+  query: DeleteQuery<P>,
+  init?: RequestInit,
+): Promise<DeleteData<P>> {
+  const search = Object.fromEntries(
+    Object.entries(query as Record<string, string | number | boolean | null | undefined>)
+      .filter(([, value]) => value !== undefined && value !== null)
+      .map(([key, value]) => [key, String(value)]),
+  );
+  return request<DeleteData<P>>(withQuery(fillPath(path, params), search), { ...init, method: 'DELETE' });
+}

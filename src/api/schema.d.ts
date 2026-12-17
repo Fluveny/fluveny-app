@@ -38,6 +38,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/content/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description As Unidades com rascunho, pela order, cada uma com o unit.json e a revisão. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED. */
+        get: operations["listUnitDrafts"];
+        put?: never;
+        /** @description Cria a Unidade vazia (stages e usefulExpressions vazios, sem mídia, revisão 1), com o unitKey gerado pelo servidor do título (slug + sufixo curto, nunca reaproveitado). Outra Unidade com a mesma order: 409 UNIT_ORDER_TAKEN. Nada é publicado; problems traz as pendências do rascunho inteiro. Corpo fora do formato, título vazio ou texto com mais de 200 caracteres: 400 VALIDATION_FAILED. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED. */
+        post: operations["createUnitDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/content/drafts/{unitKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description O rascunho inteiro: a Unidade, os Estágios na ordem de unit.stages e as Atividades na ordem de cada Estágio, cada parte com revision, updatedBy e updatedAt; a mídia referenciada; e as pendências de validação (problems), as mesmas da publicação. Unidade sem rascunho: 404 DRAFT_NOT_FOUND. Chave fora do formato: 400 INVALID_ID. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED. */
+        get: operations["getUnitDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/content/drafts/{unitKey}/activities/{activityKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Grava a Atividade se revision é a gravada; a revisão sobe 1 e o autor é o da sessão. Conteúdo incompleto é gravado, e problems traz as pendências do rascunho inteiro. Nada é publicado. Revisão velha: 409 DRAFT_CONFLICT, com a Atividade atual em current. activityKey diferente do caminho: 422 ACTIVITY_KEY_MISMATCH; type diferente do gravado: 422 ACTIVITY_TYPE_CHANGED. Atividade inexistente: 404 ACTIVITY_NOT_FOUND; Unidade sem rascunho: 404 DRAFT_NOT_FOUND. Corpo fora do formato: 400 VALIDATION_FAILED. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED. */
+        put: operations["saveActivityDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/content/drafts/{unitKey}/stage-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Troca a ordem de unit.stages se revision é a da Unidade; a revisão sobe 1. A lista precisa ser uma permutação exata dos Estágios: senão, 422 STAGE_ORDER_MISMATCH. Revisão velha: 409 DRAFT_CONFLICT, com a Unidade atual em current. Unidade sem rascunho: 404 DRAFT_NOT_FOUND. Nada é publicado; problems traz as pendências do rascunho inteiro. Corpo fora do formato (sem revision ou sem stages): 400 VALIDATION_FAILED. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED. */
+        put: operations["reorderStageDrafts"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/content/drafts/{unitKey}/stages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Cria o Estágio vazio (activities vazio, que aparece em problems) no fim de unit.stages, com o stageKey gerado pelo servidor do título (slug + sufixo curto; nunca uma chave do rascunho ou de uma versão da Unidade). Não pede a revisão da Unidade; ela sobe 1 e volta em unitRevision. Unidade sem rascunho: 404 DRAFT_NOT_FOUND. Nada é publicado; problems traz as pendências do rascunho inteiro. Corpo fora do formato, título vazio ou texto com mais de 200 caracteres: 400 VALIDATION_FAILED. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED. */
+        post: operations["addStageDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/content/drafts/{unitKey}/stages/{stageKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Troca o título e a frase de conclusão (completion; ausente mantém a gravada, vazia tira a frase) do Estágio se revision é a do Estágio; a revisão sobe 1, stageKey e Atividades não mudam. Revisão velha: 409 DRAFT_CONFLICT, com o Estágio atual em current. Estágio inexistente: 404 STAGE_NOT_FOUND. Nada é publicado; problems traz as pendências do rascunho inteiro. Corpo fora do formato, título vazio ou texto com mais de 200 caracteres: 400 VALIDATION_FAILED. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED. */
+        put: operations["saveStageDraft"];
+        post?: never;
+        /** @description Remove o Estágio, se revision é a do Estágio, com as Atividades dele, e o tira de unit.stages, numa transação; a revisão da Unidade sobe 1. removedActivities diz quantas Atividades saíram. Revisão velha: 409 DRAFT_CONFLICT, com o Estágio atual em current, e nada é removido. Estágio inexistente: 404 STAGE_NOT_FOUND. Sem revision: 400 VALIDATION_FAILED. Nada é publicado; problems traz as pendências do rascunho inteiro. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED. */
+        delete: operations["removeStageDraft"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/content/drafts/{unitKey}/unit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Troca o título e a order da Unidade se revision é a da Unidade; a revisão sobe 1 e o unitKey não muda. Revisão velha: 409 DRAFT_CONFLICT, com a Unidade atual em current. Outra Unidade com a mesma order: 409 UNIT_ORDER_TAKEN. Unidade sem rascunho: 404 DRAFT_NOT_FOUND. Nada é publicado; problems traz as pendências do rascunho inteiro. Corpo fora do formato, título vazio ou texto com mais de 200 caracteres: 400 VALIDATION_FAILED. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED. */
+        put: operations["saveUnitDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/content/units/{unitKey}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Grava o pacote {unit, stages, media} como rascunho da Unidade, só se ela ainda não tem um: 201 com created true; com rascunho, 200 com created false, sem validar o pacote, e nada muda. Sem rascunho, valida com as regras da publicação: 422 INVALID_CONTENT (com errors) ou UNIT_KEY_MISMATCH, e nada é gravado. Com o editor desligado (produção), 404 DRAFTS_DISABLED depois da autenticação. */
+        post: operations["importUnitDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/content/units/{unitKey}/versions": {
         parameters: {
             query?: never;
@@ -808,6 +946,28 @@ export interface components {
         Activity: {
             type: string;
         } & (components["schemas"]["ChoiceActivity"] | components["schemas"]["DialogueActivity"] | components["schemas"]["CardsActivity"] | components["schemas"]["ExpressionActivity"] | components["schemas"]["SpeechActivity"] | components["schemas"]["MatchActivity"] | components["schemas"]["GapsActivity"] | components["schemas"]["FreeActivity"] | components["schemas"]["GrammarActivity"] | components["schemas"]["AvatarActivity"] | components["schemas"]["ReadingActivity"] | components["schemas"]["SwipeActivity"] | components["schemas"]["BuildActivity"] | components["schemas"]["VennActivity"]);
+        ActivityDraft: {
+            /** @description A Atividade inteira, com os campos x-fluveny-secret. */
+            activity: unknown;
+            activityKey: string;
+            /** Format: int64 */
+            revision: number;
+            type: string;
+            /** Format: date-time */
+            updatedAt: string;
+            updatedBy: string;
+        };
+        ActivityDraftSaved: {
+            activity: components["schemas"]["ActivityDraft"];
+            /** @description As pendências do rascunho inteiro depois da gravação. */
+            problems: components["schemas"]["ContentProblem"][];
+        };
+        ActivityDraftWrite: {
+            /** @description A Atividade inteira, no formato do JSON Schema. */
+            activity: unknown;
+            /** Format: int64 */
+            revision: number;
+        };
         ActivityStudentView: {
             type: string;
         } & (components["schemas"]["ChoiceActivityStudentView"] | components["schemas"]["DialogueActivityStudentView"] | components["schemas"]["CardsActivityStudentView"] | components["schemas"]["ExpressionActivityStudentView"] | components["schemas"]["SpeechActivityStudentView"] | components["schemas"]["MatchActivityStudentView"] | components["schemas"]["GapsActivityStudentView"] | components["schemas"]["FreeActivityStudentView"] | components["schemas"]["GrammarActivityStudentView"] | components["schemas"]["AvatarActivityStudentView"] | components["schemas"]["ReadingActivityStudentView"] | components["schemas"]["SwipeActivityStudentView"] | components["schemas"]["BuildActivityStudentView"] | components["schemas"]["VennActivityStudentView"]);
@@ -818,6 +978,10 @@ export interface components {
         Answer: {
             type: string;
         } & (components["schemas"]["ChoiceAnswer"] | components["schemas"]["SpeechAnswer"] | components["schemas"]["MatchAnswer"] | components["schemas"]["GapsAnswer"] | components["schemas"]["FreeAnswer"] | components["schemas"]["BuildAnswer"] | components["schemas"]["VennAnswer"]);
+        ApiResponseActivityDraftSaved: {
+            data: components["schemas"]["ActivityDraftSaved"];
+            message?: string;
+        };
         ApiResponseAttemptResult: {
             data: components["schemas"]["AttemptResult"];
             message?: string;
@@ -836,6 +1000,10 @@ export interface components {
         };
         ApiResponseListTeamAccount: {
             data: components["schemas"]["TeamAccount"][];
+            message?: string;
+        };
+        ApiResponseListUnitDraftSummary: {
+            data: components["schemas"]["UnitDraftSummary"][];
             message?: string;
         };
         ApiResponseListUnitListItemStudentView: {
@@ -860,6 +1028,14 @@ export interface components {
         };
         ApiResponseStaffProfile: {
             data: components["schemas"]["StaffProfile"];
+            message?: string;
+        };
+        ApiResponseStageDraftRemoved: {
+            data: components["schemas"]["StageDraftRemoved"];
+            message?: string;
+        };
+        ApiResponseStageDraftSaved: {
+            data: components["schemas"]["StageDraftSaved"];
             message?: string;
         };
         ApiResponseStageStudentView: {
@@ -896,6 +1072,14 @@ export interface components {
         };
         ApiResponseTeamAccount: {
             data: components["schemas"]["TeamAccount"];
+            message?: string;
+        };
+        ApiResponseUnitDraft: {
+            data: components["schemas"]["UnitDraft"];
+            message?: string;
+        };
+        ApiResponseUnitDraftImport: {
+            data: components["schemas"]["UnitDraftImport"];
             message?: string;
         };
         ApiResponseUnitStudentView: {
@@ -1207,6 +1391,13 @@ export interface components {
         ContentIndicators: {
             activities: components["schemas"]["ContentActivityIndicators"][];
             unitKey: string;
+        };
+        ContentProblem: {
+            file: string;
+            key?: string;
+            message: string;
+            pointer: string;
+            rule: string;
         };
         /** @description Texto do conteúdo: uma string ou as variantes {he, she, they}. */
         ContentText: string | components["schemas"]["PronounVariants"];
@@ -1775,6 +1966,59 @@ export interface components {
             stageKey: string;
             title: components["schemas"]["ContentText"];
         };
+        StageDraft: {
+            /** @description As Atividades na ordem de stage.activities. */
+            activities: components["schemas"]["ActivityDraft"][];
+            /** Format: int64 */
+            revision: number;
+            /** @description O Estágio sem as Atividades (activities como lista de chaves). */
+            stage: unknown;
+            stageKey: string;
+            /** Format: date-time */
+            updatedAt: string;
+            updatedBy: string;
+        };
+        StageDraftCreate: {
+            /** @description Opcional: a frase do que o aluno aprendeu, no fim do Estágio. */
+            completion?: string;
+            title: string;
+        };
+        StageDraftRemoved: {
+            /** @description As pendências do rascunho inteiro depois da remoção. */
+            problems: components["schemas"]["ContentProblem"][];
+            /**
+             * Format: int64
+             * @description Quantas Atividades saíram junto com o Estágio.
+             */
+            removedActivities: number;
+            /**
+             * Format: int64
+             * @description A revisão da Unidade depois da remoção.
+             */
+            unitRevision: number;
+        };
+        StageDraftSaved: {
+            /** @description As pendências do rascunho inteiro depois da gravação. */
+            problems: components["schemas"]["ContentProblem"][];
+            stage: components["schemas"]["StageDraft"];
+            /**
+             * Format: int64
+             * @description A revisão da Unidade depois da gravação (criar Estágio a sobe).
+             */
+            unitRevision: number;
+        };
+        StageDraftWrite: {
+            /** @description A frase do fim do Estágio; vazia ou ausente tira a frase. */
+            completion?: string;
+            /** Format: int64 */
+            revision: number;
+            title: string;
+        };
+        StageOrderWrite: {
+            /** Format: int64 */
+            revision: number;
+            stages: string[];
+        };
         StageStudentView: {
             activities: components["schemas"]["ActivityStudentView"][];
             /** @description A frase do resumo do fim do Estágio, crua (pode ter placeholders e variantes he/she/they). Só quando o conteúdo tem. */
@@ -2050,6 +2294,47 @@ export interface components {
             unitKey: string;
             usefulExpressions: components["schemas"]["UsefulExpressionContent"][];
         };
+        UnitDraft: {
+            /** @description As entradas do catálogo de mídia que o rascunho referencia, como no pacote de publicação. */
+            media: unknown;
+            /** @description As pendências de validação do rascunho remontado; vazia quando ele pode virar versão. */
+            problems: components["schemas"]["ContentProblem"][];
+            /** Format: int64 */
+            revision: number;
+            /** @description Os Estágios na ordem de unit.stages. */
+            stages: components["schemas"]["StageDraft"][];
+            /** @description O unit.json do rascunho (stages como lista de chaves). */
+            unit: unknown;
+            unitKey: string;
+            /** Format: date-time */
+            updatedAt: string;
+            updatedBy: string;
+        };
+        UnitDraftCreate: {
+            /** Format: int32 */
+            order: number;
+            title: string;
+        };
+        UnitDraftImport: {
+            created: boolean;
+        };
+        UnitDraftSummary: {
+            /** Format: int64 */
+            revision: number;
+            /** @description O unit.json do rascunho (stages como lista de chaves). */
+            unit: unknown;
+            unitKey: string;
+            /** Format: date-time */
+            updatedAt: string;
+            updatedBy: string;
+        };
+        UnitDraftWrite: {
+            /** Format: int32 */
+            order: number;
+            /** Format: int64 */
+            revision: number;
+            title: string;
+        };
         UnitListItemStudentView: {
             comingSoon: boolean;
             /** Format: int32 */
@@ -2310,6 +2595,264 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    listUnitDrafts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseListUnitDraftSummary"];
+                };
+            };
+        };
+    };
+    createUnitDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnitDraftCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseUnitDraft"];
+                };
+            };
+        };
+    };
+    getUnitDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseUnitDraft"];
+                };
+            };
+        };
+    };
+    saveActivityDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitKey: string;
+                activityKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivityDraftWrite"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseActivityDraftSaved"];
+                };
+            };
+        };
+    };
+    reorderStageDrafts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageOrderWrite"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseUnitDraft"];
+                };
+            };
+        };
+    };
+    addStageDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageDraftCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseStageDraftSaved"];
+                };
+            };
+        };
+    };
+    saveStageDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitKey: string;
+                stageKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageDraftWrite"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseStageDraftSaved"];
+                };
+            };
+        };
+    };
+    removeStageDraft: {
+        parameters: {
+            query: {
+                revision: number;
+            };
+            header?: never;
+            path: {
+                unitKey: string;
+                stageKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseStageDraftRemoved"];
+                };
+            };
+        };
+    };
+    saveUnitDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnitDraftWrite"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseUnitDraft"];
+                };
+            };
+        };
+    };
+    importUnitDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnitBundleContent"];
+            };
+        };
+        responses: {
+            /** @description O rascunho já existia; nada mudou */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseUnitDraftImport"];
+                };
+            };
+            /** @description Rascunho gravado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseUnitDraftImport"];
                 };
             };
         };

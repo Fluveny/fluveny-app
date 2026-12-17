@@ -50,6 +50,7 @@ import {
   resetMockStudents,
   seedMockAccount,
   seedMockAccountSetup,
+  forceMockDraftsDisabled,
 } from '../api/mocks/routes';
 import { AppProviders, createQueryClient } from '../AppProviders';
 import { forgetSetupToken } from '../auth/passwordSetup';
@@ -213,6 +214,8 @@ beforeEach(() => {
   forgetCachedSession();
   clearVisitorCache();
   resetMockStudents();
+  // Como em produção: sem a área Conteúdo (8.2), a raiz abre a Prévia. A área tem os testes dela (content-drafts).
+  forceMockDraftsDisabled(true);
   forgetSetupToken();
   screensImport.load = loadScreens;
   forgetLoadedScreens();

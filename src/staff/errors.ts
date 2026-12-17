@@ -20,6 +20,13 @@ export const PANEL_ERRORS: Readonly<Record<string, string>> = {
   ACCESS_DENIED: 'Só o Administrador pode fazer isso.',
   // Prévia (4.4, UX-DR153): a Versão não existe ou não é visível neste ambiente.
   UNIT_VERSION_NOT_FOUND: 'Versão não encontrada.',
+  // Conteúdo (8.2): o rascunho do editor.
+  DRAFT_CONFLICT: 'Outra pessoa mudou esta Unidade enquanto você editava.',
+  UNIT_ORDER_TAKEN: 'Outra Unidade já está nesta posição.',
+  STAGE_ORDER_MISMATCH: 'Os Estágios mudaram enquanto você reordenava. A Unidade foi atualizada.',
+  STAGE_NOT_FOUND: 'Este Estágio não existe mais. A Unidade foi atualizada.',
+  DRAFT_NOT_FOUND: 'Esta Unidade não tem rascunho.',
+  DRAFTS_DISABLED: 'O editor de conteúdo não está ligado neste ambiente.',
 };
 
 export const PANEL_GENERIC_ERROR = 'Algo deu errado do nosso lado. Tente de novo em instantes.';

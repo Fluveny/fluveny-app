@@ -6,6 +6,7 @@ import {
   APP_VERSION_HEADER,
   CLIENT_HEADER,
   appVersion,
+  deleteAt,
   fillPath,
   get,
   onUnauthenticated,
@@ -13,6 +14,7 @@ import {
   post,
   postAccepted,
   postNoContent,
+  putAt,
   request,
   REQUEST_TIMEOUT_MS,
 } from '../client';
@@ -472,5 +474,69 @@ describe('sessão e X-Fluveny-Client (2.1)', () => {
     expect(headers.get('Content-Type')).toBe('application/json');
     global.fetch = respond(401, problem('UNAUTHENTICATED'), 'application/problem+json');
     expect((await caught(patch('/api/v1/students/me', { pronounSet: null }))).status).toBe(401);
+  });
+});
+
+describe('putAt() e deleteAt() (8.2)', () => {
+  it('putAt: PUT com os parâmetros no caminho, corpo em JSON, e devolve o data', async () => {
+    global.fetch = respond(200, JSON.stringify({ data: { unitKey: 'second-day-ab12', revision: 2 } }));
+    const body = { revision: 1, title: 'Second day', order: 2 };
+    await expect(
+      putAt('/api/v1/admin/content/drafts/{unitKey}/unit', { unitKey: 'second-day-ab12' }, body),
+    ).resolves.toEqual({ unitKey: 'second-day-ab12', revision: 2 });
+    const [url, init] = (global.fetch as jest.Mock).mock.calls[0];
+    expect(url).toBe('https://api.exemplo.test/api/v1/admin/content/drafts/second-day-ab12/unit');
+    expect(init.method).toBe('PUT');
+    expect(JSON.parse(init.body)).toEqual(body);
+    expect(new Headers(init.headers).get('Content-Type')).toBe('application/json');
+  });
+
+  it('putAt: 409 vira ApiError com o code', async () => {
+    global.fetch = respond(409, problem('DRAFT_CONFLICT'), 'application/problem+json');
+    const error = await caught(
+      putAt('/api/v1/admin/content/drafts/{unitKey}/stage-order', { unitKey: 'unit-1' }, { revision: 1, stages: [] }),
+    );
+    expect(error.status).toBe(409);
+    expect(error.code).toBe('DRAFT_CONFLICT');
+  });
+
+  it('deleteAt: DELETE com a query, sem corpo, e devolve o data', async () => {
+    const removed = { removedActivities: 3, unitRevision: 5, problems: [] };
+    global.fetch = respond(200, JSON.stringify({ data: removed }));
+    await expect(
+      deleteAt(
+        '/api/v1/admin/content/drafts/{unitKey}/stages/{stageKey}',
+        { unitKey: 'unit-1', stageKey: 'stage 2' },
+        { revision: 4 },
+      ),
+    ).resolves.toEqual(removed);
+    const [url, init] = (global.fetch as jest.Mock).mock.calls[0];
+    expect(url).toBe('https://api.exemplo.test/api/v1/admin/content/drafts/unit-1/stages/stage%202?revision=4');
+    expect(init.method).toBe('DELETE');
+    expect(init.body).toBeUndefined();
+  });
+
+  it('deleteAt: valor ausente na query não vira "undefined"', async () => {
+    global.fetch = respond(200, JSON.stringify({ data: {} }));
+    await deleteAt(
+      '/api/v1/admin/content/drafts/{unitKey}/stages/{stageKey}',
+      { unitKey: 'u', stageKey: 's' },
+      { revision: undefined as unknown as number },
+    );
+    expect((global.fetch as jest.Mock).mock.calls[0][0]).toBe(
+      'https://api.exemplo.test/api/v1/admin/content/drafts/u/stages/s',
+    );
+  });
+
+  it('deleteAt: sem rede, NETWORK_ERROR', async () => {
+    global.fetch = jest.fn().mockRejectedValue(new TypeError('Network request failed'));
+    const error = await caught(
+      deleteAt(
+        '/api/v1/admin/content/drafts/{unitKey}/stages/{stageKey}',
+        { unitKey: 'u', stageKey: 's' },
+        { revision: 1 },
+      ),
+    );
+    expect(error.code).toBe(NETWORK_ERROR);
   });
 });

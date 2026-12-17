@@ -11,6 +11,7 @@ import { focusRingProps } from '../ui/focusRing';
 import { color, layout, rounded, size, spacing, typography } from '../ui/tokens';
 import { useDocumentLang } from '../ui/useDocumentLang';
 import { areaOf, areasFor, canSee, ROLE_LABELS, type PanelArea, type PanelAreaKey } from './areas';
+import { contentAreaVisible, isDraftsDisabled, useDrafts } from './contentDrafts';
 import { panelErrorFor } from './errors';
 import { PANEL_ROOT, PANEL_SIGN_IN } from './paths';
 import { signOutStaff, useStaff, useStaffSessionExpiry, type StaffProfile } from './staff';
@@ -42,6 +43,8 @@ export function PanelShell({
   useDocumentLang('pt-BR');
   useStaffSessionExpiry();
   const staff = useStaff();
+  // A lista de rascunhos diz se a área Conteúdo existe neste ambiente (8.2).
+  const drafts = useDrafts(Boolean(staff.data));
 
   if (staff.data === null) return <Redirect href={PANEL_SIGN_IN} />;
   if (staff.data === undefined) {
@@ -62,8 +65,11 @@ export function PanelShell({
     );
   }
   if (!canSee(staff.data.role, area)) return <Redirect href={PANEL_ROOT} />;
+  const current = areaOf(area);
+  // Produção (editor desligado): a área Conteúdo não existe, e a rota volta à raiz.
+  if (current.needsDrafts && isDraftsDisabled(drafts.error)) return <Redirect href={PANEL_ROOT} />;
   return (
-    <PanelLayout staff={staff.data} current={areaOf(area)} wide={wide}>
+    <PanelLayout staff={staff.data} current={current} wide={wide} drafts={contentAreaVisible(drafts) === true}>
       {children}
     </PanelLayout>
   );
@@ -80,11 +86,14 @@ function PanelLayout({
   staff,
   current,
   wide,
+  drafts,
   children,
 }: {
   staff: StaffProfile;
   current: PanelArea;
   wide: boolean;
+  /** Se a área Conteúdo aparece (o editor está ligado na API). */
+  drafts: boolean;
   children: ReactNode;
 }) {
   return (
@@ -95,7 +104,7 @@ function PanelLayout({
             <Logo width={140} />
           </View>
           <View style={styles.items}>
-            {areasFor(staff.role).map((area) => (
+            {areasFor(staff.role, drafts || current.needsDrafts === true).map((area) => (
               <NavItem key={area.key} area={area} current={area.key === current.key} />
             ))}
           </View>

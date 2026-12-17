@@ -2417,6 +2417,8 @@ export const MOCK_CREATED: ReadonlySet<string> = new Set([
   'POST /api/v1/auth/signup',
   'POST /api/v1/students/me/survey',
   'POST /api/v1/team/accounts',
+  'POST /api/v1/admin/content/drafts',
+  'POST /api/v1/admin/content/drafts/{unitKey}/stages',
 ]);
 
 /** As rotas que respondem `204 No Content` no contrato (as outras sem corpo dão 202), por `MÉTODO caminho`. */
@@ -2539,6 +2541,7 @@ export function resetMockStudents() {
   usageEmpty = false;
   forcedContent = null;
   contentEmpty = false;
+  resetMockDrafts();
 }
 
 /** Força a resposta da exclusão da conta: `503 ACCOUNT_DELETION_FAILED`, `404 NOT_FOUND` ou nada. */
@@ -3798,6 +3801,380 @@ async function mockPreviewAttempt(request: Request): Promise<{ data: AttemptResu
   };
 }
 
+// Rascunho do editor de conteúdo (8.2): as Unidades em memória, com uma de
+// exemplo (`unit-1`, dois Estágios com Atividades). As rotas seguem a API da
+// 8.2a: só a equipe (`mockStaffOf`), `404 DRAFTS_DISABLED` com o editor
+// desligado (`forceMockDraftsDisabled`), revisão por parte (`409
+// DRAFT_CONFLICT`), chaves geradas do título com sufixo e nunca reaproveitadas,
+// `409 UNIT_ORDER_TAKEN`, `422 STAGE_ORDER_MISMATCH` e as pendências de Unidade
+// sem Estágios e de Estágio sem Atividades.
+type MockDraftActivity = { activityKey: string; type: string; title: string; revision: number };
+type MockDraftStage = {
+  stageKey: string;
+  title: string;
+  completion?: string;
+  revision: number;
+  updatedBy: string;
+  updatedAt: string;
+  activities: MockDraftActivity[];
+};
+type MockDraftUnit = {
+  unitKey: string;
+  order: number;
+  title: string;
+  revision: number;
+  updatedBy: string;
+  updatedAt: string;
+  stages: MockDraftStage[];
+};
+
+const MOCK_DRAFT_AT = '2026-12-17T12:00:00Z';
+
+function initialDrafts(): MockDraftUnit[] {
+  const stage = (stageKey: string, title: string, activities: [string, string, string][]): MockDraftStage => ({
+    stageKey,
+    title,
+    revision: 1,
+    updatedBy: 'import',
+    updatedAt: MOCK_DRAFT_AT,
+    activities: activities.map(([activityKey, type, activityTitle]) => ({
+      activityKey,
+      type,
+      title: activityTitle,
+      revision: 1,
+    })),
+  });
+  return [
+    {
+      unitKey: 'unit-1',
+      order: 1,
+      title: 'First day of University!',
+      revision: 1,
+      updatedBy: 'import',
+      updatedAt: MOCK_DRAFT_AT,
+      stages: [
+        {
+          ...stage('stage-1', 'Meet & Greet', [
+            ['s1-whats-your-name', 'dialogue', 'Meet Alex'],
+            ['s1-greetings', 'choice', 'Greetings'],
+          ]),
+          completion: 'You can now say hello and introduce yourself, {name}.',
+        },
+        stage('stage-2', 'Campus tour', [['s2-places', 'cards', 'Places on campus']]),
+      ],
+    },
+  ];
+}
+
+let mockDrafts: MockDraftUnit[] = initialDrafts();
+let draftsDisabled = false;
+let draftKeySeq = 0;
+/** Toda chave que já existiu (rascunho ou versão): nunca volta. */
+const usedDraftKeys = new Set<string>();
+
+/** Volta o rascunho do mock à Unidade de exemplo, com o editor ligado (testes). */
+export function resetMockDrafts() {
+  mockDrafts = initialDrafts();
+  draftsDisabled = false;
+  draftKeySeq = 0;
+  usedDraftKeys.clear();
+}
+
+/** Desliga o editor (como em produção): as rotas de rascunho respondem `404 DRAFTS_DISABLED`. */
+export function forceMockDraftsDisabled(disabled: boolean) {
+  draftsDisabled = disabled;
+}
+
+/** Outra pessoa grava a Unidade (e o Estágio, se dado) por fora: a revisão lida fica velha (testes do 409). */
+export function touchMockDraft(unitKey: string, stageKey?: string) {
+  const unit = mockDrafts.find((entry) => entry.unitKey === unitKey);
+  if (!unit) return;
+  unit.revision += 1;
+  const stage = stageKey ? unit.stages.find((entry) => entry.stageKey === stageKey) : undefined;
+  if (stage) stage.revision += 1;
+}
+
+/** Some com o Estágio por fora, sem subir a revisão da Unidade (testes do 404 `STAGE_NOT_FOUND` e do 422 `STAGE_ORDER_MISMATCH`). */
+export function dropMockDraftStage(unitKey: string, stageKey: string) {
+  const unit = mockDrafts.find((entry) => entry.unitKey === unitKey);
+  if (unit) unit.stages = unit.stages.filter((stage) => stage.stageKey !== stageKey);
+}
+
+function draftsStaff(request: Request): string {
+  const account = mockStaffOf(request);
+  if (draftsDisabled) throw new MockProblem(404, 'DRAFTS_DISABLED');
+  return account.id;
+}
+
+/** O segmento do caminho depois de `name` (`/drafts/{unitKey}` → o `unitKey`). */
+function draftSegment(request: Request, name: string): string {
+  const segments = new URL(request.url, 'http://mock').pathname.split('/');
+  return decodeURIComponent(segments[segments.indexOf(name) + 1] ?? '');
+}
+
+function draftUnitOf(request: Request): MockDraftUnit {
+  const unitKey = draftSegment(request, 'drafts');
+  const unit = mockDrafts.find((entry) => entry.unitKey === unitKey);
+  if (!unit) throw new MockProblem(404, 'DRAFT_NOT_FOUND');
+  return unit;
+}
+
+function draftStageOf(request: Request, unit: MockDraftUnit): MockDraftStage {
+  const stageKey = draftSegment(request, 'stages');
+  const stage = unit.stages.find((entry) => entry.stageKey === stageKey);
+  if (!stage) throw new MockProblem(404, 'STAGE_NOT_FOUND');
+  return stage;
+}
+
+/** A chave nova: slug do título (até 24) + `-` + 4 caracteres, nunca uma que já existiu. */
+function draftKey(title: string, fallback: string): string {
+  const slug =
+    title
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 24)
+      .replace(/-+$/, '') || fallback;
+  for (;;) {
+    draftKeySeq += 1;
+    const key = `${slug}-${draftKeySeq.toString(36).padStart(4, '0')}`;
+    const live = mockDrafts.some((unit) => unit.unitKey === key || unit.stages.some((stage) => stage.stageKey === key));
+    if (!live && !usedDraftKeys.has(key)) {
+      usedDraftKeys.add(key);
+      return key;
+    }
+  }
+}
+
+async function draftBody(request: Request): Promise<Record<string, unknown>> {
+  const body = (await request.json().catch(() => null)) as unknown;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new MockProblem(400, 'VALIDATION_FAILED');
+  return body as Record<string, unknown>;
+}
+
+function draftTitle(value: unknown): string {
+  if (typeof value !== 'string' || !value.trim() || value.length > 200) throw new MockProblem(400, 'VALIDATION_FAILED');
+  return value.trim();
+}
+
+function draftOrder(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1)
+    throw new MockProblem(400, 'VALIDATION_FAILED');
+  return value;
+}
+
+function draftRevision(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value)) throw new MockProblem(400, 'VALIDATION_FAILED');
+  return value;
+}
+
+function draftCompletion(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== 'string' || value.length > 200) throw new MockProblem(400, 'VALIDATION_FAILED');
+  return value.trim() || undefined;
+}
+
+function requireOrderFree(order: number, self: string | null) {
+  if (mockDrafts.some((unit) => unit.unitKey !== self && unit.order === order)) {
+    throw new MockProblem(409, 'UNIT_ORDER_TAKEN');
+  }
+}
+
+function unitJson(unit: MockDraftUnit) {
+  return {
+    unitKey: unit.unitKey,
+    order: unit.order,
+    schemaVersion: 1,
+    title: unit.title,
+    stages: unit.stages.map((stage) => stage.stageKey),
+    usefulExpressions: [],
+  };
+}
+
+function stageView(stage: MockDraftStage): components['schemas']['StageDraft'] {
+  return {
+    stageKey: stage.stageKey,
+    stage: {
+      stageKey: stage.stageKey,
+      title: stage.title,
+      ...(stage.completion ? { completion: stage.completion } : {}),
+      activities: stage.activities.map((activity) => activity.activityKey),
+    },
+    revision: stage.revision,
+    updatedBy: stage.updatedBy,
+    updatedAt: stage.updatedAt,
+    activities: stage.activities.map((activity) => ({
+      activityKey: activity.activityKey,
+      type: activity.type,
+      activity: { activityKey: activity.activityKey, type: activity.type, title: activity.title },
+      revision: activity.revision,
+      updatedBy: stage.updatedBy,
+      updatedAt: stage.updatedAt,
+    })),
+  };
+}
+
+function draftProblems(unit: MockDraftUnit): components['schemas']['ContentProblem'][] {
+  const problems: components['schemas']['ContentProblem'][] = [];
+  if (unit.stages.length === 0) {
+    problems.push({
+      file: `units/${unit.unitKey}/unit.json`,
+      pointer: '/stages',
+      key: unit.unitKey,
+      rule: 'SCHEMA_VIOLATION',
+      message: 'A Unidade precisa de pelo menos um Estágio.',
+    });
+  }
+  for (const stage of unit.stages) {
+    if (stage.activities.length === 0) {
+      problems.push({
+        file: `units/${unit.unitKey}/stages/${stage.stageKey}.json`,
+        pointer: '/activities',
+        key: stage.stageKey,
+        rule: 'SCHEMA_VIOLATION',
+        message: 'O Estágio precisa de pelo menos uma Atividade.',
+      });
+    }
+  }
+  return problems;
+}
+
+function draftView(unit: MockDraftUnit): components['schemas']['UnitDraft'] {
+  return {
+    unitKey: unit.unitKey,
+    unit: unitJson(unit),
+    revision: unit.revision,
+    updatedBy: unit.updatedBy,
+    updatedAt: unit.updatedAt,
+    stages: unit.stages.map(stageView),
+    media: [],
+    problems: draftProblems(unit),
+  };
+}
+
+function mockDraftList(request: Request) {
+  draftsStaff(request);
+  const units = [...mockDrafts].sort((a, b) => a.order - b.order || a.unitKey.localeCompare(b.unitKey));
+  return {
+    data: units.map((unit) => ({
+      unitKey: unit.unitKey,
+      unit: unitJson(unit),
+      revision: unit.revision,
+      updatedBy: unit.updatedBy,
+      updatedAt: unit.updatedAt,
+    })),
+  };
+}
+
+async function mockCreateDraft(request: Request) {
+  const author = draftsStaff(request);
+  const body = await draftBody(request);
+  const title = draftTitle(body.title);
+  const order = draftOrder(body.order);
+  requireOrderFree(order, null);
+  const unit: MockDraftUnit = {
+    unitKey: draftKey(title, 'unit'),
+    order,
+    title,
+    revision: 1,
+    updatedBy: author,
+    updatedAt: new Date().toISOString(),
+    stages: [],
+  };
+  mockDrafts.push(unit);
+  return { data: draftView(unit) };
+}
+
+async function mockSaveDraftUnit(request: Request) {
+  const author = draftsStaff(request);
+  const unit = draftUnitOf(request);
+  const body = await draftBody(request);
+  const title = draftTitle(body.title);
+  const order = draftOrder(body.order);
+  if (draftRevision(body.revision) !== unit.revision) throw new MockProblem(409, 'DRAFT_CONFLICT');
+  requireOrderFree(order, unit.unitKey);
+  Object.assign(unit, { title, order, revision: unit.revision + 1, updatedBy: author });
+  unit.updatedAt = new Date().toISOString();
+  return { data: draftView(unit) };
+}
+
+async function mockReorderDraftStages(request: Request) {
+  const author = draftsStaff(request);
+  const unit = draftUnitOf(request);
+  const body = await draftBody(request);
+  if (draftRevision(body.revision) !== unit.revision) throw new MockProblem(409, 'DRAFT_CONFLICT');
+  const wanted = Array.isArray(body.stages) ? body.stages : [];
+  const current = unit.stages.map((stage) => stage.stageKey);
+  if (
+    wanted.length !== current.length ||
+    wanted.some((key) => typeof key !== 'string') ||
+    [...wanted].sort().join('\n') !== [...current].sort().join('\n')
+  ) {
+    throw new MockProblem(422, 'STAGE_ORDER_MISMATCH');
+  }
+  unit.stages = (wanted as string[]).map((key) => unit.stages.find((stage) => stage.stageKey === key)!);
+  Object.assign(unit, { revision: unit.revision + 1, updatedBy: author, updatedAt: new Date().toISOString() });
+  return { data: draftView(unit) };
+}
+
+function stageSaved(unit: MockDraftUnit, stage: MockDraftStage) {
+  return { data: { stage: stageView(stage), unitRevision: unit.revision, problems: draftProblems(unit) } };
+}
+
+async function mockCreateDraftStage(request: Request) {
+  const author = draftsStaff(request);
+  const unit = draftUnitOf(request);
+  const body = await draftBody(request);
+  const title = draftTitle(body.title);
+  const completion = draftCompletion(body.completion);
+  const now = new Date().toISOString();
+  const stage: MockDraftStage = {
+    stageKey: draftKey(title, 'stage'),
+    title,
+    ...(completion ? { completion } : {}),
+    revision: 1,
+    updatedBy: author,
+    updatedAt: now,
+    activities: [],
+  };
+  unit.stages.push(stage);
+  Object.assign(unit, { revision: unit.revision + 1, updatedBy: author, updatedAt: now });
+  return stageSaved(unit, stage);
+}
+
+async function mockSaveDraftStage(request: Request) {
+  const author = draftsStaff(request);
+  const unit = draftUnitOf(request);
+  const stage = draftStageOf(request, unit);
+  const body = await draftBody(request);
+  const title = draftTitle(body.title);
+  const completion = draftCompletion(body.completion);
+  if (draftRevision(body.revision) !== stage.revision) throw new MockProblem(409, 'DRAFT_CONFLICT');
+  stage.title = title;
+  // Como a API (0b30734): `completion` ausente mantém a frase; vazia a tira.
+  if (completion) stage.completion = completion;
+  else if (body.completion !== undefined && body.completion !== null) delete stage.completion;
+  Object.assign(stage, { revision: stage.revision + 1, updatedBy: author, updatedAt: new Date().toISOString() });
+  return stageSaved(unit, stage);
+}
+
+function mockRemoveDraftStage(request: Request) {
+  const author = draftsStaff(request);
+  const unit = draftUnitOf(request);
+  const stage = draftStageOf(request, unit);
+  const raw = new URL(request.url, 'http://mock').searchParams.get('revision');
+  const revision = Number(raw);
+  if (raw === null || raw.trim() === '' || !Number.isInteger(revision)) throw new MockProblem(400, 'VALIDATION_FAILED');
+  if (revision !== stage.revision) throw new MockProblem(409, 'DRAFT_CONFLICT');
+  unit.stages = unit.stages.filter((entry) => entry !== stage);
+  Object.assign(unit, { revision: unit.revision + 1, updatedBy: author, updatedAt: new Date().toISOString() });
+  return {
+    data: { removedActivities: stage.activities.length, unitRevision: unit.revision, problems: draftProblems(unit) },
+  };
+}
+
 export const mockRoutes: MockRoutes = {
   '/api/v1/meta': {
     get: () => ({ data: { minAppVersion: '0.0.0', activityTypes: [] } }),
@@ -3977,6 +4354,43 @@ export const mockRoutes: MockRoutes = {
   },
   '/api/v1/auth/password-setup': {
     post: (request) => mockSetUpPassword(request),
+  },
+  '/api/v1/admin/content/drafts': {
+    get: mockDraftList,
+    post: mockCreateDraft,
+  },
+  '/api/v1/admin/content/drafts/{unitKey}': {
+    get: (request) => {
+      draftsStaff(request);
+      return { data: draftView(draftUnitOf(request)) };
+    },
+  },
+  '/api/v1/admin/content/drafts/{unitKey}/unit': {
+    put: mockSaveDraftUnit,
+  },
+  '/api/v1/admin/content/drafts/{unitKey}/stage-order': {
+    put: mockReorderDraftStages,
+  },
+  '/api/v1/admin/content/drafts/{unitKey}/stages': {
+    post: mockCreateDraftStage,
+  },
+  '/api/v1/admin/content/drafts/{unitKey}/stages/{stageKey}': {
+    put: mockSaveDraftStage,
+    delete: mockRemoveDraftStage,
+  },
+  // A gravação de Atividade e a importação ainda não são chamadas pelo App: o PUT da Atividade é um
+  // marcador até a 8.3, que traz o mock de verdade.
+  '/api/v1/admin/content/drafts/{unitKey}/activities/{activityKey}': {
+    put: (request) => {
+      draftsStaff(request);
+      throw new MockProblem(404, 'ACTIVITY_NOT_FOUND');
+    },
+  },
+  '/api/v1/admin/content/units/{unitKey}/draft': {
+    post: (request) => {
+      draftsStaff(request);
+      return { data: { created: false } };
+    },
   },
   // Rotas do job de publicação: o App não as chama, mas o tipo exige um mock por rota.
   '/api/v1/admin/content/units/{unitKey}/versions': {
