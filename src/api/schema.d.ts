@@ -142,6 +142,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/content/drafts/{unitKey}/stages/{stageKey}/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Cria a Atividade vazia ({type, activityKey}, revisão 1) no fim de stage.activities, com o activityKey gerado pelo servidor do Tipo (slug + sufixo curto; nunca uma chave do rascunho ou de uma versão da Unidade). As pendências do Tipo (campos obrigatórios) vêm em problems. Não pede a revisão do Estágio; ela sobe 1 e volta em stageRevision; se o Estágio muda em todas as tentativas, 409 DRAFT_CONFLICT sem current. Só Tipos de GET /api/v1/meta que a publicação deste ambiente aceita (sinceAppVersion preenchido e até a versão mínima do App; variante como choice:truefalse não é Tipo); senão, 422 UNSUPPORTED_ACTIVITY_TYPE. Estágio inexistente: 404 STAGE_NOT_FOUND; Unidade sem rascunho: 404 DRAFT_NOT_FOUND. Nada é publicado. Corpo sem type: 400 VALIDATION_FAILED. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED. */
+        post: operations["addActivityDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/content/drafts/{unitKey}/stages/{stageKey}/activities/{activityKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Remove a Atividade, se revision é a da Atividade, e a tira de stage.activities, numa transação; a revisão do Estágio sobe 1 e volta em stageRevision. Progresso e XP já ganhos pelos alunos não mudam. Revisão velha: 409 DRAFT_CONFLICT, com a Atividade atual em current, e nada é removido; se o Estágio muda em todas as tentativas, 409 DRAFT_CONFLICT sem current. Atividade inexistente ou fora do Estágio: 404 ACTIVITY_NOT_FOUND; Estágio inexistente: 404 STAGE_NOT_FOUND. Sem revision: 400 VALIDATION_FAILED. Nada é publicado; problems traz as pendências do rascunho inteiro. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED. */
+        delete: operations["removeActivityDraft"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/content/drafts/{unitKey}/stages/{stageKey}/activity-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Troca a ordem de stage.activities se revision é a do Estágio; a revisão sobe 1 e as chaves não mudam. A lista precisa ser uma permutação exata das Atividades do Estágio: senão, 422 ACTIVITY_ORDER_MISMATCH. Revisão velha: 409 DRAFT_CONFLICT, com o Estágio atual em current. Estágio inexistente: 404 STAGE_NOT_FOUND. Nada é publicado; problems traz as pendências do rascunho inteiro. Corpo fora do formato (sem revision ou sem activities): 400 VALIDATION_FAILED. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED. */
+        put: operations["reorderActivityDrafts"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/content/drafts/{unitKey}/unit": {
         parameters: {
             query?: never;
@@ -957,6 +1008,29 @@ export interface components {
             updatedAt: string;
             updatedBy: string;
         };
+        ActivityDraftCreate: {
+            /** @description O Tipo, como em GET /api/v1/meta (com sinceAppVersion, sem variante). */
+            type: string;
+        };
+        ActivityDraftCreated: {
+            activity: components["schemas"]["ActivityDraft"];
+            /** @description As pendências do rascunho inteiro depois da criação. */
+            problems: components["schemas"]["ContentProblem"][];
+            /**
+             * Format: int64
+             * @description A revisão do Estágio depois da criação (criar Atividade a sobe).
+             */
+            stageRevision: number;
+        };
+        ActivityDraftRemoved: {
+            /** @description As pendências do rascunho inteiro depois da remoção. */
+            problems: components["schemas"]["ContentProblem"][];
+            /**
+             * Format: int64
+             * @description A revisão do Estágio depois da remoção.
+             */
+            stageRevision: number;
+        };
         ActivityDraftSaved: {
             activity: components["schemas"]["ActivityDraft"];
             /** @description As pendências do rascunho inteiro depois da gravação. */
@@ -965,6 +1039,11 @@ export interface components {
         ActivityDraftWrite: {
             /** @description A Atividade inteira, no formato do JSON Schema. */
             activity: unknown;
+            /** Format: int64 */
+            revision: number;
+        };
+        ActivityOrderWrite: {
+            activities: string[];
             /** Format: int64 */
             revision: number;
         };
@@ -978,6 +1057,14 @@ export interface components {
         Answer: {
             type: string;
         } & (components["schemas"]["ChoiceAnswer"] | components["schemas"]["SpeechAnswer"] | components["schemas"]["MatchAnswer"] | components["schemas"]["GapsAnswer"] | components["schemas"]["FreeAnswer"] | components["schemas"]["BuildAnswer"] | components["schemas"]["VennAnswer"]);
+        ApiResponseActivityDraftCreated: {
+            data: components["schemas"]["ActivityDraftCreated"];
+            message?: string;
+        };
+        ApiResponseActivityDraftRemoved: {
+            data: components["schemas"]["ActivityDraftRemoved"];
+            message?: string;
+        };
         ApiResponseActivityDraftSaved: {
             data: components["schemas"]["ActivityDraftSaved"];
             message?: string;
@@ -2792,6 +2879,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseStageDraftRemoved"];
+                };
+            };
+        };
+    };
+    addActivityDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitKey: string;
+                stageKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivityDraftCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseActivityDraftCreated"];
+                };
+            };
+        };
+    };
+    removeActivityDraft: {
+        parameters: {
+            query: {
+                revision: number;
+            };
+            header?: never;
+            path: {
+                unitKey: string;
+                stageKey: string;
+                activityKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseActivityDraftRemoved"];
+                };
+            };
+        };
+    };
+    reorderActivityDrafts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitKey: string;
+                stageKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivityOrderWrite"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseStageDraftSaved"];
                 };
             };
         };

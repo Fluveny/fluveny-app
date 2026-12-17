@@ -27,6 +27,10 @@ export const PANEL_ERRORS: Readonly<Record<string, string>> = {
   STAGE_NOT_FOUND: 'Este Estágio não existe mais. A Unidade foi atualizada.',
   DRAFT_NOT_FOUND: 'Esta Unidade não tem rascunho.',
   DRAFTS_DISABLED: 'O editor de conteúdo não está ligado neste ambiente.',
+  // Conteúdo (8.3): as Atividades do rascunho.
+  UNSUPPORTED_ACTIVITY_TYPE: 'Este Tipo de Atividade não pode ser criado neste ambiente.',
+  ACTIVITY_ORDER_MISMATCH: 'As Atividades mudaram enquanto você reordenava. A Unidade foi atualizada.',
+  ACTIVITY_NOT_FOUND: 'Esta Atividade não existe mais. A Unidade foi atualizada.',
 };
 
 export const PANEL_GENERIC_ERROR = 'Algo deu errado do nosso lado. Tente de novo em instantes.';

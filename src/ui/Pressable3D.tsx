@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
   Pressable,
   type AccessibilityRole,
@@ -59,6 +59,9 @@ export function ariaStateProps(role: AccessibilityRole, state: AccessibilityStat
   return props;
 }
 
+/** O nó do `Pressable3D` (no web, o elemento do DOM). */
+export type Pressable3DNode = ComponentRef<typeof Pressable>;
+
 export type Pressable3DProps = {
   children: ReactNode;
   onPress?: () => void;
@@ -85,6 +88,8 @@ export type Pressable3DProps = {
    * ao do anel de foco: a marca `keyPass` da camada de teclado do player (7.3).
    */
   dataSet?: Record<string, string>;
+  /** O nó tocável (no web, o elemento do DOM): para levar o foco a ele (Painel, 8.3). */
+  ref?: Ref<Pressable3DNode>;
   testID?: string;
 };
 
@@ -108,6 +113,7 @@ export function Pressable3D({
   accessibilityState,
   ariaCurrent,
   dataSet,
+  ref,
   testID,
 }: Pressable3DProps) {
   const [pressed, setPressed] = useState(false);
@@ -119,6 +125,7 @@ export function Pressable3D({
   const state: AccessibilityState = { ...accessibilityState, disabled: inert };
   return (
     <Pressable
+      ref={ref}
       {...withDataSet(focusRingProps(), dataSet)}
       {...ariaStateProps(accessibilityRole, state)}
       {...(ariaCurrent ? { 'aria-current': ariaCurrent } : null)}

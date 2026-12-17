@@ -1,7 +1,8 @@
+import type { Ref } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Icon, type IconName } from './icons';
-import { Pressable3D } from './Pressable3D';
+import { Pressable3D, type Pressable3DNode } from './Pressable3D';
 import { color, edge, rounded, size, spacing, typography } from './tokens';
 
 export type ButtonVariant = 'primary' | 'ghost' | 'success' | 'danger' | 'reward' | 'disabled';
@@ -34,6 +35,8 @@ export type ButtonProps = {
   accessibilityHint?: string;
   /** O que o leitor de tela ouve no lugar do rótulo (o item no swipe: "I like coffee", 3.4). */
   accessibilityLabel?: string;
+  /** O nó do botão (no web, o elemento do DOM): para levar o foco a ele. */
+  ref?: Ref<Pressable3DNode>;
   testID?: string;
 };
 
@@ -52,6 +55,7 @@ export function Button({
   fullWidth = false,
   accessibilityHint,
   accessibilityLabel,
+  ref,
   testID,
 }: ButtonProps) {
   const off = disabled || busy || variant === 'disabled';
@@ -60,6 +64,7 @@ export function Button({
   const borderWidth = BUTTON_VARIANTS[variant].border ? size.border : 0;
   return (
     <Pressable3D
+      ref={ref}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ busy }}

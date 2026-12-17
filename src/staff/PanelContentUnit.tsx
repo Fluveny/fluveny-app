@@ -1,21 +1,25 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '../api/client';
 import { UNKNOWN_ERROR } from '../api/errors';
-import { Button, StatusBanner, TextField } from '../ui';
+import { Button, StatusBanner, TextField, WordChip } from '../ui';
 import { color, rounded, size, spacing, typography } from '../ui/tokens';
 import { ConfirmDialog, panelFocus, type Focusable } from './ConfirmDialog';
 import {
   activityTitle,
+  activityTypeLabel,
+  createActivity,
   createStage,
   DRAFT_CONFLICT,
   isDraftsDisabled,
   moved,
   refreshDrafts,
+  removeActivity,
   removeStage,
+  reorderActivities,
   reorderStages,
   saveStage,
   saveUnit,
@@ -23,7 +27,9 @@ import {
   stageTitle,
   unitOrder,
   unitTitle,
+  useCreatableTypes,
   useUnitDraft,
+  type ActivityDraft,
   type DraftProblem,
   type StageDraft,
   type UnitDraft,
@@ -65,6 +71,14 @@ export const NO_ACTIVITIES = 'Sem Atividades.';
 export const NO_PROBLEMS = 'Nenhuma pendência.';
 export const CONFLICT_TEXT = 'Outra pessoa mudou esta Unidade enquanto você editava.';
 export const TREE_LABEL = 'Estágios e Atividades da Unidade';
+// Atividades (8.3).
+export const NEW_ACTIVITY_LABEL = 'NOVA ATIVIDADE';
+export const ACTIVITY_TYPE_FIELD = 'Tipo da Atividade';
+export const ACTIVITY_TYPE_HINT = 'Escolha o Tipo. A Atividade nasce vazia, no fim do Estágio.';
+export const TYPES_LOADING = 'Carregando os Tipos…';
+export const TYPES_FAILED = 'Não foi possível carregar os Tipos de Atividade.';
+export const NO_TYPES = 'Nenhum Tipo de Atividade pode ser criado neste ambiente.';
+export const ACTIVITY_REMOVE_BODY = 'O Progresso e o XP que os alunos já ganharam com ela continuam.';
 
 /** O cabeçalho da página: "Unidade 2 · Second day". */
 export const unitHeading = (order: number | null, title: string) =>
@@ -86,8 +100,27 @@ export function removeBody(activities: number): string {
   return `${what} O que já foi publicado não muda.`;
 }
 
+/** A linha da Atividade na árvore: "Escolha · choice-x1y2" (com o título, se houver, no meio). */
+export const activityLine = (type: string, title: string, activityKey: string) =>
+  [activityTypeLabel(type), title, activityKey].filter(Boolean).join(' · ');
+/** O nome da Atividade nos rótulos de leitor de tela das ações. */
+export const activityName = (activity: ActivityDraft) => `${activityTypeLabel(activity.type)} ${activity.activityKey}`;
+/** A pergunta de remover a Atividade. */
+export const removeActivityTitle = (type: string, activityKey: string) =>
+  `Remover a Atividade ${activityTypeLabel(type)} (${activityKey})?`;
+
 /** Erros que dizem que a página está velha: a resposta vira texto e o rascunho é relido. */
-const STALE_CODES: ReadonlySet<string> = new Set(['STAGE_NOT_FOUND', 'STAGE_ORDER_MISMATCH', 'DRAFT_NOT_FOUND']);
+const STALE_CODES: ReadonlySet<string> = new Set([
+  'STAGE_NOT_FOUND',
+  'STAGE_ORDER_MISMATCH',
+  'DRAFT_NOT_FOUND',
+  'ACTIVITY_ORDER_MISMATCH',
+  'ACTIVITY_NOT_FOUND',
+]);
+
+/** O que o diálogo de remover vai tirar: um Estágio ou uma Atividade de um Estágio. */
+type RemovalTarget =
+  { kind: 'stage'; stage: StageDraft } | { kind: 'activity'; stageKey: string; activity: ActivityDraft };
 
 /** Uma escrita: `ok`, o `code` da falha, ou `null` (o conflito tem a faixa; o 401 leva a Entrar). */
 type WriteResult = 'ok' | string | null;
@@ -189,9 +222,124 @@ function StageForm({
 }
 
 /**
+ * NOVA ATIVIDADE no Estágio (8.3): a escolha do Tipo por chips do kit (teclado
+ * e leitor de tela: cada chip é um botão com o estado selecionado), com os
+ * Tipos que a API aceita criar (`/meta`). CRIAR fica desabilitado sem Tipo.
+ */
+function ActivityForm({
+  onSubmit,
+  onCancel,
+  testID,
+}: {
+  onSubmit: (type: string) => Promise<WriteResult>;
+  onCancel: () => void;
+  testID: string;
+}) {
+  const creatable = useCreatableTypes();
+  const [type, setType] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const inFlight = useRef(false);
+  const mounted = useMounted();
+
+  // Uma releitura do `/meta` tirou o Tipo escolhido (o 422 abaixo, ou outra): a escolha sai.
+  if (type !== null && !creatable.isPending && !creatable.types.includes(type)) setType(null);
+
+  const submit = async () => {
+    if (inFlight.current || type === null) return;
+    inFlight.current = true;
+    setSending(true);
+    setFailure(null);
+    try {
+      const result = await onSubmit(type);
+      if (mounted.current && result !== 'ok') setFailure(result);
+      // O Tipo deixou de ser aceito: relê a lista (o `/meta` não vence sozinho).
+      if (mounted.current && result === 'UNSUPPORTED_ACTIVITY_TYPE') void creatable.refetch();
+    } finally {
+      inFlight.current = false;
+      if (mounted.current) setSending(false);
+    }
+  };
+
+  let choices: ReactNode;
+  if (creatable.types.length > 0) {
+    choices = (
+      <View role="group" aria-label={ACTIVITY_TYPE_FIELD} style={local.typeChoices}>
+        {creatable.types.map((entry) => (
+          <WordChip
+            key={entry}
+            label={activityTypeLabel(entry)}
+            state={type === entry ? 'placed' : 'idle'}
+            disabled={sending}
+            onPress={() => {
+              setFailure(null);
+              setType(type === entry ? null : entry);
+            }}
+            testID={`${testID}-type-${entry}`}
+          />
+        ))}
+      </View>
+    );
+  } else if (creatable.isPending) {
+    choices = <Text style={listStyles.muted}>{TYPES_LOADING}</Text>;
+  } else if (creatable.isError) {
+    choices = (
+      <View style={listStyles.actions}>
+        <Text style={listStyles.failure} accessibilityRole="alert">
+          {TYPES_FAILED}
+        </Text>
+        <Button
+          label={RETRY_LABEL}
+          variant="ghost"
+          small
+          onPress={() => void creatable.refetch()}
+          testID={`${testID}-retry`}
+        />
+      </View>
+    );
+  } else {
+    choices = <Text style={listStyles.muted}>{NO_TYPES}</Text>;
+  }
+
+  return (
+    <View style={listStyles.form} testID={testID}>
+      <Text style={listStyles.name} accessibilityRole="header">
+        {ACTIVITY_TYPE_FIELD}
+      </Text>
+      <Text style={listStyles.muted}>{ACTIVITY_TYPE_HINT}</Text>
+      {choices}
+      {failure ? (
+        <Text style={listStyles.failure} accessibilityRole="alert" testID={`${testID}-failure`}>
+          {panelErrorFor(failure)}
+        </Text>
+      ) : null}
+      <View style={listStyles.actions}>
+        <Button
+          label={CREATE_LABEL}
+          small
+          busy={sending}
+          disabled={type === null}
+          onPress={() => void submit()}
+          testID={`${testID}-submit`}
+        />
+        <Button
+          label={CANCEL_LABEL}
+          variant="ghost"
+          small
+          disabled={sending}
+          onPress={onCancel}
+          testID={`${testID}-cancel`}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
  * A página da Unidade do rascunho (8.2, UX-DR173 em duas colunas): à esquerda,
- * a árvore Estágio › Atividade (as Atividades só leitura, com o Tipo e a
- * chave) com NOVO ESTÁGIO, EDITAR, SUBIR, DESCER e REMOVER; à direita, as
+ * a árvore Estágio › Atividade com NOVO ESTÁGIO, EDITAR, SUBIR, DESCER e
+ * REMOVER nos Estágios e, desde a 8.3, NOVA ATIVIDADE no Estágio e SUBIR,
+ * DESCER e REMOVER em cada Atividade (o Tipo e a chave); à direita, as
  * pendências do rascunho. Toda escrita manda a revisão lida; o
  * `409 DRAFT_CONFLICT` mostra a faixa com RECARREGAR, que relê o rascunho e
  * descarta os formulários abertos.
@@ -285,7 +433,7 @@ export function ContentUnit({ unitKey }: { unitKey: string }) {
 function UnitBody({
   unitKey,
   draft,
-  write,
+  write: rawWrite,
 }: {
   unitKey: string;
   draft: UnitDraft;
@@ -295,47 +443,92 @@ function UnitBody({
   const [editingUnit, setEditingUnit] = useState<number | null>(null);
   const [creatingStage, setCreatingStage] = useState(false);
   const [editingStage, setEditingStage] = useState<{ stageKey: string; revision: number } | null>(null);
+  // O Estágio com o formulário de NOVA ATIVIDADE aberto (um por vez).
+  const [creatingActivity, setCreatingActivity] = useState<string | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  const [target, setTarget] = useState<StageDraft | null>(null);
+  const [target, setTarget] = useState<RemovalTarget | null>(null);
   const [origin, setOrigin] = useState<Focusable | null>(null);
   const [removing, setRemoving] = useState(false);
-  const inFlight = useRef(false);
+  // Escritas em curso nesta página: com alguma, SUBIR, DESCER, REMOVER e NOVA ATIVIDADE ficam desabilitados
+  // (uma segunda ação mandaria a revisão velha e daria 409 contra a própria pessoa).
+  const pending = useRef(0);
+  const [busy, setBusy] = useState(false);
+  // Para onde o foco vai depois de criar (a linha nova) ou remover (NOVA ATIVIDADE do Estágio) uma Atividade.
+  const [focusTo, setFocusTo] = useState<{ row: string } | { newIn: string } | null>(null);
+  const rowRefs = useRef(new Map<string, Focusable | null>());
+  const newActivityRefs = useRef(new Map<string, Focusable | null>());
   const mounted = useMounted();
+
+  const write = async (action: () => Promise<unknown>): Promise<WriteResult> => {
+    pending.current += 1;
+    setBusy(true);
+    try {
+      return await rawWrite(action);
+    } finally {
+      pending.current -= 1;
+      if (mounted.current && pending.current === 0) setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    if (focusTo === null) return;
+    const node = 'row' in focusTo ? rowRefs.current.get(focusTo.row) : newActivityRefs.current.get(focusTo.newIn);
+    if (!node) return;
+    setFocusTo(null);
+    // Depois do diálogo de remover devolver o foco (o botão de origem, que saiu da árvore).
+    const timer = setTimeout(() => panelFocus.focus(node), 0);
+    return () => clearTimeout(timer);
+  }, [focusTo, draft]);
 
   const title = unitTitle(unitKey, draft.unit);
   const order = unitOrder(draft.unit);
   const keys = draft.stages.map((stage) => stage.stageKey);
 
   const move = async (index: number, direction: -1 | 1) => {
-    if (inFlight.current) return;
-    inFlight.current = true;
+    if (pending.current > 0) return;
     const stageKey = keys[index]!;
     setMoving(`${stageKey}:${direction}`);
     setFailure(null);
     const result = await write(() => reorderStages(unitKey, draft.revision, moved(keys, index, direction)));
-    inFlight.current = false;
     if (!mounted.current) return;
     setMoving(null);
     if (result !== 'ok') setFailure(result);
   };
 
-  const askRemoval = (stage: StageDraft) => {
+  /** SUBIR/DESCER da Atividade: a nova ordem com a revisão do Estágio lida. */
+  const moveActivity = async (stage: StageDraft, index: number, direction: -1 | 1) => {
+    if (pending.current > 0) return;
+    const activityKeys = stage.activities.map((activity) => activity.activityKey);
+    setMoving(`${stage.stageKey}/${activityKeys[index]!}:${direction}`);
+    setFailure(null);
+    const result = await write(() =>
+      reorderActivities(unitKey, stage.stageKey, stage.revision, moved(activityKeys, index, direction)),
+    );
+    if (!mounted.current) return;
+    setMoving(null);
+    if (result !== 'ok') setFailure(result);
+  };
+
+  const askRemoval = (removal: RemovalTarget) => {
     setOrigin(panelFocus.current());
     setFailure(null);
-    setTarget(stage);
+    setTarget(removal);
   };
 
   const remove = async () => {
-    if (!target || inFlight.current) return;
-    inFlight.current = true;
+    if (!target || pending.current > 0) return;
     setRemoving(true);
-    const result = await write(() => removeStage(unitKey, target.stageKey, target.revision));
-    inFlight.current = false;
+    const result = await write(() =>
+      target.kind === 'stage'
+        ? removeStage(unitKey, target.stage.stageKey, target.stage.revision)
+        : removeActivity(unitKey, target.stageKey, target.activity.activityKey, target.activity.revision),
+    );
     if (!mounted.current) return;
     setRemoving(false);
     setTarget(null);
     if (result !== 'ok') setFailure(result);
+    else if (target.kind === 'activity') setFocusTo({ newIn: target.stageKey });
   };
 
   return (
@@ -416,7 +609,7 @@ function UnitBody({
                         label={UP_LABEL}
                         variant="ghost"
                         small
-                        disabled={first || moving !== null}
+                        disabled={first || busy}
                         busy={moving === `${stage.stageKey}:-1`}
                         accessibilityLabel={`${UP_LABEL} ${name}`}
                         onPress={() => void move(index, -1)}
@@ -426,7 +619,7 @@ function UnitBody({
                         label={DOWN_LABEL}
                         variant="ghost"
                         small
-                        disabled={last || moving !== null}
+                        disabled={last || busy}
                         busy={moving === `${stage.stageKey}:1`}
                         accessibilityLabel={`${DOWN_LABEL} ${name}`}
                         onPress={() => void move(index, 1)}
@@ -436,8 +629,9 @@ function UnitBody({
                         label={REMOVE_LABEL}
                         variant="ghost"
                         small
+                        disabled={busy}
                         accessibilityLabel={`${REMOVE_LABEL} ${name}`}
-                        onPress={() => askRemoval(stage)}
+                        onPress={() => askRemoval({ kind: 'stage', stage })}
                         testID={`content-stage-remove-${stage.stageKey}`}
                       />
                     </View>
@@ -462,21 +656,101 @@ function UnitBody({
                   {stage.activities.length === 0 ? (
                     <Text style={listStyles.muted}>{NO_ACTIVITIES}</Text>
                   ) : (
-                    <View style={local.activities}>
-                      {stage.activities.map((activity) => {
-                        const label = activityTitle(activity);
+                    <View role="list" aria-label={`Atividades de ${name}`} style={local.activities}>
+                      {stage.activities.map((activity, activityIndex) => {
+                        const activityLabel = activityName(activity);
+                        const firstActivity = activityIndex === 0;
+                        const lastActivity = activityIndex === stage.activities.length - 1;
+                        const movingKey = `${stage.stageKey}/${activity.activityKey}`;
                         return (
                           <View
                             key={activity.activityKey}
+                            ref={(node) => {
+                              rowRefs.current.set(activity.activityKey, node as Focusable | null);
+                            }}
+                            role="listitem"
+                            tabIndex={-1}
                             style={local.activity}
                             testID={`content-activity-${activity.activityKey}`}
                           >
-                            <Text style={local.type}>{activity.type}</Text>
-                            <Text style={listStyles.text}>{label ? `${label} · ` : ''}</Text>
-                            <Text style={listStyles.key}>{activity.activityKey}</Text>
+                            <Text style={[listStyles.text, local.activityLine]}>
+                              {activityLine(activity.type, activityTitle(activity), activity.activityKey)}
+                            </Text>
+                            <View style={local.stageActions}>
+                              <Button
+                                label={UP_LABEL}
+                                variant="ghost"
+                                small
+                                disabled={firstActivity || busy}
+                                busy={moving === `${movingKey}:-1`}
+                                accessibilityLabel={`${UP_LABEL} ${activityLabel}`}
+                                onPress={() => void moveActivity(stage, activityIndex, -1)}
+                                testID={`content-activity-up-${activity.activityKey}`}
+                              />
+                              <Button
+                                label={DOWN_LABEL}
+                                variant="ghost"
+                                small
+                                disabled={lastActivity || busy}
+                                busy={moving === `${movingKey}:1`}
+                                accessibilityLabel={`${DOWN_LABEL} ${activityLabel}`}
+                                onPress={() => void moveActivity(stage, activityIndex, 1)}
+                                testID={`content-activity-down-${activity.activityKey}`}
+                              />
+                              <Button
+                                label={REMOVE_LABEL}
+                                variant="ghost"
+                                small
+                                disabled={busy}
+                                accessibilityLabel={`${REMOVE_LABEL} ${activityLabel}`}
+                                onPress={() => askRemoval({ kind: 'activity', stageKey: stage.stageKey, activity })}
+                                testID={`content-activity-remove-${activity.activityKey}`}
+                              />
+                            </View>
                           </View>
                         );
                       })}
+                    </View>
+                  )}
+                  {creatingActivity === stage.stageKey ? (
+                    <ActivityForm
+                      onSubmit={async (type) => {
+                        let created: string | null = null;
+                        const result = await write(async () => {
+                          created = (await createActivity(unitKey, stage.stageKey, type)).activity.activityKey;
+                        });
+                        if (!mounted.current) return result;
+                        if (result === 'ok') {
+                          setCreatingActivity(null);
+                          if (created !== null) setFocusTo({ row: created });
+                        } else if (result !== null && STALE_CODES.has(result)) {
+                          // A página estava velha (o Estágio sumiu): a mensagem fica na árvore relida.
+                          setCreatingActivity(null);
+                          setFailure(result);
+                          return null;
+                        }
+                        return result;
+                      }}
+                      onCancel={() => setCreatingActivity(null)}
+                      testID={`content-new-activity-${stage.stageKey}`}
+                    />
+                  ) : (
+                    <View style={listStyles.toolbar}>
+                      <Button
+                        ref={(node) => {
+                          newActivityRefs.current.set(stage.stageKey, node as Focusable | null);
+                        }}
+                        label={NEW_ACTIVITY_LABEL}
+                        variant="ghost"
+                        small
+                        disabled={busy}
+                        accessibilityLabel={`${NEW_ACTIVITY_LABEL} em ${name}`}
+                        onPress={() => {
+                          setFailure(null);
+                          setCreatingActivity(stage.stageKey);
+                        }}
+                        testID={`content-new-activity-open-${stage.stageKey}`}
+                      />
                     </View>
                   )}
                 </View>
@@ -514,8 +788,20 @@ function UnitBody({
       </View>
       <ConfirmDialog
         open={target !== null}
-        title={target ? removeTitle(stageTitle(target)) : ''}
-        body={target ? removeBody(target.activities.length) : ''}
+        title={
+          target === null
+            ? ''
+            : target.kind === 'stage'
+              ? removeTitle(stageTitle(target.stage))
+              : removeActivityTitle(target.activity.type, target.activity.activityKey)
+        }
+        body={
+          target === null
+            ? ''
+            : target.kind === 'stage'
+              ? removeBody(target.stage.activities.length)
+              : ACTIVITY_REMOVE_BODY
+        }
         confirmLabel={REMOVE_LABEL}
         cancelLabel={CANCEL_LABEL}
         busy={removing}
@@ -581,8 +867,9 @@ const local = StyleSheet.create({
   stageName: { flexGrow: 1, flexBasis: 200, gap: spacing[1] },
   stageActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
   activities: { gap: spacing[1], paddingLeft: spacing[4], borderLeftWidth: size.border, borderLeftColor: color.line },
-  activity: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: spacing[2] },
-  type: { ...typography.meta, color: color.blue },
+  activity: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing[2] },
+  activityLine: { flexGrow: 1, flexBasis: 200 },
+  typeChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
   problems: {
     flexGrow: 1,
     flexBasis: 260,

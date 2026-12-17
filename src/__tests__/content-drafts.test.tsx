@@ -20,22 +20,35 @@ import Previa from '../../app/(panel)/painel/previa.web';
 import Root from '../../app/(public)/app';
 import { mockResponse } from '../api/mocks/handlers';
 import {
+  dropMockDraftActivity,
   dropMockDraftStage,
   forceMockDraftsDisabled,
   MOCK_CREATED,
+  MOCK_META,
   MOCK_NO_CONTENT,
   MOCK_STAFF_PASSWORD,
   mockRoutes,
   resetMockStudents,
   touchMockDraft,
+  touchMockDraftActivity,
 } from '../api/mocks/routes';
 import { ApiError } from '../api/client';
 import { AppProviders, createQueryClient } from '../AppProviders';
 import { forgetCachedSession } from '../auth/session';
-import { contentAreaVisible, moved, plainText, stageCompletion, unitTitle } from '../staff/contentDrafts';
+import {
+  ACTIVITY_TYPE_LABELS,
+  activityTypeLabel,
+  contentAreaVisible,
+  creatableTypes,
+  moved,
+  plainText,
+  stageCompletion,
+  unitTitle,
+} from '../staff/contentDrafts';
 import { PANEL_ERRORS } from '../staff/errors';
 import { forgetLoadedScreens, screensImport } from '../staff/lazy';
 import {
+  CANCEL_LABEL,
   CREATE_LABEL,
   NEW_UNIT_LABEL,
   ORDER_INVALID,
@@ -47,21 +60,27 @@ import {
   UNIT_TITLE_FIELD,
 } from '../staff/PanelContentDrafts';
 import {
+  ACTIVITY_REMOVE_BODY,
   BACK_LABEL,
   COMPLETION_FIELD,
   CONFLICT_TEXT,
   DOWN_LABEL,
   EDIT_LABEL,
   EDIT_UNIT_LABEL,
+  NEW_ACTIVITY_LABEL,
   NEW_STAGE_LABEL,
+  NO_ACTIVITIES,
   NO_PROBLEMS,
   NO_STAGES,
+  NO_TYPES,
   problemsCount,
   RELOAD_LABEL,
   REMOVE_LABEL,
+  removeActivityTitle,
   removeBody,
   removeTitle,
   STAGE_TITLE_FIELD,
+  TYPES_FAILED,
   UP_LABEL,
 } from '../staff/PanelContentUnit';
 import { NAV_LABEL } from '../staff/PanelShell';
@@ -106,7 +125,6 @@ function apiResponds() {
     sent.push({ method, path, search, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined });
     const forced = override[`${method} ${path}`];
     if (forced) return forced();
-    if (path === '/api/v1/meta') return json({ data: { minAppVersion: '0.0.0', activityTypes: [] } });
     const template = routeOf(path);
     const resolve = template ? routes[template]?.[method.toLowerCase()] : undefined;
     if (!template || !resolve) return json({ code: 'NOT_FOUND' }, 404);
@@ -171,6 +189,13 @@ async function openUnit1(email = CREATOR) {
 /** Os rótulos dos Estágios na árvore, na ordem. */
 function stageNames(): string[] {
   return screen.queryAllByText(/^Estágio \d+ · /).map((node) => String(node.props.children));
+}
+
+/** As linhas das Atividades de um Estágio, na ordem ("Escolha · choice-x1y2"). */
+function activityLines(stageKey: string): string[] {
+  return within(screen.getByTestId(`content-stage-${stageKey}`))
+    .queryAllByTestId(/^content-activity-(?!up-|down-|remove-)/)
+    .map((row) => String(within(row).getByText(/ · /).props.children));
 }
 
 const disabled = (testID: string) => screen.getByTestId(testID).props.accessibilityState?.disabled === true;
@@ -322,9 +347,8 @@ describe('Área Conteúdo (8.2)', () => {
     await openUnit1();
     expect(stageNames()).toEqual(['Estágio 1 · Meet & Greet', 'Estágio 2 · Campus tour']);
     const activity = within(screen.getByTestId('content-activity-s1-whats-your-name'));
-    expect(activity.getByText('dialogue')).toBeTruthy();
-    expect(activity.getByText('s1-whats-your-name')).toBeTruthy();
-    expect(within(screen.getByTestId('content-stage-stage-2')).getByText('cards')).toBeTruthy();
+    expect(activity.getByText('Diálogo · Meet Alex · s1-whats-your-name')).toBeTruthy();
+    expect(activityLines('stage-2')).toEqual(['Cartões · Places on campus · s2-places']);
     expect(screen.getByTestId('content-problems-count')).toHaveTextContent(NO_PROBLEMS);
   });
 
@@ -520,7 +544,317 @@ describe('Área Conteúdo (8.2)', () => {
   });
 });
 
+describe('Atividades (8.3)', () => {
+  /** Abre NOVA ATIVIDADE no Estágio, escolhe o Tipo e cria. */
+  async function createIn(stageName: string, typeLabel: string) {
+    await fireEvent.press(button(`${NEW_ACTIVITY_LABEL} em ${stageName}`));
+    await fireEvent.press(await screen.findByRole('button', { name: typeLabel }));
+    await fireEvent.press(button(CREATE_LABEL));
+  }
+
+  it('critério de aceite: cria uma Escolha no Estágio 1 e sobe ela ao topo; a árvore mostra a Escolha em 1º e a pendência dela', async () => {
+    await openUnit1();
+    await fireEvent.press(button(`${NEW_ACTIVITY_LABEL} em Meet & Greet`));
+    await screen.findByRole('button', { name: 'Escolha' });
+    // Sem Tipo, CRIAR fica desabilitado.
+    expect(disabled('content-new-activity-stage-1-submit')).toBe(true);
+    await fireEvent.press(button('Escolha'));
+    expect(screen.getByRole('button', { name: 'Escolha' }).props.accessibilityState?.selected).toBe(true);
+    expect(disabled('content-new-activity-stage-1-submit')).toBe(false);
+    await fireEvent.press(button(CREATE_LABEL));
+    // Entra no fim do Estágio.
+    await waitFor(() => expect(activityLines('stage-1')).toHaveLength(3));
+    const post = writes('POST').at(-1)!;
+    expect(post.path).toBe('/api/v1/admin/content/drafts/unit-1/stages/stage-1/activities');
+    expect(post.body).toEqual({ type: 'choice' });
+    const created = activityLines('stage-1')[2]!;
+    expect(created).toMatch(/^Escolha · choice-[a-z0-9]{4}$/);
+    const activityKey = created.split(' · ')[1]!;
+    expect(screen.queryByTestId('content-new-activity-stage-1')).toBeNull();
+    // A pendência dela, na coluna da direita.
+    await waitFor(() => expect(screen.getByTestId('content-problems-count')).toHaveTextContent(problemsCount(1)));
+    expect(within(screen.getByTestId('content-problems')).getByText(activityKey)).toBeTruthy();
+
+    await fireEvent.press(button(`${UP_LABEL} Escolha ${activityKey}`));
+    await waitFor(() => expect(activityLines('stage-1')[1]).toBe(created));
+    // A revisão do Estágio subiu na criação (1 → 2).
+    expect(writes('PUT').at(-1)).toMatchObject({
+      path: '/api/v1/admin/content/drafts/unit-1/stages/stage-1/activity-order',
+      body: { revision: 2, activities: ['s1-whats-your-name', activityKey, 's1-greetings'] },
+    });
+    await fireEvent.press(button(`${UP_LABEL} Escolha ${activityKey}`));
+    await waitFor(() => expect(activityLines('stage-1')[0]).toBe(created));
+    expect(writes('PUT').at(-1)?.body).toMatchObject({ revision: 3 });
+    expect(disabled(`content-activity-up-${activityKey}`)).toBe(true);
+    expect(screen.getByTestId('content-problems-count')).toHaveTextContent(problemsCount(1));
+  });
+
+  it('Tipos: os do /meta do mock, sem as variantes, com o nome do Painel', async () => {
+    await openUnit1();
+    await fireEvent.press(button(`${NEW_ACTIVITY_LABEL} em Campus tour`));
+    await screen.findByRole('button', { name: 'Escolha' });
+    const offered = within(screen.getByTestId('content-new-activity-stage-2'))
+      .getAllByTestId(/^content-new-activity-stage-2-type-/)
+      .map((chip) => String(chip.props.testID).replace('content-new-activity-stage-2-type-', ''));
+    expect(offered).toEqual(creatableTypes(MOCK_META));
+    expect(offered).toHaveLength(14);
+    expect(offered.some((type) => type.includes(':'))).toBe(false);
+    await fireEvent.press(button(CANCEL_LABEL));
+    expect(screen.queryByTestId('content-new-activity-stage-2')).toBeNull();
+  });
+
+  it('Tipos: sem sinceAppVersion, acima do minAppVersion e choice:tf ficam de fora; Tipo fora do mapa pelo type', async () => {
+    override['GET /api/v1/meta'] = () =>
+      json({
+        data: {
+          minAppVersion: '0.2.0',
+          activityTypes: [
+            { type: 'choice', sinceAppVersion: '0.1.0' },
+            { type: 'venn' },
+            { type: 'avatar', sinceAppVersion: '0.3.0' },
+            { type: 'choice:tf', sinceAppVersion: '0.1.0' },
+            { type: 'novo', sinceAppVersion: '0.2.0' },
+          ],
+        },
+      });
+    await openUnit1();
+    await fireEvent.press(button(`${NEW_ACTIVITY_LABEL} em Campus tour`));
+    await screen.findByRole('button', { name: 'Escolha' });
+    expect(screen.getByRole('button', { name: 'novo' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Diagrama de Venn' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Avatar' })).toBeNull();
+    expect(screen.queryByTestId('content-new-activity-stage-2-type-choice:tf')).toBeNull();
+  });
+
+  it('422 UNSUPPORTED_ACTIVITY_TYPE: a mensagem no formulário, que fica aberto', async () => {
+    override['POST /api/v1/admin/content/drafts/unit-1/stages/stage-2/activities'] = () =>
+      json({ code: 'UNSUPPORTED_ACTIVITY_TYPE' }, 422);
+    await openUnit1();
+    await createIn('Campus tour', 'Leitura');
+    expect(
+      await within(screen.getByTestId('content-new-activity-stage-2')).findByText(
+        PANEL_ERRORS.UNSUPPORTED_ACTIVITY_TYPE!,
+      ),
+    ).toBeTruthy();
+    expect(activityLines('stage-2')).toHaveLength(1);
+  });
+
+  it('SUBIR desabilitado na 1ª, DESCER na última; DESCER na 1ª troca com a 2ª', async () => {
+    await openUnit1();
+    expect(disabled('content-activity-up-s1-whats-your-name')).toBe(true);
+    expect(disabled('content-activity-down-s1-greetings')).toBe(true);
+    expect(disabled('content-activity-down-s1-whats-your-name')).toBe(false);
+    await fireEvent.press(button(`${DOWN_LABEL} Diálogo s1-whats-your-name`));
+    await waitFor(() =>
+      expect(activityLines('stage-1')).toEqual([
+        'Escolha · Greetings · s1-greetings',
+        'Diálogo · Meet Alex · s1-whats-your-name',
+      ]),
+    );
+    expect(writes('PUT').at(-1)?.body).toEqual({ revision: 1, activities: ['s1-greetings', 's1-whats-your-name'] });
+  });
+
+  it('409 no SUBIR da Atividade: a faixa de conflito, ordem igual', async () => {
+    await openUnit1();
+    touchMockDraft('unit-1', 'stage-1');
+    await fireEvent.press(button(`${UP_LABEL} Escolha s1-greetings`));
+    expect(await screen.findByText(CONFLICT_TEXT)).toBeTruthy();
+    expect(activityLines('stage-1')[0]).toBe('Diálogo · Meet Alex · s1-whats-your-name');
+  });
+
+  it('remover: a pergunta com o Tipo e a chave; cancelar não muda nada; confirmar tira a Atividade', async () => {
+    await openUnit1();
+    await fireEvent.press(button(`${REMOVE_LABEL} Escolha s1-greetings`));
+    const dialog = screen.getByTestId('content-remove-dialog');
+    expect(within(dialog).getByText(removeActivityTitle('choice', 's1-greetings'))).toBeTruthy();
+    expect(removeActivityTitle('choice', 's1-greetings')).toBe('Remover a Atividade Escolha (s1-greetings)?');
+    expect(within(dialog).getByText(ACTIVITY_REMOVE_BODY)).toBeTruthy();
+    expect(ACTIVITY_REMOVE_BODY).toBe('O Progresso e o XP que os alunos já ganharam com ela continuam.');
+    await fireEvent.press(within(dialog).getByRole('button', { name: 'CANCELAR' }));
+    expect(screen.queryByTestId('content-remove-dialog')).toBeNull();
+    expect(writes('DELETE')).toHaveLength(0);
+    expect(activityLines('stage-1')).toHaveLength(2);
+
+    await fireEvent.press(button(`${REMOVE_LABEL} Escolha s1-greetings`));
+    await fireEvent.press(
+      within(screen.getByTestId('content-remove-dialog')).getByRole('button', { name: REMOVE_LABEL }),
+    );
+    await waitFor(() => expect(activityLines('stage-1')).toEqual(['Diálogo · Meet Alex · s1-whats-your-name']));
+    const remove = writes('DELETE')[0]!;
+    expect(remove.path).toBe('/api/v1/admin/content/drafts/unit-1/stages/stage-1/activities/s1-greetings');
+    expect(remove.search).toBe('?revision=1');
+  });
+
+  it('409 no REMOVER (a Atividade mudou): a faixa, e a Atividade fica', async () => {
+    await openUnit1();
+    touchMockDraftActivity('unit-1', 's1-greetings');
+    await fireEvent.press(button(`${REMOVE_LABEL} Escolha s1-greetings`));
+    await fireEvent.press(
+      within(screen.getByTestId('content-remove-dialog')).getByRole('button', { name: REMOVE_LABEL }),
+    );
+    expect(await screen.findByText(CONFLICT_TEXT)).toBeTruthy();
+    expect(activityLines('stage-1')).toHaveLength(2);
+  });
+
+  it('página velha: a Atividade sumiu por fora; REMOVER mostra ACTIVITY_NOT_FOUND e a árvore é relida', async () => {
+    await openUnit1();
+    dropMockDraftActivity('unit-1', 's1-greetings');
+    await fireEvent.press(button(`${REMOVE_LABEL} Escolha s1-greetings`));
+    await fireEvent.press(
+      within(screen.getByTestId('content-remove-dialog')).getByRole('button', { name: REMOVE_LABEL }),
+    );
+    expect(await screen.findByText(PANEL_ERRORS.ACTIVITY_NOT_FOUND!)).toBeTruthy();
+    await waitFor(() => expect(activityLines('stage-1')).toEqual(['Diálogo · Meet Alex · s1-whats-your-name']));
+  });
+
+  it('página velha: as Atividades mudaram por fora; DESCER mostra ACTIVITY_ORDER_MISMATCH e a árvore é relida', async () => {
+    await openUnit1();
+    dropMockDraftActivity('unit-1', 's1-greetings');
+    await fireEvent.press(button(`${DOWN_LABEL} Diálogo s1-whats-your-name`));
+    expect(await screen.findByText(PANEL_ERRORS.ACTIVITY_ORDER_MISMATCH!)).toBeTruthy();
+    await waitFor(() => expect(activityLines('stage-1')).toHaveLength(1));
+  });
+
+  it('422 UNSUPPORTED_ACTIVITY_TYPE relê o /meta; o Tipo que saiu da lista deixa de estar escolhido', async () => {
+    override['POST /api/v1/admin/content/drafts/unit-1/stages/stage-2/activities'] = () =>
+      json({ code: 'UNSUPPORTED_ACTIVITY_TYPE' }, 422);
+    await openUnit1();
+    const metaReads = () => sent.filter((request) => request.path === '/api/v1/meta').length;
+    const before = metaReads();
+    override['GET /api/v1/meta'] = () =>
+      json({ data: { ...MOCK_META, activityTypes: MOCK_META.activityTypes.filter((t) => t.type !== 'reading') } });
+    await createIn('Campus tour', 'Leitura');
+    await screen.findByText(PANEL_ERRORS.UNSUPPORTED_ACTIVITY_TYPE!);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Leitura' })).toBeNull());
+    expect(metaReads()).toBeGreaterThan(before);
+    expect(disabled('content-new-activity-stage-2-submit')).toBe(true);
+  });
+
+  it('/meta com 5xx: TYPES_FAILED e CRIAR desabilitado; TENTAR DE NOVO relê e mostra os Tipos', async () => {
+    override['GET /api/v1/meta'] = () => json({ code: 'INTERNAL_ERROR' }, 500);
+    await openUnit1();
+    await fireEvent.press(button(`${NEW_ACTIVITY_LABEL} em Campus tour`));
+    expect(await screen.findByText(TYPES_FAILED)).toBeTruthy();
+    expect(disabled('content-new-activity-stage-2-submit')).toBe(true);
+    delete override['GET /api/v1/meta'];
+    await fireEvent.press(screen.getByTestId('content-new-activity-stage-2-retry'));
+    expect(await screen.findByRole('button', { name: 'Escolha' })).toBeTruthy();
+    expect(screen.queryByText(TYPES_FAILED)).toBeNull();
+  });
+
+  it('todos os Tipos acima do minAppVersion: NO_TYPES', async () => {
+    override['GET /api/v1/meta'] = () =>
+      json({ data: { minAppVersion: '0.0.1', activityTypes: [{ type: 'choice', sinceAppVersion: '0.1.0' }] } });
+    await openUnit1();
+    await fireEvent.press(button(`${NEW_ACTIVITY_LABEL} em Campus tour`));
+    expect(await screen.findByText(NO_TYPES)).toBeTruthy();
+    expect(disabled('content-new-activity-stage-2-submit')).toBe(true);
+  });
+
+  it('tocar no chip escolhido desfaz a escolha e desabilita CRIAR', async () => {
+    await openUnit1();
+    await fireEvent.press(button(`${NEW_ACTIVITY_LABEL} em Campus tour`));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Escolha' }));
+    expect(disabled('content-new-activity-stage-2-submit')).toBe(false);
+    await fireEvent.press(button('Escolha'));
+    expect(screen.getByRole('button', { name: 'Escolha' }).props.accessibilityState?.selected).toBe(false);
+    expect(disabled('content-new-activity-stage-2-submit')).toBe(true);
+  });
+
+  it('409 no DESCER da Atividade: a faixa de conflito', async () => {
+    await openUnit1();
+    touchMockDraft('unit-1', 'stage-1');
+    await fireEvent.press(button(`${DOWN_LABEL} Diálogo s1-whats-your-name`));
+    expect(await screen.findByText(CONFLICT_TEXT)).toBeTruthy();
+    expect(activityLines('stage-1')[0]).toBe('Diálogo · Meet Alex · s1-whats-your-name');
+  });
+
+  it('remover a última Atividade do Estágio mostra NO_ACTIVITIES', async () => {
+    await openUnit1();
+    await fireEvent.press(button(`${REMOVE_LABEL} Cartões s2-places`));
+    await fireEvent.press(
+      within(screen.getByTestId('content-remove-dialog')).getByRole('button', { name: REMOVE_LABEL }),
+    );
+    await waitFor(() =>
+      expect(within(screen.getByTestId('content-stage-stage-2')).getByText(NO_ACTIVITIES)).toBeTruthy(),
+    );
+    expect(activityLines('stage-2')).toEqual([]);
+  });
+
+  it('com uma escrita em curso, SUBIR, DESCER, REMOVER e NOVA ATIVIDADE ficam desabilitados; o formulário fica', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const path = '/api/v1/admin/content/drafts/unit-1/stages/stage-2/activities';
+    await openUnit1();
+    override[`POST ${path}`] = async () => {
+      await gate;
+      delete override[`POST ${path}`];
+      return json({ code: 'UNSUPPORTED_ACTIVITY_TYPE' }, 422);
+    };
+    await fireEvent.press(button(`${NEW_ACTIVITY_LABEL} em Campus tour`));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Escolha' }));
+    await fireEvent.press(button(CREATE_LABEL));
+    await waitFor(() => expect(disabled('content-activity-down-s1-whats-your-name')).toBe(true));
+    expect(disabled('content-activity-up-s1-greetings')).toBe(true);
+    expect(disabled('content-activity-remove-s1-greetings')).toBe(true);
+    expect(disabled('content-new-activity-open-stage-1')).toBe(true);
+    expect(disabled('content-stage-down-stage-1')).toBe(true);
+    expect(disabled('content-stage-remove-stage-2')).toBe(true);
+    await act(async () => {
+      release();
+    });
+    expect(
+      await within(screen.getByTestId('content-new-activity-stage-2')).findByText(
+        PANEL_ERRORS.UNSUPPORTED_ACTIVITY_TYPE!,
+      ),
+    ).toBeTruthy();
+    await waitFor(() => expect(disabled('content-activity-down-s1-whats-your-name')).toBe(false));
+    expect(disabled('content-new-activity-open-stage-1')).toBe(false);
+  });
+
+  it('o Estágio sumiu por fora: CRIAR mostra STAGE_NOT_FOUND na árvore relida', async () => {
+    await openUnit1();
+    await fireEvent.press(button(`${NEW_ACTIVITY_LABEL} em Campus tour`));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Escolha' }));
+    dropMockDraftStage('unit-1', 'stage-2');
+    await fireEvent.press(button(CREATE_LABEL));
+    expect(await screen.findByText(PANEL_ERRORS.STAGE_NOT_FOUND!)).toBeTruthy();
+    await waitFor(() => expect(stageNames()).toEqual(['Estágio 1 · Meet & Greet']));
+  });
+});
+
 describe('contentDrafts (8.2)', () => {
+  it('creatableTypes: a regra da publicação (sinceAppVersion até o minAppVersion, sem variante, sem repetido)', () => {
+    expect(
+      creatableTypes({
+        minAppVersion: '0.3.0',
+        activityTypes: [
+          { type: 'choice', sinceAppVersion: '0.1.0' },
+          { type: 'choice', sinceAppVersion: '0.1.0' },
+          { type: 'build', sinceAppVersion: '0.3.0' },
+          { type: 'venn' },
+          { type: 'future', sinceAppVersion: '0.10.0' },
+          { type: 'choice:truefalse', sinceAppVersion: '0.2.0' },
+          { type: 'odd', sinceAppVersion: 'v1' },
+        ],
+      }),
+    ).toEqual(['choice', 'build']);
+    expect(creatableTypes(undefined)).toEqual([]);
+    expect(
+      creatableTypes({ minAppVersion: 'x', activityTypes: [{ type: 'choice', sinceAppVersion: '0.1.0' }] }),
+    ).toEqual([]);
+  });
+
+  it('o nome do Tipo no Painel: os 14 do mapa e o type como reserva', () => {
+    expect(Object.keys(ACTIVITY_TYPE_LABELS)).toHaveLength(14);
+    expect(activityTypeLabel('grammar')).toBe('Grammar Time');
+    expect(activityTypeLabel('expression')).toBe('Expressão Útil');
+    expect(activityTypeLabel('toString')).toBe('toString');
+    expect(activityTypeLabel('novo')).toBe('novo');
+  });
+
   it('moved troca com o vizinho e não sai da lista', () => {
     expect(moved(['a', 'b', 'c'], 1, -1)).toEqual(['b', 'a', 'c']);
     expect(moved(['a', 'b', 'c'], 1, 1)).toEqual(['a', 'c', 'b']);

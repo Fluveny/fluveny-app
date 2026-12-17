@@ -20,3 +20,8 @@ export function isBelow(a: unknown, b: unknown): boolean {
   if (aMinor !== bMinor) return aMinor < bMinor;
   return aPatch < bPatch;
 }
+
+/** `a <= b`, as duas no formato X.Y.Z; fora do formato, `false` (a regra da publicação da API). */
+export function isAtMost(a: unknown, b: unknown): boolean {
+  return parseVersion(a) !== null && parseVersion(b) !== null && !isBelow(b, a);
+}

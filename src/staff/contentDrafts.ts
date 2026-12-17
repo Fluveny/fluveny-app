@@ -6,6 +6,8 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query';
 
 import { ApiError, deleteAt, get, getAt, post, postAt, putAt, type GetData, type PostBody } from '../api/client';
+import { useMeta, type Meta } from '../api/meta';
+import { isAtMost } from '../api/semver';
 import { renderPlain, type ContentText } from '../renderer';
 
 export const DRAFTS_PATH = '/api/v1/admin/content/drafts';
@@ -14,6 +16,9 @@ export const DRAFT_UNIT_PATH = '/api/v1/admin/content/drafts/{unitKey}/unit';
 export const DRAFT_STAGES_PATH = '/api/v1/admin/content/drafts/{unitKey}/stages';
 export const DRAFT_STAGE_PATH = '/api/v1/admin/content/drafts/{unitKey}/stages/{stageKey}';
 export const DRAFT_STAGE_ORDER_PATH = '/api/v1/admin/content/drafts/{unitKey}/stage-order';
+export const DRAFT_ACTIVITIES_PATH = '/api/v1/admin/content/drafts/{unitKey}/stages/{stageKey}/activities';
+export const DRAFT_ACTIVITY_PATH = '/api/v1/admin/content/drafts/{unitKey}/stages/{stageKey}/activities/{activityKey}';
+export const DRAFT_ACTIVITY_ORDER_PATH = '/api/v1/admin/content/drafts/{unitKey}/stages/{stageKey}/activity-order';
 
 /** As Unidades com rascunho; o prefixo também cobre o rascunho de cada Unidade. */
 export const DRAFTS_QUERY_KEY = ['staff', 'content', 'drafts'] as const;
@@ -121,6 +126,70 @@ export function reorderStages(unitKey: string, revision: number, stages: readonl
 /** Remove o Estágio e as Atividades dele, se a `revision` do Estágio é a gravada. */
 export function removeStage(unitKey: string, stageKey: string, revision: number) {
   return deleteAt(DRAFT_STAGE_PATH, { unitKey, stageKey }, { revision });
+}
+
+/** Cria uma Atividade vazia do Tipo no fim do Estágio; rejeita com `422 UNSUPPORTED_ACTIVITY_TYPE`, 404, rede. */
+export function createActivity(unitKey: string, stageKey: string, type: string) {
+  return postAt(DRAFT_ACTIVITIES_PATH, { unitKey, stageKey }, { type });
+}
+
+/** Grava a nova ordem das Atividades do Estágio, com a revisão do Estágio. */
+export function reorderActivities(unitKey: string, stageKey: string, revision: number, activities: readonly string[]) {
+  return putAt(DRAFT_ACTIVITY_ORDER_PATH, { unitKey, stageKey }, { revision, activities: [...activities] });
+}
+
+/** Remove a Atividade do Estágio, se a `revision` da Atividade é a gravada. */
+export function removeActivity(unitKey: string, stageKey: string, activityKey: string, revision: number) {
+  return deleteAt(DRAFT_ACTIVITY_PATH, { unitKey, stageKey, activityKey }, { revision });
+}
+
+/**
+ * O nome pt-BR de cada Tipo no Painel (8.3). Os nomes que já são do produto
+ * (Grammar Time, Build a Sentence, Swipe, Avatar) ficam como estão; Tipo fora
+ * do mapa aparece pelo próprio `type`.
+ */
+export const ACTIVITY_TYPE_LABELS: Readonly<Record<string, string>> = {
+  choice: 'Escolha',
+  gaps: 'Lacunas',
+  match: 'Associação',
+  speech: 'Fala',
+  free: 'Resposta Livre',
+  grammar: 'Grammar Time',
+  dialogue: 'Diálogo',
+  expression: 'Expressão Útil',
+  avatar: 'Avatar',
+  swipe: 'Swipe',
+  build: 'Build a Sentence',
+  reading: 'Leitura',
+  venn: 'Diagrama de Venn',
+  cards: 'Cartões',
+};
+
+/** O nome do Tipo no Painel; fora do mapa, o próprio `type`. */
+export function activityTypeLabel(type: string): string {
+  return Object.prototype.hasOwnProperty.call(ACTIVITY_TYPE_LABELS, type) ? ACTIVITY_TYPE_LABELS[type]! : type;
+}
+
+/**
+ * Os Tipos que a API aceita criar, a mesma regra da publicação: do `/meta`,
+ * com `sinceAppVersion` preenchido e até o `minAppVersion` da mesma resposta,
+ * e sem `:` (variante não é Tipo). Na ordem do `/meta`, sem repetidos.
+ */
+export function creatableTypes(meta: Meta | undefined): string[] {
+  if (!meta || !Array.isArray(meta.activityTypes)) return [];
+  const types: string[] = [];
+  for (const support of meta.activityTypes) {
+    const type = support?.type;
+    if (typeof type !== 'string' || !type || type.includes(':') || types.includes(type)) continue;
+    if (isAtMost(support.sinceAppVersion, meta.minAppVersion)) types.push(type);
+  }
+  return types;
+}
+
+/** Os Tipos que podem ser criados, do `/meta` (o mesmo cache da abertura do App). */
+export function useCreatableTypes() {
+  const meta = useMeta();
+  return { types: creatableTypes(meta.data), isPending: meta.isPending, isError: meta.isError, refetch: meta.refetch };
 }
 
 /** A lista de chaves com o item `index` trocado de lugar com o vizinho (`-1` sobe, `1` desce). */

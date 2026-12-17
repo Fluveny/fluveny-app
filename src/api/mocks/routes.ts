@@ -219,6 +219,7 @@ import { pronounOf } from '../../auth/student';
 import { chooseVariant, renderPlain } from '../../renderer/render';
 import { USAGE_GROUPS } from '../../staff/usage';
 import type { components, paths } from '../schema';
+import { isAtMost } from '../semver';
 
 export const MOCK_METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 type Method = (typeof MOCK_METHODS)[number];
@@ -2419,6 +2420,7 @@ export const MOCK_CREATED: ReadonlySet<string> = new Set([
   'POST /api/v1/team/accounts',
   'POST /api/v1/admin/content/drafts',
   'POST /api/v1/admin/content/drafts/{unitKey}/stages',
+  'POST /api/v1/admin/content/drafts/{unitKey}/stages/{stageKey}/activities',
 ]);
 
 /** As rotas que respondem `204 No Content` no contrato (as outras sem corpo dão 202), por `MÉTODO caminho`. */
@@ -3807,8 +3809,11 @@ async function mockPreviewAttempt(request: Request): Promise<{ data: AttemptResu
 // desligado (`forceMockDraftsDisabled`), revisão por parte (`409
 // DRAFT_CONFLICT`), chaves geradas do título com sufixo e nunca reaproveitadas,
 // `409 UNIT_ORDER_TAKEN`, `422 STAGE_ORDER_MISMATCH` e as pendências de Unidade
-// sem Estágios e de Estágio sem Atividades.
-type MockDraftActivity = { activityKey: string; type: string; title: string; revision: number };
+// sem Estágios e de Estágio sem Atividades. Desde a 8.3, criar (só Tipos do
+// `MOCK_META` que a API aceitaria, `422 UNSUPPORTED_ACTIVITY_TYPE`), reordenar
+// (`422 ACTIVITY_ORDER_MISMATCH`) e remover (`404 ACTIVITY_NOT_FOUND`) Atividade;
+// a Atividade nova nasce sem título, com a pendência dele.
+type MockDraftActivity = { activityKey: string; type: string; title?: string; revision: number };
 type MockDraftStage = {
   stageKey: string;
   title: string;
@@ -3894,6 +3899,21 @@ export function touchMockDraft(unitKey: string, stageKey?: string) {
   if (stage) stage.revision += 1;
 }
 
+/** Outra pessoa grava a Atividade por fora: a revisão lida dela fica velha (teste do 409 no REMOVER). */
+export function touchMockDraftActivity(unitKey: string, activityKey: string) {
+  const unit = mockDrafts.find((entry) => entry.unitKey === unitKey);
+  const activity = unit?.stages.flatMap((stage) => stage.activities).find((entry) => entry.activityKey === activityKey);
+  if (activity) activity.revision += 1;
+}
+
+/** Some com a Atividade por fora, sem subir a revisão do Estágio (testes do `ACTIVITY_NOT_FOUND` e do `ACTIVITY_ORDER_MISMATCH`). */
+export function dropMockDraftActivity(unitKey: string, activityKey: string) {
+  const unit = mockDrafts.find((entry) => entry.unitKey === unitKey);
+  for (const stage of unit?.stages ?? []) {
+    stage.activities = stage.activities.filter((activity) => activity.activityKey !== activityKey);
+  }
+}
+
 /** Some com o Estágio por fora, sem subir a revisão da Unidade (testes do 404 `STAGE_NOT_FOUND` e do 422 `STAGE_ORDER_MISMATCH`). */
 export function dropMockDraftStage(unitKey: string, stageKey: string) {
   const unit = mockDrafts.find((entry) => entry.unitKey === unitKey);
@@ -3940,7 +3960,13 @@ function draftKey(title: string, fallback: string): string {
   for (;;) {
     draftKeySeq += 1;
     const key = `${slug}-${draftKeySeq.toString(36).padStart(4, '0')}`;
-    const live = mockDrafts.some((unit) => unit.unitKey === key || unit.stages.some((stage) => stage.stageKey === key));
+    const live = mockDrafts.some(
+      (unit) =>
+        unit.unitKey === key ||
+        unit.stages.some(
+          (stage) => stage.stageKey === key || stage.activities.some((activity) => activity.activityKey === key),
+        ),
+    );
     if (!live && !usedDraftKeys.has(key)) {
       usedDraftKeys.add(key);
       return key;
@@ -4005,14 +4031,22 @@ function stageView(stage: MockDraftStage): components['schemas']['StageDraft'] {
     revision: stage.revision,
     updatedBy: stage.updatedBy,
     updatedAt: stage.updatedAt,
-    activities: stage.activities.map((activity) => ({
+    activities: stage.activities.map((activity) => activityView(stage, activity)),
+  };
+}
+
+function activityView(stage: MockDraftStage, activity: MockDraftActivity): components['schemas']['ActivityDraft'] {
+  return {
+    activityKey: activity.activityKey,
+    type: activity.type,
+    activity: {
       activityKey: activity.activityKey,
       type: activity.type,
-      activity: { activityKey: activity.activityKey, type: activity.type, title: activity.title },
-      revision: activity.revision,
-      updatedBy: stage.updatedBy,
-      updatedAt: stage.updatedAt,
-    })),
+      ...(activity.title !== undefined ? { title: activity.title } : {}),
+    },
+    revision: activity.revision,
+    updatedBy: stage.updatedBy,
+    updatedAt: stage.updatedAt,
   };
 }
 
@@ -4036,6 +4070,17 @@ function draftProblems(unit: MockDraftUnit): components['schemas']['ContentProbl
         rule: 'SCHEMA_VIOLATION',
         message: 'O Estágio precisa de pelo menos uma Atividade.',
       });
+    }
+    for (const activity of stage.activities) {
+      if (activity.title === undefined) {
+        problems.push({
+          file: `units/${unit.unitKey}/activities/${activity.activityKey}.json`,
+          pointer: '',
+          key: activity.activityKey,
+          rule: 'SCHEMA_VIOLATION',
+          message: 'Falta o campo obrigatório "title".',
+        });
+      }
     }
   }
   return problems;
@@ -4175,9 +4220,91 @@ function mockRemoveDraftStage(request: Request) {
   };
 }
 
+/** Se a API aceitaria criar o Tipo: do `/meta`, com `sinceAppVersion` até o `minAppVersion`, sem `:`. */
+function mockCreatableType(type: string): boolean {
+  if (type.includes(':')) return false;
+  const support = MOCK_META.activityTypes.find((entry) => entry.type === type);
+  return support !== undefined && isAtMost(support.sinceAppVersion, MOCK_META.minAppVersion);
+}
+
+async function mockCreateDraftActivity(request: Request) {
+  const author = draftsStaff(request);
+  const unit = draftUnitOf(request);
+  const body = await draftBody(request);
+  const stage = draftStageOf(request, unit);
+  if (typeof body.type !== 'string' || !body.type) throw new MockProblem(400, 'VALIDATION_FAILED');
+  if (!mockCreatableType(body.type)) throw new MockProblem(422, 'UNSUPPORTED_ACTIVITY_TYPE');
+  const activity: MockDraftActivity = { activityKey: draftKey(body.type, 'activity'), type: body.type, revision: 1 };
+  stage.activities.push(activity);
+  Object.assign(stage, { revision: stage.revision + 1, updatedBy: author, updatedAt: new Date().toISOString() });
+  return {
+    data: { activity: activityView(stage, activity), stageRevision: stage.revision, problems: draftProblems(unit) },
+  };
+}
+
+async function mockReorderDraftActivities(request: Request) {
+  const author = draftsStaff(request);
+  const unit = draftUnitOf(request);
+  const stage = draftStageOf(request, unit);
+  const body = await draftBody(request);
+  if (!Array.isArray(body.activities)) throw new MockProblem(400, 'VALIDATION_FAILED');
+  if (draftRevision(body.revision) !== stage.revision) throw new MockProblem(409, 'DRAFT_CONFLICT');
+  const wanted = body.activities as unknown[];
+  const current = stage.activities.map((activity) => activity.activityKey);
+  if (
+    wanted.length !== current.length ||
+    wanted.some((key) => typeof key !== 'string') ||
+    [...(wanted as string[])].sort().join('\n') !== [...current].sort().join('\n')
+  ) {
+    throw new MockProblem(422, 'ACTIVITY_ORDER_MISMATCH');
+  }
+  stage.activities = (wanted as string[]).map((key) => stage.activities.find((entry) => entry.activityKey === key)!);
+  Object.assign(stage, { revision: stage.revision + 1, updatedBy: author, updatedAt: new Date().toISOString() });
+  return stageSaved(unit, stage);
+}
+
+function mockRemoveDraftActivity(request: Request) {
+  const author = draftsStaff(request);
+  const unit = draftUnitOf(request);
+  const stage = draftStageOf(request, unit);
+  const raw = new URL(request.url, 'http://mock').searchParams.get('revision');
+  const revision = Number(raw);
+  if (raw === null || raw.trim() === '' || !Number.isInteger(revision)) throw new MockProblem(400, 'VALIDATION_FAILED');
+  const activityKey = draftSegment(request, 'activities');
+  const activity = stage.activities.find((entry) => entry.activityKey === activityKey);
+  if (!activity) throw new MockProblem(404, 'ACTIVITY_NOT_FOUND');
+  if (revision !== activity.revision) throw new MockProblem(409, 'DRAFT_CONFLICT');
+  stage.activities = stage.activities.filter((entry) => entry !== activity);
+  Object.assign(stage, { revision: stage.revision + 1, updatedBy: author, updatedAt: new Date().toISOString() });
+  return { data: { stageRevision: stage.revision, problems: draftProblems(unit) } };
+}
+
+/**
+ * O `/meta` do mock: a versão mínima e os Tipos como na API (`LearningActivityTypes`),
+ * com as variantes (`choice:truefalse`…), que o Painel não oferece na criação.
+ * O `minAppVersion` também liga o guard de versão do App com o mock: precisa
+ * ficar ≤ a versão do App (`package.json`), senão o mock abre na tela "Atualize".
+ */
+export const MOCK_META: components['schemas']['Meta'] = {
+  minAppVersion: '0.3.0',
+  activityTypes: [
+    ...['choice', 'dialogue', 'cards', 'expression', 'speech', 'match', 'gaps', 'free', 'grammar'].map((type) => ({
+      type,
+      sinceAppVersion: '0.1.0',
+    })),
+    { type: 'choice:truefalse', sinceAppVersion: '0.2.0' },
+    { type: 'choice:guesswho', sinceAppVersion: '0.2.0' },
+    ...['avatar', 'reading', 'swipe', 'build'].map((type) => ({ type, sinceAppVersion: '0.3.0' })),
+    { type: 'speech:personalized', sinceAppVersion: '0.3.0' },
+    { type: 'gaps:profile', sinceAppVersion: '0.3.0' },
+    { type: 'choice:personalized', sinceAppVersion: '0.3.0' },
+    { type: 'venn', sinceAppVersion: '0.3.0' },
+  ],
+};
+
 export const mockRoutes: MockRoutes = {
   '/api/v1/meta': {
-    get: () => ({ data: { minAppVersion: '0.0.0', activityTypes: [] } }),
+    get: () => ({ data: MOCK_META }),
   },
   '/api/v1/units': {
     get: () => ({ data: [unit1, unit2] }),
@@ -4378,8 +4505,17 @@ export const mockRoutes: MockRoutes = {
     put: mockSaveDraftStage,
     delete: mockRemoveDraftStage,
   },
+  '/api/v1/admin/content/drafts/{unitKey}/stages/{stageKey}/activities': {
+    post: mockCreateDraftActivity,
+  },
+  '/api/v1/admin/content/drafts/{unitKey}/stages/{stageKey}/activities/{activityKey}': {
+    delete: mockRemoveDraftActivity,
+  },
+  '/api/v1/admin/content/drafts/{unitKey}/stages/{stageKey}/activity-order': {
+    put: mockReorderDraftActivities,
+  },
   // A gravação de Atividade e a importação ainda não são chamadas pelo App: o PUT da Atividade é um
-  // marcador até a 8.3, que traz o mock de verdade.
+  // marcador até a 8.4, que traz o mock de verdade.
   '/api/v1/admin/content/drafts/{unitKey}/activities/{activityKey}': {
     put: (request) => {
       draftsStaff(request);
