@@ -28,6 +28,11 @@ let sdk: Sdk | undefined;
 let loading: Promise<void> | undefined;
 let queue: unknown[] = [];
 
+/** Um aviso na fila, à espera do SDK (vai como `captureMessage` com nível `warning`). */
+class QueuedWarning {
+  constructor(readonly message: string) {}
+}
+
 function enqueue(error: unknown): void {
   if (queue.length < QUEUE_LIMIT) queue.push(error);
 }
@@ -89,7 +94,10 @@ export function loadSentry(): Promise<void> {
       unlisten();
       const pending = queue;
       queue = [];
-      for (const error of pending) loaded.captureException(error);
+      for (const error of pending) {
+        if (error instanceof QueuedWarning) loaded.captureMessage(error.message, 'warning');
+        else loaded.captureException(error);
+      }
     },
     () => giveUp(),
   );
@@ -104,6 +112,13 @@ export function captureError(error: unknown): void {
   if (!dsn) return;
   if (sdk) sdk.captureException(error);
   else enqueue(error);
+}
+
+/** Um aviso (nível `warning`), não um erro: algo inesperado que o App contornou. */
+export function captureWarning(message: string): void {
+  if (!dsn) return;
+  if (sdk) sdk.captureMessage(message, 'warning');
+  else enqueue(new QueuedWarning(message));
 }
 
 /** Sem `Sentry.wrap` no web: ele puxaria o SDK para a primeira tela. */

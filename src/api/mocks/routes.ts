@@ -3820,7 +3820,8 @@ async function mockPreviewAttempt(request: Request): Promise<{ data: AttemptResu
 // chaves novas (`count`, `avoid`) e `GET /admin/content/schema` devolve o
 // fixture `editor-schema.json` que o `api:sync` grava do sha do contrato. As
 // pendências seguem o formato da API: a Atividade no arquivo do Estágio, no
-// ponteiro `/activities/<posição>`.
+// ponteiro `/activities/<posição>`. Desde a 8.5, o Estágio `stage-3` traz o
+// Swipe real da unit-1 e um Venn real (a fixture da API), para o `swipeItemRef`.
 type MockDraftActivity = {
   activityKey: string;
   type: string;
@@ -3909,6 +3910,96 @@ export function mockDraftGaps(): Record<string, unknown> {
   };
 }
 
+/** O Swipe `s3-swipe` da unit-1 (`content/units/unit-1/stages/stage-3.json`), como está lá (8.5). */
+export function mockDraftSwipe(): Record<string, unknown> {
+  return {
+    activityKey: 's3-swipe',
+    type: 'swipe',
+    title: 'What do you like?',
+    instruction: 'Do you like it?',
+    items: [
+      { itemKey: 'coffee', label: 'coffee', likeSentence: 'I like coffee.', dislikeSentence: "I don't like coffee." },
+      { itemKey: 'tea', label: 'tea', likeSentence: 'I like tea.', dislikeSentence: "I don't like tea." },
+      { itemKey: 'cake', label: 'cake', likeSentence: 'I like cake.', dislikeSentence: "I don't like cake." },
+      {
+        itemKey: 'sandwich',
+        label: 'sandwich',
+        likeSentence: 'I like sandwiches.',
+        dislikeSentence: "I don't like sandwiches.",
+      },
+    ],
+    menuTitle: 'Your menu',
+  };
+}
+
+/**
+ * O Venn `s3-compare` da fixture `venn-activity-full` da API (a unit-1 não tem Venn), que aponta para
+ * os cartões do `mockDraftSwipe` (8.5).
+ */
+export function mockDraftVenn(): Record<string, unknown> {
+  return {
+    activityKey: 's3-compare',
+    type: 'venn',
+    title: 'Alex and you',
+    prompt: 'Tap an item, then tap the area where it goes.',
+    items: [
+      {
+        itemKey: 's3-cmp-coffee',
+        swipeItemKey: 'coffee',
+        label: 'coffee',
+        alexLikes: true,
+        sentences: {
+          both: 'We both like coffee.',
+          student: "I like coffee, but Alex doesn't.",
+          alex: "Alex likes coffee, but I don't.",
+          neither: "I don't like coffee, and Alex doesn't either.",
+        },
+        justification: 'Alex said: "I like coffee."',
+      },
+      {
+        itemKey: 's3-cmp-tea',
+        swipeItemKey: 'tea',
+        label: 'tea',
+        alexLikes: false,
+        sentences: {
+          both: 'We both like tea.',
+          student: "I like tea, but Alex doesn't.",
+          alex: "Alex likes tea, but I don't.",
+          neither: "I don't like tea, and Alex doesn't either.",
+        },
+        justification: 'Alex said: "I don\'t like tea."',
+      },
+      {
+        itemKey: 's3-cmp-cake',
+        swipeItemKey: 'cake',
+        label: 'cake',
+        alexLikes: true,
+        sentences: {
+          both: 'We both like cake.',
+          student: "I like cake, but Alex doesn't.",
+          alex: "Alex likes cake, but I don't.",
+          neither: "I don't like cake, and Alex doesn't either.",
+        },
+        justification: 'Alex said: "I like cake."',
+      },
+      {
+        itemKey: 's3-cmp-sub',
+        swipeItemKey: 'sandwich',
+        label: 'sandwich',
+        alexLikes: false,
+        sentences: {
+          both: 'We both like sandwiches.',
+          student: "I like sandwiches, but Alex doesn't.",
+          alex: "Alex likes sandwiches, but I don't.",
+          neither: "I don't like sandwiches, and Alex doesn't either.",
+        },
+        justification: 'Alex said: "I don\'t like sandwiches."',
+      },
+    ],
+    xp: 20,
+  };
+}
+
 /** O catálogo de mídia do rascunho de exemplo. */
 const MOCK_DRAFT_MEDIA = { 'test-person': { kind: 'image', source: 'bundled' } };
 
@@ -3945,6 +4036,10 @@ function initialDrafts(): MockDraftUnit[] {
           { activityKey: 's2-places', type: 'cards', title: 'Places on campus' },
           mockDraftGaps() as { activityKey: string; type: string },
         ]),
+        stage('stage-3', 'Coffee break', [
+          mockDraftSwipe() as { activityKey: string; type: string },
+          mockDraftVenn() as { activityKey: string; type: string },
+        ]),
       ],
     },
   ];
@@ -3956,9 +4051,42 @@ let draftKeySeq = 0;
 /** Toda chave que já existiu (rascunho ou versão): nunca volta. */
 const usedDraftKeys = new Set<string>();
 
+/** As chaves que o `POST .../keys` devolve antes das geradas, por prefixo e na ordem (testes da 8.5b). */
+let queuedDraftKeys = new Map<string, string[]>();
+
+/**
+ * As próximas chaves do `POST .../keys` para cada prefixo, na ordem (montar uma Atividade igual à da
+ * fixture). Cada uma só sai se não está em uso, nem em `avoid`, como as geradas.
+ */
+export function queueMockDraftKeys(byPrefix: Readonly<Record<string, readonly string[]>>) {
+  queuedDraftKeys = new Map(Object.entries(byPrefix).map(([prefix, keys]) => [prefix, [...keys]]));
+}
+
+/**
+ * Põe as Atividades no Estágio `stageKey` da unit-1 (criado no fim, se falta), tirando antes as de
+ * mesma chave de qualquer Estágio (testes de ida e volta da 8.5b).
+ */
+export function seedMockDraftActivities(
+  stageKey: string,
+  activities: readonly (Record<string, unknown> & { activityKey: string; type: string })[],
+) {
+  const unit = mockDrafts.find((entry) => entry.unitKey === 'unit-1')!;
+  const keys = new Set(activities.map((activity) => activity.activityKey));
+  for (const stage of unit.stages) stage.activities = stage.activities.filter((entry) => !keys.has(entry.activityKey));
+  let stage = unit.stages.find((entry) => entry.stageKey === stageKey);
+  if (!stage) {
+    stage = { stageKey, title: stageKey, revision: 1, updatedBy: 'import', updatedAt: MOCK_DRAFT_AT, activities: [] };
+    unit.stages.push(stage);
+  }
+  for (const json of activities) {
+    stage.activities.push({ activityKey: json.activityKey, type: json.type, json: structuredClone(json), revision: 1 });
+  }
+}
+
 /** Volta o rascunho do mock à Unidade de exemplo, com o editor ligado (testes). */
 export function resetMockDrafts() {
   mockDrafts = initialDrafts();
+  queuedDraftKeys = new Map();
   draftsDisabled = false;
   draftKeySeq = 0;
   usedDraftKeys.clear();
@@ -4453,6 +4581,14 @@ async function mockNewDraftKeys(request: Request) {
   const taken = draftKeysInUse();
   for (const key of avoid as string[]) taken.add(key);
   const keys: string[] = [];
+  const queued = queuedDraftKeys.get(prefix) ?? [];
+  while (keys.length < count && queued.length > 0) {
+    const key = queued.shift()!;
+    if (taken.has(key)) continue;
+    taken.add(key);
+    usedDraftKeys.add(key);
+    keys.push(key);
+  }
   while (keys.length < count) {
     draftKeySeq += 1;
     const key = `${prefix}-${draftKeySeq.toString(36).padStart(4, '0')}`;

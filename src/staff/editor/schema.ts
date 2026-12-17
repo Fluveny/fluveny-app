@@ -3,7 +3,11 @@
 // anotações `x-fluveny-editor` (rótulo, ordem, ajuda, `widget`, `refersTo`,
 // `enumLabels`, `visibleWhen`, `itemWidget`) e as contas que o formulário faz
 // sobre o valor da Atividade (pointer, condição de visibilidade, chaves). Sem
-// React: as funções puras ficam aqui e são testadas sozinhas.
+// React: as funções puras ficam aqui e são testadas sozinhas. Desde a 8.5, o
+// `visibleWhen` de presença (`present`), o grupo exclusivo da raiz (`exclusive`)
+// e a tolerância a anotação desconhecida (`tolerance.ts`).
+import knownWidgets from '../../api/editor-widgets.json';
+import { warnUnknownAnnotation } from './tolerance';
 
 export type JsonObject = Record<string, unknown>;
 
@@ -16,8 +20,14 @@ export type EditorAnnotation = {
   itemWidget?: string;
   refersTo?: string;
   enumLabels?: Readonly<Record<string, string>>;
-  visibleWhen?: { field: string; in: readonly string[] };
+  /** `in`: o campo de condição tem um dos valores; `present`: a chave dele está no objeto (8.5). */
+  visibleWhen?: { field: string; in?: readonly string[]; present?: boolean };
+  /** Só na raiz (`exclusiveGroup`, 8.5): os grupos de listas das quais só uma vale por vez. */
+  exclusive?: readonly (readonly string[])[];
 };
+
+/** Os `widget` do registro da API no sha do contrato (`editor-widgets.json`). */
+const KNOWN_WIDGETS: ReadonlySet<string> = new Set(knownWidgets as string[]);
 
 /** Os arquivos do schema, pelo caminho relativo a `content/schema` (`activities/choice.schema.json`…). */
 export type SchemaFiles = Readonly<Record<string, unknown>>;
@@ -149,7 +159,13 @@ export function itemNodeOf(files: SchemaFiles, list: SchemaNode): SchemaNode {
 export function widgetOf(node: SchemaNode): string {
   const explicit = node.annotation.widget;
   // A raiz do texto declara `contentText`; o `textarea` da propriedade vence (o texto em várias linhas).
-  if (explicit) return explicit;
+  // Um `widget` que o Painel não conhece (a API à frente) cai na dedução, com um aviso no Sentry.
+  if (typeof explicit === 'string' && explicit) {
+    if (KNOWN_WIDGETS.has(explicit)) return explicit;
+    warnUnknownAnnotation('widget', explicit);
+  } else if (explicit !== undefined) {
+    warnUnknownAnnotation('widget', JSON.stringify(explicit) ?? typeof explicit);
+  }
   if (node.text) return 'contentText';
   const schema = node.schema;
   if ('const' in schema) return 'hidden';
@@ -169,6 +185,9 @@ export function widgetOf(node: SchemaNode): string {
       return 'unknown';
   }
 }
+
+/** O `widget` é um objeto de campos: `object`, ou o `exclusiveGroup` (o objeto com a escolha da forma). */
+export const isObjectWidget = (widget: string) => widget === 'object' || widget === 'exclusiveGroup';
 
 /** Um objeto que envolve o campo, do mais externo ao mais interno: o nó e o valor atual. */
 export type Enclosing = { node: SchemaNode; value: unknown };
@@ -199,22 +218,101 @@ function relativeTarget(
 }
 
 /**
- * Se o campo aparece (`visibleWhen`): o campo de condição tem um dos valores de `in`; ausente, vale
- * o primeiro valor do `enum` dele (o `variant` ausente da Escolha é `vocab`).
+ * Se o campo aparece (`visibleWhen`): com `in`, o campo de condição tem um dos valores; ausente, vale
+ * o primeiro valor do `enum` dele (o `variant` ausente da Escolha é `vocab`). Com `present`, a chave
+ * do campo de condição está no objeto (qualquer valor, inclusive lista vazia). Condição de outra
+ * forma (a API à frente) conta como visível, com um aviso no Sentry.
  */
 export function isVisible(files: SchemaFiles, node: SchemaNode, enclosing: readonly Enclosing[]): boolean {
-  const condition = node.annotation.visibleWhen;
-  if (!condition) return true;
-  const target = relativeTarget(files, enclosing, condition.field);
-  if (!target) return true;
-  const options = target.property.node.schema.enum;
-  const value = target.value ?? (Array.isArray(options) ? options[0] : undefined);
-  return condition.in.includes(String(value));
+  const condition: unknown = node.annotation.visibleWhen;
+  if (condition === undefined) return true;
+  const shape = isObject(condition) ? Object.keys(condition).sort().join(',') : typeof condition;
+  if (!isObject(condition) || typeof condition.field !== 'string') {
+    warnUnknownAnnotation('visibleWhen', shape);
+    return true;
+  }
+  const { in: values, present } = condition;
+  if (Array.isArray(values) && present === undefined) {
+    const target = relativeTarget(files, enclosing, condition.field);
+    if (!target) return true;
+    const options = target.property.node.schema.enum;
+    const value = target.value ?? (Array.isArray(options) ? options[0] : undefined);
+    return values.map(String).includes(String(value));
+  }
+  if (present === true && values === undefined) {
+    const target = relativeTarget(files, enclosing, condition.field);
+    return !target || target.value !== undefined;
+  }
+  warnUnknownAnnotation('visibleWhen', shape);
+  return true;
+}
+
+/**
+ * Os grupos exclusivos do objeto (`exclusive` da raiz), só com listas que ele tem. A parte malformada
+ * (não lista, nome que não é propriedade, propriedade já de um grupo anterior, grupo com menos de
+ * duas) é ignorada, com um aviso no Sentry.
+ */
+export function exclusiveGroups(files: SchemaFiles, node: SchemaNode): string[][] {
+  const groups: unknown = node.annotation.exclusive;
+  if (groups === undefined) return [];
+  const malformed = () => warnUnknownAnnotation('exclusive', JSON.stringify(groups) ?? typeof groups);
+  if (!Array.isArray(groups)) {
+    malformed();
+    return [];
+  }
+  const names = new Set(propertiesOf(files, node).map((entry) => entry.name));
+  const claimed = new Set<string>();
+  const valid: string[][] = [];
+  for (const group of groups) {
+    if (!Array.isArray(group)) {
+      malformed();
+      continue;
+    }
+    const kept = group.filter(
+      (name): name is string => typeof name === 'string' && names.has(name) && !claimed.has(name),
+    );
+    if (kept.length !== group.length || kept.length < 2) malformed();
+    if (kept.length < 2) continue;
+    for (const name of kept) claimed.add(name);
+    valid.push(kept);
+  }
+  return valid;
+}
+
+/** A assinatura de um grupo exclusivo (a chave estável do estado da forma escolhida). */
+export const groupSignature = (group: readonly string[]) => group.join('|');
+
+/** A forma do grupo que o valor tem: a primeira propriedade do grupo presente no objeto. */
+export function presentShape(group: readonly string[], value: unknown): string | undefined {
+  return isObject(value) ? group.find((name) => value[name] !== undefined) : undefined;
+}
+
+/**
+ * O valor com a forma `shape` do grupo: as outras propriedades do grupo saem do JSON, junto com os
+ * campos que só aparecem com elas (`visibleWhen` de presença, a `signature` da Leitura).
+ */
+export function withShape(
+  files: SchemaFiles,
+  node: SchemaNode,
+  value: unknown,
+  group: readonly string[],
+  shape: string,
+): JsonObject {
+  const removed = new Set(group.filter((name) => name !== shape));
+  const next: JsonObject = isObject(value) ? { ...value } : {};
+  for (const name of removed) delete next[name];
+  // Os campos cuja condição (`present` ou `in`) olha uma lista tirada e deixou de valer saem junto.
+  for (const property of propertiesOf(files, node)) {
+    const condition: unknown = property.node.annotation.visibleWhen;
+    if (!isObject(condition) || typeof condition.field !== 'string' || !removed.has(condition.field)) continue;
+    if (!isVisible(files, property.node, [{ node, value: next }])) delete next[property.name];
+  }
+  return next;
 }
 
 /** A propriedade `generatedKey` de um item de lista (a chave dele), ou `null`. */
 export function keyPropertyOf(files: SchemaFiles, item: SchemaNode): string | null {
-  if (widgetOf(item) !== 'object') return null;
+  if (!isObjectWidget(widgetOf(item))) return null;
   return propertiesOf(files, item).find((entry) => widgetOf(entry.node) === 'generatedKey')?.name ?? null;
 }
 
@@ -241,6 +339,27 @@ export function keyRefOptions(
     .map((entry) => ({ key: entry[keyProperty] as string, text: textProperty ? entry[textProperty] : undefined }));
 }
 
+/**
+ * Os valores da mesma propriedade nos outros itens da lista do campo (`/items/0/swipeItemKey` → o
+ * `swipeItemKey` de `/items/1`, `/items/2`…), lidos do valor da Atividade (o objeto mais externo).
+ * Fora de um item de lista, nenhum.
+ */
+export function siblingValues(enclosing: readonly Enclosing[], pointer: string): unknown[] {
+  const segments = pointerSegments(pointer);
+  if (segments.length < 3 || !enclosing[0]) return [];
+  const name = segments[segments.length - 1]!;
+  const index = segments[segments.length - 2]!;
+  if (!/^\d+$/.test(index)) return [];
+  let list: unknown = enclosing[0].value;
+  for (const segment of segments.slice(0, -2)) {
+    list = Array.isArray(list) ? list[Number(segment)] : isObject(list) ? list[segment] : undefined;
+  }
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((entry, position) => position !== Number(index) && isObject(entry))
+    .map((entry) => (entry as JsonObject)[name]);
+}
+
 /** O prefixo da chave nova pelo nome da propriedade (`optionKey` → `option`, `sentenceKey` → `sentence`). */
 export function keyPrefix(property: string): string {
   const base = property
@@ -259,7 +378,7 @@ export function collectKeys(files: SchemaFiles, node: SchemaNode, value: unknown
   } else if (widget === 'list' && Array.isArray(value)) {
     const item = itemNodeOf(files, node);
     for (const entry of value) collectKeys(files, item, entry, into);
-  } else if ((widget === 'object' || node.schema.type === 'object') && isObject(value)) {
+  } else if ((isObjectWidget(widget) || node.schema.type === 'object') && isObject(value)) {
     for (const property of propertiesOf(files, node)) collectKeys(files, property.node, value[property.name], into);
   }
   return into;
@@ -292,7 +411,7 @@ export function cleanForSave(
       .map((entry) => cleanForSave(files, item, entry, enclosing) ?? blank)
       .filter((entry) => entry !== undefined);
   }
-  if ((widget === 'object' || node.schema.type === 'object') && isObject(value) && !node.text) {
+  if ((isObjectWidget(widget) || node.schema.type === 'object') && isObject(value) && !node.text) {
     const inside = [...enclosing, { node, value }];
     const next: JsonObject = { ...value };
     for (const property of propertiesOf(files, node)) {

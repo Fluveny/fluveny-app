@@ -1,6 +1,8 @@
 [
   "contentText",
+  "emoji",
   "enum",
+  "exclusiveGroup",
   "generatedKey",
   "hidden",
   "integer",
@@ -8,5 +10,7 @@
   "list",
   "media",
   "object",
-  "textarea"
+  "swipeItemRef",
+  "textarea",
+  "variableName"
 ]

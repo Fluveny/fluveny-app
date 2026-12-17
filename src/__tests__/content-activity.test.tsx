@@ -3,7 +3,8 @@
 // formas de pronome, placeholder fora da gramática, ADICIONAR com chaves novas,
 // campo escondido pelo `visibleWhen`, SALVAR (revisão, 409, 422), pendência que
 // leva ao campo, alteração não salva, Tipo sem formulário, ida e volta, e o
-// registro de componentes × `editor-widgets.json`. Uma linha por teste.
+// registro de componentes × `editor-widgets.json`. Uma linha por teste. Desde a
+// 8.5b, no fim, os Tipos ricos e a ida e volta dos 14 Tipos.
 import { router } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { AccessibilityInfo, Platform } from 'react-native';
@@ -29,13 +30,19 @@ import {
   mockDraftActivityJson,
   mockDraftChoice,
   mockDraftGaps,
+  mockDraftSwipe,
   mockRoutes,
+  queueMockDraftKeys,
   resetMockStudents,
+  seedMockDraftActivities,
   touchMockDraftActivity,
 } from '../api/mocks/routes';
 import { AppProviders, createQueryClient } from '../AppProviders';
 import { forgetCachedSession } from '../auth/session';
+import { captureError, captureWarning } from '../observability/sentry';
+import unit1Activities from '../staff/editor/__tests__/fixtures/unit-1-activities.json';
 import { editorFocus, focusField } from '../staff/editor/ActivityForm';
+import { fieldTestId } from '../staff/editor/context';
 import {
   placeholderError,
   PRONOUN_EMPTY,
@@ -47,7 +54,38 @@ import { INTEGER_INVALID, integerBelow } from '../staff/editor/fields/Integer';
 import { missingKeyLabel } from '../staff/editor/fields/KeyRef';
 import { ADD_LABEL, ITEM_REMOVE_LABEL, ITEM_UP_LABEL } from '../staff/editor/fields/ListField';
 import { MEDIA_EMPTY } from '../staff/editor/fields/Media';
-import { isObject, type SchemaFiles } from '../staff/editor/schema';
+import {
+  SHAPE_SWITCH_CANCEL,
+  SHAPE_SWITCH_CONFIRM,
+  SHAPE_SWITCH_TITLE,
+  shapePointer,
+  shapeSwitchBody,
+} from '../staff/editor/fields/ObjectField';
+import { booleanInvalid } from '../staff/editor/fields/BooleanField';
+import { EMOJI_EMPTY } from '../staff/editor/fields/Emoji';
+import { SWIPE_ITEMS_EMPTY, swipeItemMissing, swipeItemUsed } from '../staff/editor/fields/SwipeItemRef';
+import {
+  VARIABLE_NAME_DUPLICATE,
+  VARIABLE_NAME_INVALID,
+  VARIABLE_NAME_NOT_TEXT,
+  VARIABLE_NAME_NOTE,
+  variableNameTooLong,
+} from '../staff/editor/fields/VariableName';
+import {
+  activityNode,
+  childPointer,
+  exclusiveGroups,
+  isObject,
+  isObjectWidget,
+  itemNodeOf,
+  keyPrefix,
+  presentShape,
+  propertiesOf,
+  widgetOf,
+  type SchemaFiles,
+  type SchemaNode,
+} from '../staff/editor/schema';
+import { forgetAnnotationWarnings } from '../staff/editor/tolerance';
 import { DEDUCED_FIELDS, EDITOR_WIDGETS } from '../staff/editor/widgets';
 import { PANEL_ERRORS, panelErrorFor } from '../staff/errors';
 import { forgetLoadedScreens, screensImport } from '../staff/lazy';
@@ -60,6 +98,7 @@ import {
   SAVE_INVALID,
   SAVED_TEXT,
   SCHEMA_FAILED,
+  swipeItemsOf,
 } from '../staff/PanelContentActivity';
 import { SAVE_LABEL } from '../staff/PanelContentDrafts';
 import { NO_PROBLEMS, OPEN_ACTIVITY_LABEL, problemsCount, RELOAD_LABEL } from '../staff/PanelContentUnit';
@@ -69,7 +108,7 @@ import { clearVisitorCache } from '../visitor/useVisitor';
 
 jest.mock('../observability/sentry', () => {
   const actual = jest.requireActual('../observability/sentry');
-  return { ...actual, captureError: jest.fn() };
+  return { ...actual, captureError: jest.fn(), captureWarning: jest.fn() };
 });
 
 const json = (body: unknown, status = 200) =>
@@ -498,7 +537,9 @@ describe('Formulário de Atividade (8.4)', () => {
     await waitFor(() => expect(removed).toHaveBeenCalled());
   });
 
-  it('Tipo da 8.5 (Cartões): JSON só leitura com o aviso, sem SALVAR', async () => {
+  it('Tipo fora de editorTypes (Cartões, com a API sem ele): JSON só leitura com o aviso, sem SALVAR', async () => {
+    override[SCHEMA_GET] = () =>
+      json({ data: { ...editorSchema, editorTypes: editorSchema.editorTypes.filter((type) => type !== 'cards') } });
     await openActivity('Cartões s2-places');
     expect(screen.getByText(READ_ONLY_NOTICE)).toBeTruthy();
     expect(JSON.parse(String(field('content-activity-json').props.children))).toEqual({
@@ -779,5 +820,477 @@ describe('Registro de componentes (8.4)', () => {
     walk((editorSchema as { files: SchemaFiles }).files);
     expect(used.size).toBeGreaterThan(0);
     for (const widget of used) expect(Object.keys(EDITOR_WIDGETS)).toContain(widget);
+  });
+});
+
+// 8.5b: os Tipos ricos (Avatar, Swipe, Leitura, Cartões, Venn) no formulário,
+// os quatro `widget` novos, o `visibleWhen` de presença, a forma exclusiva da
+// Leitura, a tolerância a anotação desconhecida e a ida e volta dos 14 Tipos
+// com as Atividades reais da unit-1 (`fixtures/unit-1-activities.json`).
+type FixtureActivity = Record<string, unknown> & { activityKey: string; type: string };
+const FIXTURE = (unit1Activities as { activities: FixtureActivity[] }).activities;
+/** As Leituras em cartazes e em verbetes (as fixtures da API no mesmo sha), além da de texto corrido. */
+const READING_SHAPES = (unit1Activities as { readingShapes: FixtureActivity[] }).readingShapes;
+const fixtureOf = (type: string) => FIXTURE.find((activity) => activity.type === type)!;
+const schemaFiles = editorSchema.files as SchemaFiles;
+
+/** Põe as Atividades no rascunho do mock, entra e abre a do `activityKey` pela URL. */
+async function openSeeded(activityKey: string, activities: FixtureActivity[] = FIXTURE) {
+  seedMockDraftActivities('stage-fixture', activities);
+  await openApp('/painel/entrar');
+  await signIn();
+  await screen.findByTestId('content-drafts-table');
+  await goTo(activityKey);
+}
+
+/** Troca a página para a Atividade (o `replace` da árvore) e espera o formulário dela. */
+async function goTo(activityKey: string) {
+  await act(async () => {
+    router.replace(`/painel/conteudo/unit-1/${activityKey}`);
+  });
+  await waitFor(() => expect(screen).toHavePathname(`/painel/conteudo/unit-1/${activityKey}`));
+  await screen.findByTestId('editor-form');
+  await waitFor(() => expect(screen.getByTestId('content-activity-title')).toBeTruthy());
+}
+
+/**
+ * As chaves geradas da Atividade por prefixo, na ordem em que o formulário as pede ao ADICIONAR: por
+ * item, as `generatedKey` dele agrupadas por prefixo na ordem da primeira ocorrência (como o
+ * `newItem`), depois as dos itens de dentro.
+ */
+function keysByPrefix(node: SchemaNode, value: unknown, into: Record<string, string[]> = {}): Record<string, string[]> {
+  const widget = widgetOf(node);
+  if (widget === 'list' && Array.isArray(value)) {
+    const item = itemNodeOf(schemaFiles, node);
+    for (const entry of value) {
+      if (isObject(entry) && isObjectWidget(widgetOf(item))) {
+        for (const property of propertiesOf(schemaFiles, item)) {
+          if (widgetOf(property.node) !== 'generatedKey') continue;
+          (into[keyPrefix(property.name)] ??= []).push(entry[property.name] as string);
+        }
+      }
+      keysByPrefix(item, entry, into);
+    }
+  } else if (isObjectWidget(widget) && isObject(value) && !node.text) {
+    for (const property of propertiesOf(schemaFiles, node)) keysByPrefix(property.node, value[property.name], into);
+  }
+  return into;
+}
+
+/** Preenche pelo formulário o valor da fixture, campo a campo, como o Criador faria. */
+async function fill(node: SchemaNode, value: unknown, pointer: string, required: boolean): Promise<void> {
+  if (value === undefined) return;
+  const id = fieldTestId(pointer);
+  const widget = widgetOf(node);
+  if (node.text && isObject(value)) {
+    await fireEvent.press(field(`${id}-pronouns`));
+    for (const form of ['he', 'she', 'they']) await fireEvent.changeText(field(`${id}-${form}`), String(value[form]));
+    return;
+  }
+  switch (widget) {
+    case 'hidden':
+    case 'generatedKey':
+      return;
+    case 'integer':
+      await fireEvent.changeText(field(id), String(value));
+      return;
+    case 'enum':
+    case 'keyRef':
+    case 'swipeItemRef':
+    case 'media':
+      await fireEvent.press(field(`${id}-${String(value)}`));
+      return;
+    case 'boolean':
+      if (required) await fireEvent.press(field(`${id}-${String(value)}`));
+      else if (value === true) await fireEvent.press(field(id));
+      // O booleano opcional desmarcado sai do JSON: o formulário não monta um `false` gravado.
+      else throw new Error(`fixture com false opcional em ${pointer}: o formulário não o monta`);
+      return;
+    case 'list': {
+      const item = itemNodeOf(schemaFiles, node);
+      const entries = value as unknown[];
+      for (let index = 0; index < entries.length; index += 1) {
+        await fireEvent.press(field(`${id}-add`));
+        const itemPointer = childPointer(pointer, index);
+        await screen.findByTestId(fieldTestId(itemPointer));
+        await fill(item, entries[index], itemPointer, true);
+      }
+      return;
+    }
+    case 'object':
+    case 'exclusiveGroup': {
+      const groups = exclusiveGroups(schemaFiles, node);
+      for (const [index, group] of groups.entries()) {
+        const shape = presentShape(group, value);
+        if (shape) await fireEvent.press(field(`${fieldTestId(shapePointer(pointer, index))}-${shape}`));
+      }
+      for (const property of propertiesOf(schemaFiles, node)) {
+        await fill(
+          property.node,
+          (value as Record<string, unknown>)[property.name],
+          childPointer(pointer, property.name),
+          property.required,
+        );
+      }
+      return;
+    }
+    default:
+      await fireEvent.changeText(field(id), String(value));
+  }
+}
+
+describe('Tipos ricos (8.5)', () => {
+  beforeEach(() => {
+    forgetAnnotationWarnings();
+    (captureError as jest.Mock).mockClear();
+    (captureWarning as jest.Mock).mockClear();
+  });
+
+  it('a fixture tem uma Atividade de cada um dos 14 Tipos do editor', () => {
+    expect(FIXTURE.map((activity) => activity.type).sort()).toEqual([...editorSchema.editorTypes].sort());
+    expect(editorSchema.editorTypes).toHaveLength(14);
+  });
+
+  it('critério de aceite: abrir e salvar sem mudar cada um dos 14 Tipos da fixture (e as Leituras em cartazes e verbetes) gera o mesmo JSON', async () => {
+    const all = [...FIXTURE, ...READING_SHAPES];
+    await openSeeded(all[0]!.activityKey, all);
+    for (const activity of all) {
+      if (activity !== all[0]) await goTo(activity.activityKey);
+      await save();
+      expect([activity.type, lastSave(activity.activityKey)?.activity]).toEqual([activity.type, activity]);
+    }
+    expect(captureError).not.toHaveBeenCalled();
+    expect(captureWarning).not.toHaveBeenCalled();
+  }, 60000);
+
+  it.each([
+    ...['avatar', 'swipe', 'reading', 'cards', 'venn'].map((type) => [type, fixtureOf(type)] as const),
+    ['reading em cartazes', READING_SHAPES[0]!] as const,
+    ['reading em verbetes', READING_SHAPES[1]!] as const,
+  ])(
+    'critério de aceite: montar %s pelo formulário a partir da Atividade vazia gera o JSON da fixture',
+    async (_name, expected) => {
+      const { type } = expected;
+      const root = activityNode(schemaFiles, type);
+      queueMockDraftKeys(keysByPrefix(root, expected));
+      await openSeeded(expected.activityKey, [{ activityKey: expected.activityKey, type }]);
+      await fill(root, expected, '', true);
+      await save();
+      expect(lastSave(expected.activityKey).activity).toEqual(expected);
+    },
+    60000,
+  );
+
+  it('Leitura de texto corrido: forma "Texto corrido" e a assinatura; trocar para Cartazes pede confirmação e tira paragraphs e signature', async () => {
+    await openSeeded('s2-around-campus');
+    expect(field('editor-@shape-paragraphs').props.accessibilityState?.selected).toBe(true);
+    expect(within(field('editor-@shape')).getByText('Texto corrido')).toBeTruthy();
+    expect(field('editor-signature')).toBeTruthy();
+    expect(screen.queryByTestId('editor-posters')).toBeNull();
+    expect(screen.queryByTestId('editor-entries')).toBeNull();
+    // Cancelar não muda nada.
+    await fireEvent.press(field('editor-@shape-posters'));
+    const dialog = await screen.findByTestId('editor-@shape-dialog');
+    expect(within(dialog).getByText(SHAPE_SWITCH_TITLE)).toBeTruthy();
+    expect(within(dialog).getByText(shapeSwitchBody('Cartazes', 'Parágrafos'))).toBeTruthy();
+    await fireEvent.press(within(dialog).getByRole('button', { name: SHAPE_SWITCH_CANCEL }));
+    expect(field('editor-signature')).toBeTruthy();
+    expect(screen.queryByTestId('content-activity-dirty')).toBeNull();
+    // Aceitar troca a forma e tira as outras listas e a assinatura.
+    await fireEvent.press(field('editor-@shape-posters'));
+    await fireEvent.press(
+      within(await screen.findByTestId('editor-@shape-dialog')).getByRole('button', { name: SHAPE_SWITCH_CONFIRM }),
+    );
+    await waitFor(() => expect(screen.queryByTestId('editor-paragraphs')).toBeNull());
+    expect(screen.queryByTestId('editor-signature')).toBeNull();
+    expect(field('editor-posters')).toBeTruthy();
+    expect(field('editor-@shape-posters').props.accessibilityState?.selected).toBe(true);
+    await save();
+    const sentActivity = lastSave('s2-around-campus').activity;
+    expect(sentActivity).toEqual({ activityKey: 's2-around-campus', type: 'reading', title: 'Around campus' });
+  });
+
+  it('Leitura vazia: escolher a forma sem conteúdo não pergunta nem muda o JSON; a assinatura só aparece com parágrafos', async () => {
+    await openSeeded('s9-reading', [{ activityKey: 's9-reading', type: 'reading' }]);
+    expect(screen.queryByTestId('editor-paragraphs')).toBeNull();
+    await fireEvent.press(field('editor-@shape-paragraphs'));
+    expect(screen.queryByTestId('editor-@shape-dialog')).toBeNull();
+    expect(field('editor-paragraphs')).toBeTruthy();
+    expect(screen.queryByTestId('editor-signature')).toBeNull();
+    expect(screen.queryByTestId('content-activity-dirty')).toBeNull();
+    await fireEvent.press(field('editor-@shape-entries'));
+    expect(screen.queryByTestId('editor-@shape-dialog')).toBeNull();
+    expect(field('editor-entries')).toBeTruthy();
+    await fireEvent.press(field('editor-@shape-paragraphs'));
+    await fireEvent.press(field('editor-paragraphs-add'));
+    await fireEvent.changeText(await screen.findByTestId('editor-paragraphs-0'), 'Hello.');
+    expect(field('editor-signature')).toBeTruthy();
+  });
+
+  it('whenLikes da Escolha personalizada: o seletor com os itens do Swipe do rascunho; chave ausente fica escolhida como "item não encontrado"', async () => {
+    draftWith((draft) => {
+      const item = (draft.stages[0]!.activities[1]!.activity.items as Record<string, unknown>[])[0]!;
+      item.personalized = [
+        { whenLikes: 'tea', correctOptionKey: 'same-class' },
+        { whenLikes: 'chocolate', correctOptionKey: 'same-space' },
+      ];
+    });
+    await openActivity('Escolha s1-greetings');
+    const first = within(field('editor-items-0-personalized-0-whenLikes'));
+    for (const item of ['coffee', 'tea', 'cake', 'sandwich']) expect(first.getByText(item)).toBeTruthy();
+    expect(field('editor-items-0-personalized-0-whenLikes-tea').props.accessibilityState?.selected).toBe(true);
+    const missing = field('editor-items-0-personalized-1-whenLikes-chocolate');
+    expect(missing.props.accessibilityState?.selected).toBe(true);
+    expect(
+      within(field('editor-items-0-personalized-1-whenLikes')).getByText(swipeItemMissing('chocolate')),
+    ).toBeTruthy();
+    await fireEvent.press(field('editor-items-0-personalized-1-whenLikes-cake'));
+    await save();
+    const personalized = (lastSave('s1-greetings').activity.items as Record<string, unknown>[])[0]!.personalized;
+    expect(personalized).toEqual([
+      { whenLikes: 'tea', correctOptionKey: 'same-class' },
+      { whenLikes: 'cake', correctOptionKey: 'same-space' },
+    ]);
+  });
+
+  it('swipeItemRef sem Swipe no rascunho: o aviso, e o valor gravado continua escolhido', async () => {
+    draftWith((draft) => {
+      for (const stage of draft.stages) {
+        stage.activities = stage.activities.filter((activity) => activity.activity.type !== 'swipe');
+        for (const activity of stage.activities) {
+          if (activity.activity.type === 'venn')
+            delete (activity.activity.items as Record<string, unknown>[])[1]!.swipeItemKey;
+        }
+      }
+    });
+    await openActivity('Diagrama de Venn s3-compare');
+    expect(field('editor-items-0-swipeItemKey-coffee').props.accessibilityState?.selected).toBe(true);
+    expect(within(field('editor-items-0-swipeItemKey')).getByText(swipeItemMissing('coffee'))).toBeTruthy();
+    // O aviso fica à vista também no item com valor gravado (órfão).
+    expect(field('editor-items-0-swipeItemKey-note')).toHaveTextContent(SWIPE_ITEMS_EMPTY);
+    expect(field('editor-items-1-swipeItemKey-note')).toHaveTextContent(SWIPE_ITEMS_EMPTY);
+  });
+
+  it('Swipe com itemKey "Coffee": erro inline do pattern, e SALVAR ainda envia', async () => {
+    await openActivity('Swipe s3-swipe');
+    expect(screen.queryByText(VARIABLE_NAME_INVALID)).toBeNull();
+    expect(field('editor-items-0-itemKey').props.accessibilityHint).toContain(VARIABLE_NAME_NOTE);
+    await fireEvent.changeText(field('editor-items-0-itemKey'), 'Coffee');
+    expect(screen.getByText(VARIABLE_NAME_INVALID)).toBeTruthy();
+    await save();
+    const items = lastSave('s3-swipe').activity.items as Record<string, unknown>[];
+    expect(items[0]!.itemKey).toBe('Coffee');
+    expect(lastSave('s3-swipe').activity).toEqual({
+      ...mockDraftSwipe(),
+      items: (mockDraftSwipe().items as Record<string, unknown>[]).map((item, index) =>
+        index === 0 ? { ...item, itemKey: 'Coffee' } : item,
+      ),
+    });
+  });
+
+  it('Venn: o alexLikes obrigatório é Sim/Não e grava false; os itens do Swipe no seletor', async () => {
+    await openActivity('Diagrama de Venn s3-compare');
+    expect(field('editor-items-1-alexLikes-false').props.accessibilityState?.selected).toBe(true);
+    await fireEvent.press(field('editor-items-1-alexLikes-true'));
+    await fireEvent.press(field('editor-items-0-alexLikes-false'));
+    await save();
+    const items = lastSave('s3-compare').activity.items as Record<string, unknown>[];
+    expect(items.map((item) => item.alexLikes)).toEqual([false, true, true, false]);
+  });
+
+  it('Cartões: o ícone é texto curto, sem FORMAS DE PRONOME', async () => {
+    await openSeeded('s1-greetings-cards');
+    const emoji = field('editor-blocks-0-emoji');
+    expect(emoji.props.value).toBe('👋');
+    expect(screen.queryByTestId('editor-blocks-0-emoji-pronouns')).toBeNull();
+    expect(field('editor-blocks-0-title-pronouns')).toBeTruthy();
+  });
+
+  it('widget novo ("futuro") no schema: o campo pela dedução e um aviso só no Sentry', async () => {
+    const files = structuredClone(editorSchema.files) as Record<string, Record<string, unknown>>;
+    const choice = files['activities/choice.schema.json']!;
+    const xp = (choice.properties as Record<string, Record<string, unknown>>).xp!;
+    xp['x-fluveny-editor'] = { ...(xp['x-fluveny-editor'] as object), widget: 'futuro' };
+    override[SCHEMA_GET] = () => json({ data: { ...editorSchema, files } });
+    await openActivity('Escolha s1-greetings');
+    expect(field('editor-xp').props.value).toBe('10');
+    await fireEvent.changeText(field('editor-xp'), '15');
+    await save();
+    expect(lastSave('s1-greetings').activity.xp).toBe(15);
+    const warnings = (captureWarning as jest.Mock).mock.calls.filter(([message]) => String(message).includes('futuro'));
+    expect(warnings).toHaveLength(1);
+  });
+
+  it('visibleWhen de forma desconhecida conta como visível, com um aviso só no Sentry', async () => {
+    const files = structuredClone(editorSchema.files) as Record<string, Record<string, unknown>>;
+    const gaps = files['activities/gaps.schema.json']!;
+    const bank = (gaps.properties as Record<string, Record<string, unknown>>).bank!;
+    bank['x-fluveny-editor'] = {
+      ...(bank['x-fluveny-editor'] as object),
+      visibleWhen: { field: 'mode', equals: 'bank' },
+    };
+    override[SCHEMA_GET] = () => json({ data: { ...editorSchema, files } });
+    await openActivity('Lacunas s1-complete-gaps');
+    await fireEvent.press(field('editor-mode-typed'));
+    expect(field('editor-bank')).toBeTruthy();
+    await save();
+    expect(lastSave('s1-complete-gaps').activity.bank).toEqual(mockDraftGaps().bank);
+    const warnings = (captureWarning as jest.Mock).mock.calls.filter(([message]) =>
+      String(message).includes('visibleWhen'),
+    );
+    expect(warnings).toHaveLength(1);
+  });
+
+  it('pendência em /paragraphs numa Leitura sem forma escolhida leva o foco à escolha da forma', async () => {
+    const focus = jest.spyOn(editorFocus, 'focus').mockImplementation(() => {});
+    seedMockDraftActivities('stage-fixture', [{ activityKey: 's9-reading', type: 'reading', title: 'Reading' }]);
+    const base = DRAFT_GET;
+    const original = override[base];
+    override[base] = async (url, init) => {
+      const response = original
+        ? await original(url, init)
+        : await mockResponse(routes['/api/v1/admin/content/drafts/{unitKey}']!.get!, new Request(url), 200, false);
+      const body = await response.json();
+      body.data.problems.push({
+        file: 'units/unit-1/stages/stage-fixture.json',
+        pointer: '/activities/0/paragraphs',
+        key: 's9-reading',
+        rule: 'READING_SHAPE_MISMATCH',
+        message: 'A Leitura precisa de uma forma.',
+      });
+      return json(body);
+    };
+    await openApp('/painel/entrar');
+    await signIn();
+    await screen.findByTestId('content-drafts-table');
+    await goTo('s9-reading');
+    await fireEvent.press(await screen.findByTestId('content-activity-problem-0'));
+    expect(focus).toHaveBeenLastCalledWith(expect.anything(), '/paragraphs');
+  });
+
+  it('swipeItemsOf: o label em texto simples (formas de pronome achatadas), sem repetir a chave, na ordem do rascunho', () => {
+    const swipe = (activityKey: string, items: unknown[]) => ({
+      activityKey,
+      type: 'swipe',
+      activity: { activityKey, type: 'swipe', items },
+      revision: 1,
+      updatedBy: 'import',
+      updatedAt: '2026-12-17T12:00:00Z',
+    });
+    const draft = {
+      stages: [
+        { stageKey: 'a', activities: [swipe('s-a', [{ itemKey: 'orangeJuice', label: 'orange juice' }])] },
+        {
+          stageKey: 'b',
+          activities: [
+            { activityKey: 'x', type: 'choice', activity: { items: [{ itemKey: 'nope', label: 'no' }] } },
+            swipe('s-b', [
+              { itemKey: 'tea', label: { he: 'his tea', she: 'her tea', they: 'their tea' } },
+              { itemKey: 'orangeJuice', label: 'juice again' },
+              { itemKey: 'cake' },
+            ]),
+          ],
+        },
+      ],
+    } as unknown as Parameters<typeof swipeItemsOf>[0];
+    expect(swipeItemsOf(draft)).toEqual([
+      { key: 'orangeJuice', label: 'orange juice' },
+      { key: 'tea', label: 'their tea' },
+      { key: 'cake', label: 'cake' },
+    ]);
+  });
+
+  it('swipeItemRef: o chip lê "label (chave)"; o item já escolhido por outro item da lista aparece "já usado" e segue escolhível', async () => {
+    draftWith((draft) => {
+      for (const stage of draft.stages) {
+        for (const activity of stage.activities) {
+          if (activity.activity.type === 'swipe') {
+            (activity.activity.items as Record<string, unknown>[])[0]!.label = 'hot coffee';
+          }
+        }
+      }
+    });
+    await openActivity('Diagrama de Venn s3-compare');
+    const coffee = field('editor-items-0-swipeItemKey-coffee');
+    expect(coffee.props.accessibilityLabel).toBe('hot coffee (coffee)');
+    const tea = field('editor-items-0-swipeItemKey-tea');
+    expect(within(field('editor-items-0-swipeItemKey')).getByText(swipeItemUsed('tea'))).toBeTruthy();
+    expect(tea.props.accessibilityLabel).toBe(swipeItemUsed('tea'));
+    await fireEvent.press(tea);
+    await save();
+    expect((lastSave('s3-compare').activity.items as Record<string, unknown>[])[0]!.swipeItemKey).toBe('tea');
+  });
+
+  it('swipeItemRef com valor que não é texto: aparece escolhido como "item não encontrado"', async () => {
+    draftWith((draft) => {
+      for (const stage of draft.stages) {
+        for (const activity of stage.activities) {
+          if (activity.activity.type === 'venn')
+            (activity.activity.items as Record<string, unknown>[])[0]!.swipeItemKey = 7;
+        }
+      }
+    });
+    await openActivity('Diagrama de Venn s3-compare');
+    expect(field('editor-items-0-swipeItemKey-7').props.accessibilityState?.selected).toBe(true);
+    expect(within(field('editor-items-0-swipeItemKey')).getByText(swipeItemMissing('7'))).toBeTruthy();
+  });
+
+  it('Swipe: itemKey repetido no mesmo Swipe é erro no campo; valor gravado que não é texto ou longo demais aparece cru, com erro', async () => {
+    draftWith((draft) => {
+      for (const stage of draft.stages) {
+        for (const activity of stage.activities) {
+          if (activity.activity.type !== 'swipe') continue;
+          const items = activity.activity.items as Record<string, unknown>[];
+          items[2]!.itemKey = 12;
+          items[3]!.itemKey = 'a'.repeat(45);
+        }
+      }
+    });
+    await openActivity('Swipe s3-swipe');
+    expect(field('editor-items-2-itemKey').props.value).toBe('12');
+    expect(within(screen.getByTestId('editor-items-item-2')).getByText(VARIABLE_NAME_NOT_TEXT)).toBeTruthy();
+    expect(field('editor-items-3-itemKey').props.value).toBe('a'.repeat(45));
+    expect(within(screen.getByTestId('editor-items-item-3')).getByText(variableNameTooLong(40))).toBeTruthy();
+    await fireEvent.changeText(field('editor-items-1-itemKey'), 'coffee');
+    expect(within(screen.getByTestId('editor-items-item-1')).getByText(VARIABLE_NAME_DUPLICATE)).toBeTruthy();
+    expect(within(screen.getByTestId('editor-items-item-0')).getByText(VARIABLE_NAME_DUPLICATE)).toBeTruthy();
+  });
+
+  it('Cartões: o ícone conta code points (um emoji de 2 unidades UTF-16 é 1); além do máximo não entra; vazio gravado é erro', async () => {
+    const cards = structuredClone(fixtureOf('cards'));
+    (cards.blocks as Record<string, unknown>[])[1]!.emoji = '';
+    await openSeeded('s1-greetings-cards', [cards]);
+    const emoji = field('editor-blocks-0-emoji');
+    expect(emoji.props.maxLength).toBeUndefined();
+    const sixteen = '👋'.repeat(16);
+    await fireEvent.changeText(emoji, sixteen);
+    expect(field('editor-blocks-0-emoji').props.value).toBe(sixteen);
+    await fireEvent.changeText(field('editor-blocks-0-emoji'), `${sixteen}👋`);
+    expect(field('editor-blocks-0-emoji').props.value).toBe(sixteen);
+    expect(within(screen.getByTestId('editor-blocks-item-1')).getByText(EMOJI_EMPTY)).toBeTruthy();
+  });
+
+  it('Venn: alexLikes gravado que não é booleano aparece como erro no campo', async () => {
+    draftWith((draft) => {
+      for (const stage of draft.stages) {
+        for (const activity of stage.activities) {
+          if (activity.activity.type === 'venn')
+            (activity.activity.items as Record<string, unknown>[])[0]!.alexLikes = 'yes';
+        }
+      }
+    });
+    await openActivity('Diagrama de Venn s3-compare');
+    expect(field('editor-items-0-alexLikes-error')).toHaveTextContent(booleanInvalid('yes'));
+    expect(field('editor-items-0-alexLikes-true').props.accessibilityState?.selected).toBe(false);
+  });
+
+  it('Leitura: trocar de forma com a lista atual vazia não pergunta', async () => {
+    await openSeeded('s9-reading', [{ activityKey: 's9-reading', type: 'reading', title: 't', posters: [] }]);
+    expect(field('editor-@shape-posters').props.accessibilityState?.selected).toBe(true);
+    await fireEvent.press(field('editor-@shape-entries'));
+    expect(screen.queryByTestId('editor-@shape-dialog')).toBeNull();
+    expect(field('editor-entries')).toBeTruthy();
+    await save();
+    expect(lastSave('s9-reading').activity).toEqual({ activityKey: 's9-reading', type: 'reading', title: 't' });
   });
 });

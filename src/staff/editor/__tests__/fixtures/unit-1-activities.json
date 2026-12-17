@@ -1,0 +1,854 @@
+{
+  "source": "Fluveny/fluveny-api@22c73ba9264272ec974df550f1021fa4b22ea9ce: content/units/unit-1 (13 Tipos); o Venn, que a unit-1 não tem, de src/test/resources/content-fixtures/activities/venn-activity-full.json. Gravado uma vez (8.5b), sem sync. As Leituras em cartazes e em verbetes (readingShapes), das fixtures reading-activity-posters.json e reading-activity-dictionary.json dos testes da API, no mesmo sha.",
+  "activities": [
+    {
+      "activityKey": "s2-student-id",
+      "type": "dialogue",
+      "title": "The Admissions Office",
+      "scene": "office",
+      "lines": [
+        {
+          "lineKey": "good-morning",
+          "speaker": "Alex",
+          "text": "Good morning, {name}! This is the Admissions Office."
+        },
+        {
+          "lineKey": "student-ids",
+          "speaker": "Alex",
+          "text": "Today we get our Student IDs. We need them for the library and the café."
+        },
+        {
+          "lineKey": "mrs-wilson",
+          "speaker": "Alex",
+          "text": "That's Mrs. Wilson, the receptionist. She has curly red hair."
+        },
+        {
+          "lineKey": "describe",
+          "speaker": "Alex",
+          "text": "For the ID, you need to describe yourself. Let's build your avatar first!"
+        }
+      ]
+    },
+    {
+      "activityKey": "s1-greetings-cards",
+      "type": "cards",
+      "title": "Greetings & Introductions",
+      "blocks": [
+        {
+          "blockKey": "saying-hello",
+          "title": "Saying hello",
+          "emoji": "👋",
+          "items": [
+            {
+              "itemKey": "s1-greetings-cards-hi",
+              "text": "Hi! / Hello!"
+            },
+            {
+              "itemKey": "s1-greetings-cards-hey-there",
+              "text": "Hey there!"
+            },
+            {
+              "itemKey": "s1-greetings-cards-good-morning",
+              "text": "Good morning! / Morning!"
+            },
+            {
+              "itemKey": "s1-greetings-cards-good-evening",
+              "text": "Good evening! / Evening!"
+            }
+          ]
+        },
+        {
+          "blockKey": "introducing-yourself",
+          "title": "Introducing yourself",
+          "emoji": "🙋",
+          "items": [
+            {
+              "itemKey": "s1-greetings-cards-im",
+              "text": "Hi, I'm {name}."
+            },
+            {
+              "itemKey": "s1-greetings-cards-my-names",
+              "text": "Hey, my name's {name}."
+            }
+          ]
+        },
+        {
+          "blockKey": "being-polite",
+          "title": "Being polite",
+          "emoji": "🤝",
+          "items": [
+            {
+              "itemKey": "s1-greetings-cards-nice",
+              "text": "Nice to meet you."
+            },
+            {
+              "itemKey": "s1-greetings-cards-pleasure",
+              "text": "It's a pleasure to meet you."
+            },
+            {
+              "itemKey": "s1-greetings-cards-how-doing",
+              "text": "How are you doing?"
+            },
+            {
+              "itemKey": "s1-greetings-cards-how-going",
+              "text": "How's it going?"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activityKey": "s3-what-about-you",
+      "type": "expression",
+      "title": "What about you?",
+      "speaker": "Alex",
+      "sentence": "I love coffee. [[What about you?|what-about-you]] Do you like it [[too|too-either]]?"
+    },
+    {
+      "activityKey": "s3-order",
+      "type": "speech",
+      "title": "It's your turn!",
+      "prompt": "Order something you like.",
+      "target": "Water, please.",
+      "personalized": [
+        {
+          "whenLikes": "coffee",
+          "target": "Coffee, please."
+        },
+        {
+          "whenLikes": "tea",
+          "target": "Tea, please."
+        },
+        {
+          "whenLikes": "cake",
+          "target": "Cake, please."
+        },
+        {
+          "whenLikes": "sandwich",
+          "target": "A sandwich, please."
+        }
+      ],
+      "listener": "barista",
+      "scene": "cafe",
+      "expressions": [
+        "Coffee, please.",
+        "[[I'd like|id-like]] a sandwich, please.",
+        "[[Can I have|can-i-have]]…",
+        "[[Can I get|can-i-get]]…"
+      ],
+      "xp": 10
+    },
+    {
+      "activityKey": "s1-speech-bubbles",
+      "type": "match",
+      "title": "Match the Speech Bubbles",
+      "prompt": "Match each of Alex's lines to the best answer.",
+      "items": [
+        {
+          "itemKey": "s1-speech-bubbles-new-here",
+          "line": "Hi, I'm Alex. I'm new here! What's your name?",
+          "correctResponseKey": "my-name-is",
+          "justification": "Alex asks your name, so you answer with **my name is**."
+        },
+        {
+          "itemKey": "s1-speech-bubbles-good-morning",
+          "line": "Good morning!",
+          "correctResponseKey": "good-morning-alex",
+          "justification": "We answer **Good morning** with the same greeting."
+        },
+        {
+          "itemKey": "s1-speech-bubbles-nice",
+          "line": "Nice to meet you!",
+          "correctResponseKey": "nice-too",
+          "justification": "We say **too** to return the greeting."
+        }
+      ],
+      "responses": [
+        {
+          "responseKey": "my-name-is",
+          "text": "Hello Alex, my name is {name}."
+        },
+        {
+          "responseKey": "good-morning-alex",
+          "text": "Good morning, Alex. Nice to meet you!"
+        },
+        {
+          "responseKey": "nice-too",
+          "text": "Nice to meet you too!"
+        },
+        {
+          "responseKey": "see-you-later",
+          "text": "See you later."
+        }
+      ],
+      "xp": 10
+    },
+    {
+      "activityKey": "s1-where-are-you-from",
+      "type": "free",
+      "title": "Your answer",
+      "prompt": "Where are you from?",
+      "modelAnswer": "I'm from {country}. Nice to meet you!",
+      "extraHelp": {
+        "prompt": "Complete the answer with the words below.",
+        "lines": ["I'm ___ {country}. Nice to ___ you!"],
+        "items": [
+          {
+            "itemKey": "s1-where-are-you-from-from",
+            "accepted": ["from"]
+          },
+          {
+            "itemKey": "s1-where-are-you-from-meet",
+            "accepted": ["meet"]
+          }
+        ],
+        "bank": [
+          {
+            "wordKey": "from",
+            "text": "from"
+          },
+          {
+            "wordKey": "meet",
+            "text": "meet"
+          },
+          {
+            "wordKey": "to",
+            "text": "to"
+          },
+          {
+            "wordKey": "the",
+            "text": "the"
+          }
+        ]
+      },
+      "xp": 10
+    },
+    {
+      "activityKey": "s1-grammar-time",
+      "type": "grammar",
+      "title": "Verb to be & Possessive Adjectives",
+      "used": [
+        {
+          "sentenceKey": "am",
+          "form": "am",
+          "sentence": "I'**m** from the United States. → I **am** from the United States."
+        },
+        {
+          "sentenceKey": "is",
+          "form": "is",
+          "sentence": "My name **is** {name}."
+        },
+        {
+          "sentenceKey": "are",
+          "form": "are",
+          "sentence": "Where **are** you from?"
+        },
+        {
+          "sentenceKey": "my",
+          "form": "my",
+          "sentence": "**My** name is {name}."
+        },
+        {
+          "sentenceKey": "your",
+          "form": "your",
+          "sentence": "What's **your** name?"
+        }
+      ],
+      "rules": [
+        {
+          "ruleKey": "am",
+          "form": "am",
+          "use": "used only with **I**",
+          "example": "I **am** a student."
+        },
+        {
+          "ruleKey": "is",
+          "form": "is",
+          "use": "used with **He**, **She**, **It**",
+          "example": "She **is** from Mexico."
+        },
+        {
+          "ruleKey": "are",
+          "form": "are",
+          "use": "used with **You**, **We**, **They**",
+          "example": "We **are** new here."
+        },
+        {
+          "ruleKey": "my",
+          "form": "my",
+          "use": "used to talk about something that belongs to you",
+          "example": "This is **my** bag."
+        },
+        {
+          "ruleKey": "your",
+          "form": "your",
+          "use": "used to talk about something that belongs to the person you are speaking to",
+          "example": "What's **your** name?"
+        },
+        {
+          "ruleKey": "his",
+          "form": "his",
+          "use": "used for something that belongs to a male person",
+          "example": "This is **his** book."
+        },
+        {
+          "ruleKey": "her",
+          "form": "her",
+          "use": "used for something that belongs to a female person",
+          "example": "This is **her** friend."
+        },
+        {
+          "ruleKey": "its",
+          "form": "its",
+          "use": "used for something that belongs to an animal, object, or thing",
+          "example": "The cat has **its** bed."
+        },
+        {
+          "ruleKey": "our",
+          "form": "our",
+          "use": "used for something that belongs to us",
+          "example": "This is **our** class."
+        },
+        {
+          "ruleKey": "their",
+          "form": "their",
+          "use": "used for something that belongs to them",
+          "example": "**Their** room is big."
+        }
+      ],
+      "examples": [
+        {
+          "exampleKey": "hey-im-alex",
+          "text": "Hey, **I'm** Alex, **I'm** from the United States. This is **my** friend."
+        },
+        {
+          "exampleKey": "her-name",
+          "text": "Hi Alex, what's **her** name?"
+        },
+        {
+          "exampleKey": "my-name-is-sam",
+          "text": "Hello, **my** name is Sam."
+        },
+        {
+          "exampleKey": "where-are-you-from",
+          "text": "Nice to meet you Sam! Where **are** you from?"
+        },
+        {
+          "exampleKey": "from-australia",
+          "text": "**I'm** from Australia."
+        }
+      ]
+    },
+    {
+      "activityKey": "s2-guess-who",
+      "type": "choice",
+      "variant": "guesswho",
+      "title": "Guess Who",
+      "prompt": "Read the description and choose the person.",
+      "items": [
+        {
+          "itemKey": "s2-guess-who-wilson",
+          "question": "She is the receptionist. She has curly red hair and earrings. Who is she?",
+          "options": [
+            {
+              "optionKey": "wilson",
+              "mediaKey": "person-mrs-wilson",
+              "alt": "A woman with curly red hair, earrings and a green blouse."
+            },
+            {
+              "optionKey": "chen",
+              "mediaKey": "person-prof-chen",
+              "alt": "A woman with long, straight black hair and a red scarf."
+            },
+            {
+              "optionKey": "lucy",
+              "mediaKey": "person-lucy",
+              "alt": "A young woman with long brown hair in a ponytail, holding a cup of tea."
+            }
+          ],
+          "correctOptionKey": "wilson",
+          "justification": "**Mrs. Wilson** is the receptionist. She has curly red hair and earrings."
+        },
+        {
+          "itemKey": "s2-guess-who-miller",
+          "question": "She teaches engineering. She has short gray hair and glasses. Who is she?",
+          "options": [
+            {
+              "optionKey": "chen",
+              "mediaKey": "person-prof-chen",
+              "alt": "A woman with long, straight black hair and a red scarf."
+            },
+            {
+              "optionKey": "miller",
+              "mediaKey": "person-prof-miller",
+              "alt": "A woman with short gray hair and glasses."
+            },
+            {
+              "optionKey": "wilson",
+              "mediaKey": "person-mrs-wilson",
+              "alt": "A woman with curly red hair, earrings and a green blouse."
+            }
+          ],
+          "correctOptionKey": "miller",
+          "justification": "**Professor Miller** teaches engineering. She has short gray hair and glasses."
+        },
+        {
+          "itemKey": "s2-guess-who-davis",
+          "question": "He teaches math. He has a black beard and a blue sweater. Who is he?",
+          "options": [
+            {
+              "optionKey": "jones",
+              "mediaKey": "person-mr-jones",
+              "alt": "An old bald man with a white mustache and a bow tie."
+            },
+            {
+              "optionKey": "alex",
+              "mediaKey": "person-alex",
+              "alt": "A young man with curly black hair and a red sweatshirt."
+            },
+            {
+              "optionKey": "davis",
+              "mediaKey": "person-prof-davis",
+              "alt": "A man with dark skin, a black beard and a blue sweater."
+            }
+          ],
+          "correctOptionKey": "davis",
+          "justification": "**Professor Davis** teaches math. He has a black beard and a blue sweater."
+        },
+        {
+          "itemKey": "s2-guess-who-chen",
+          "question": "She teaches English. She has long black hair and a red scarf. Who is she?",
+          "options": [
+            {
+              "optionKey": "lucy",
+              "mediaKey": "person-lucy",
+              "alt": "A young woman with long brown hair in a ponytail, holding a cup of tea."
+            },
+            {
+              "optionKey": "chen",
+              "mediaKey": "person-prof-chen",
+              "alt": "A woman with long, straight black hair and a red scarf."
+            },
+            {
+              "optionKey": "miller",
+              "mediaKey": "person-prof-miller",
+              "alt": "A woman with short gray hair and glasses."
+            }
+          ],
+          "correctOptionKey": "chen",
+          "justification": "**Professor Chen** teaches English. She has long black hair and a red scarf."
+        },
+        {
+          "itemKey": "s2-guess-who-jones",
+          "question": "He is the librarian. He is bald and he has a white mustache. Who is he?",
+          "options": [
+            {
+              "optionKey": "davis",
+              "mediaKey": "person-prof-davis",
+              "alt": "A man with dark skin, a black beard and a blue sweater."
+            },
+            {
+              "optionKey": "jones",
+              "mediaKey": "person-mr-jones",
+              "alt": "An old bald man with a white mustache and a bow tie."
+            },
+            {
+              "optionKey": "alex",
+              "mediaKey": "person-alex",
+              "alt": "A young man with curly black hair and a red sweatshirt."
+            }
+          ],
+          "correctOptionKey": "jones",
+          "justification": "**Mr. Jones** is the librarian. He is bald and he has a white mustache."
+        },
+        {
+          "itemKey": "s2-guess-who-lucy",
+          "question": "She is Alex's sister. She has long brown hair in a ponytail. Who is she?",
+          "options": [
+            {
+              "optionKey": "lucy",
+              "mediaKey": "person-lucy",
+              "alt": "A young woman with long brown hair in a ponytail, holding a cup of tea."
+            },
+            {
+              "optionKey": "wilson",
+              "mediaKey": "person-mrs-wilson",
+              "alt": "A woman with curly red hair, earrings and a green blouse."
+            },
+            {
+              "optionKey": "chen",
+              "mediaKey": "person-prof-chen",
+              "alt": "A woman with long, straight black hair and a red scarf."
+            }
+          ],
+          "correctOptionKey": "lucy",
+          "justification": "**Lucy** is Alex's sister. She has long brown hair in a ponytail."
+        },
+        {
+          "itemKey": "s2-guess-who-alex",
+          "question": "He is your roommate. He wants to be an engineer. Who is he?",
+          "options": [
+            {
+              "optionKey": "alex",
+              "mediaKey": "person-alex",
+              "alt": "A young man with curly black hair and a red sweatshirt."
+            },
+            {
+              "optionKey": "davis",
+              "mediaKey": "person-prof-davis",
+              "alt": "A man with dark skin, a black beard and a blue sweater."
+            },
+            {
+              "optionKey": "jones",
+              "mediaKey": "person-mr-jones",
+              "alt": "An old bald man with a white mustache and a bow tie."
+            }
+          ],
+          "correctOptionKey": "alex",
+          "justification": "**Alex** is your roommate. He wants to be an engineer."
+        }
+      ],
+      "xp": 10
+    },
+    {
+      "activityKey": "s2-around-campus",
+      "type": "reading",
+      "title": "Around campus",
+      "paragraphs": [
+        "After the Admissions Office, we walk around campus. I want you to meet some people!",
+        "This is Professor Miller. She teaches engineering. She has short gray hair and she wears glasses. I want to be an engineer, so her class is my favorite!",
+        "This is Professor Davis. He teaches math. He has dark skin and a black beard. He always wears a blue sweater.",
+        "This is Professor Chen. She teaches English. She has long, straight black hair and she wears a red scarf.",
+        "And that is Mr. Jones, the librarian. He is old and bald, with a white mustache and a bow tie.",
+        "Oh, and I have a sister, Lucy. She has long brown hair in a ponytail. She loves tea!"
+      ],
+      "signature": "Alex"
+    },
+    {
+      "activityKey": "s4-profile",
+      "type": "gaps",
+      "title": "Your student profile",
+      "profile": true,
+      "prompt": "Complete your profile with the words below.",
+      "mode": "bank",
+      "lines": ["My name is ___.", "My hair is ___.", "My eyes are ___.", "I am from ___.", "I like ___."],
+      "items": [
+        {
+          "itemKey": "s4-profile-name",
+          "accepted": ["{name}"]
+        },
+        {
+          "itemKey": "s4-profile-hair",
+          "accepted": ["short", "long", "curly"],
+          "personalized": [
+            {
+              "accepted": "{avatar.hair}"
+            }
+          ]
+        },
+        {
+          "itemKey": "s4-profile-eyes",
+          "accepted": ["brown", "blue", "green"],
+          "personalized": [
+            {
+              "accepted": "{avatar.eyes}"
+            }
+          ]
+        },
+        {
+          "itemKey": "s4-profile-country",
+          "accepted": ["{country}"]
+        },
+        {
+          "itemKey": "s4-profile-likes",
+          "accepted": ["coffee", "tea", "cake", "sandwiches"],
+          "personalized": [
+            {
+              "whenLikes": "coffee",
+              "accepted": "coffee"
+            },
+            {
+              "whenLikes": "tea",
+              "accepted": "tea"
+            },
+            {
+              "whenLikes": "cake",
+              "accepted": "cake"
+            },
+            {
+              "whenLikes": "sandwich",
+              "accepted": "sandwiches"
+            }
+          ]
+        }
+      ],
+      "bank": [
+        {
+          "wordKey": "name",
+          "text": "{name}"
+        },
+        {
+          "wordKey": "country",
+          "text": "{country}"
+        },
+        {
+          "wordKey": "short",
+          "text": "short"
+        },
+        {
+          "wordKey": "long",
+          "text": "long"
+        },
+        {
+          "wordKey": "curly",
+          "text": "curly"
+        },
+        {
+          "wordKey": "brown",
+          "text": "brown"
+        },
+        {
+          "wordKey": "blue",
+          "text": "blue"
+        },
+        {
+          "wordKey": "green",
+          "text": "green"
+        },
+        {
+          "wordKey": "coffee",
+          "text": "coffee"
+        },
+        {
+          "wordKey": "tea",
+          "text": "tea"
+        },
+        {
+          "wordKey": "cake",
+          "text": "cake"
+        },
+        {
+          "wordKey": "sandwiches",
+          "text": "sandwiches"
+        }
+      ],
+      "xp": 20
+    },
+    {
+      "activityKey": "s2-avatar",
+      "type": "avatar",
+      "title": "Build your avatar",
+      "features": [
+        {
+          "field": "hair",
+          "label": "Hair · My hair is…",
+          "sentence": "My hair is {avatar.hair}.",
+          "options": [
+            {
+              "value": "short"
+            },
+            {
+              "value": "long"
+            },
+            {
+              "value": "curly"
+            }
+          ]
+        },
+        {
+          "field": "eyes",
+          "label": "Eyes · My eyes are…",
+          "sentence": "My eyes are {avatar.eyes}.",
+          "options": [
+            {
+              "value": "brown"
+            },
+            {
+              "value": "blue"
+            },
+            {
+              "value": "green"
+            }
+          ]
+        }
+      ],
+      "paragraph": {
+        "title": "Describe yourself",
+        "text": "My name is {name} and I am from {country}. My hair is {avatar.hair}. My eyes are {avatar.eyes}."
+      }
+    },
+    {
+      "activityKey": "s3-swipe",
+      "type": "swipe",
+      "title": "What do you like?",
+      "instruction": "Do you like it?",
+      "items": [
+        {
+          "itemKey": "coffee",
+          "label": "coffee",
+          "likeSentence": "I like coffee.",
+          "dislikeSentence": "I don't like coffee."
+        },
+        {
+          "itemKey": "tea",
+          "label": "tea",
+          "likeSentence": "I like tea.",
+          "dislikeSentence": "I don't like tea."
+        },
+        {
+          "itemKey": "cake",
+          "label": "cake",
+          "likeSentence": "I like cake.",
+          "dislikeSentence": "I don't like cake."
+        },
+        {
+          "itemKey": "sandwich",
+          "label": "sandwich",
+          "likeSentence": "I like sandwiches.",
+          "dislikeSentence": "I don't like sandwiches."
+        }
+      ],
+      "menuTitle": "Your menu"
+    },
+    {
+      "activityKey": "s3-build",
+      "type": "build",
+      "title": "Build a Sentence",
+      "prompt": "Alex doesn't like tea. What does he say? Build his sentence.",
+      "blocks": [
+        {
+          "blockKey": "i",
+          "text": "I"
+        },
+        {
+          "blockKey": "dont",
+          "text": "don't"
+        },
+        {
+          "blockKey": "like",
+          "text": "like"
+        },
+        {
+          "blockKey": "tea",
+          "text": "tea"
+        },
+        {
+          "blockKey": "do",
+          "text": "do"
+        },
+        {
+          "blockKey": "the",
+          "text": "the"
+        }
+      ],
+      "leftOver": 2,
+      "accepted": ["I don't like tea."],
+      "justification": "We use **don't** before **like** to say no: I don't like tea.",
+      "xp": 10
+    },
+    {
+      "activityKey": "s3-compare",
+      "type": "venn",
+      "title": "Alex and you",
+      "prompt": "Tap an item, then tap the area where it goes.",
+      "items": [
+        {
+          "itemKey": "s3-cmp-coffee",
+          "swipeItemKey": "coffee",
+          "label": "coffee",
+          "alexLikes": true,
+          "sentences": {
+            "both": "We both like coffee.",
+            "student": "I like coffee, but Alex doesn't.",
+            "alex": "Alex likes coffee, but I don't.",
+            "neither": "I don't like coffee, and Alex doesn't either."
+          },
+          "justification": "Alex said: \"I like coffee.\""
+        },
+        {
+          "itemKey": "s3-cmp-tea",
+          "swipeItemKey": "tea",
+          "label": "tea",
+          "alexLikes": false,
+          "sentences": {
+            "both": "We both like tea.",
+            "student": "I like tea, but Alex doesn't.",
+            "alex": "Alex likes tea, but I don't.",
+            "neither": "I don't like tea, and Alex doesn't either."
+          },
+          "justification": "Alex said: \"I don't like tea.\""
+        },
+        {
+          "itemKey": "s3-cmp-cake",
+          "swipeItemKey": "cake",
+          "label": "cake",
+          "alexLikes": true,
+          "sentences": {
+            "both": "We both like cake.",
+            "student": "I like cake, but Alex doesn't.",
+            "alex": "Alex likes cake, but I don't.",
+            "neither": "I don't like cake, and Alex doesn't either."
+          },
+          "justification": "Alex said: \"I like cake.\""
+        },
+        {
+          "itemKey": "s3-cmp-sub",
+          "swipeItemKey": "sandwich",
+          "label": "sandwich",
+          "alexLikes": false,
+          "sentences": {
+            "both": "We both like sandwiches.",
+            "student": "I like sandwiches, but Alex doesn't.",
+            "alex": "Alex likes sandwiches, but I don't.",
+            "neither": "I don't like sandwiches, and Alex doesn't either."
+          },
+          "justification": "Alex said: \"I don't like sandwiches.\""
+        }
+      ],
+      "xp": 20
+    }
+  ],
+  "readingShapes": [
+    {
+      "activityKey": "s4-posters",
+      "type": "reading",
+      "title": "Who is on the board?",
+      "posters": [
+        {
+          "posterKey": "poster-ana",
+          "name": "Ana",
+          "text": "She is a student. She is from {country}.",
+          "mediaKey": "test-person",
+          "alt": "A smiling woman with curly hair.",
+          "attribution": "Photo: Jane Doe, CC BY 4.0"
+        },
+        {
+          "posterKey": "poster-ben",
+          "name": "Ben",
+          "text": "He is a teacher.",
+          "mediaKey": "test-person",
+          "alt": "A tall man with glasses."
+        }
+      ]
+    },
+    {
+      "activityKey": "s4-jobs",
+      "type": "reading",
+      "title": "Jobs",
+      "entries": [
+        {
+          "entryKey": "engineer",
+          "term": "Engineer",
+          "meaning": "A person who designs machines, roads or buildings.",
+          "examples": ["Alex wants to be an **engineer**.", "My sister is an engineer."]
+        },
+        {
+          "entryKey": "teacher",
+          "term": "Teacher",
+          "meaning": "A person who teaches at a school or college.",
+          "examples": ["{name} is a teacher."]
+        }
+      ]
+    }
+  ]
+}

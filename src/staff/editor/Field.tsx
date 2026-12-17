@@ -8,8 +8,8 @@ import { widgetComponent } from './widgets';
 
 /**
  * Um campo do formulário pelo schema: some quando o `visibleWhen` não vale; senão, o componente do
- * `widget` (explícito ou deduzido) com o rótulo da anotação. `widget` sem componente mostra o
- * valor só para leitura (o teste do registro impede isso na CI).
+ * `widget` (explícito ou deduzido) com o rótulo da anotação. `widget` que o Painel não conhece cai
+ * na dedução (`widgetOf`, 8.5); só um schema sem tipo que se deduza mostra o valor só para leitura.
  */
 export function Field(props: Omit<FieldProps, 'label'> & { label?: string }) {
   const env = useEditor();

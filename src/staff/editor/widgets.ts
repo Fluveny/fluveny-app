@@ -8,6 +8,7 @@ import type { ComponentType } from 'react';
 import type { FieldProps } from './context';
 import { BooleanField } from './fields/BooleanField';
 import { ContentTextLine } from './fields/ContentText';
+import { EmojiField } from './fields/Emoji';
 import { EnumField } from './fields/Enum';
 import { GeneratedKeyField } from './fields/GeneratedKey';
 import { HiddenField } from './fields/Hidden';
@@ -17,7 +18,9 @@ import { ListField } from './fields/ListField';
 import { MediaField } from './fields/Media';
 import { ObjectField } from './fields/ObjectField';
 import { StringField } from './fields/PlainString';
+import { SwipeItemRefField } from './fields/SwipeItemRef';
 import { TextareaField } from './fields/Textarea';
+import { VariableNameField } from './fields/VariableName';
 
 export const EDITOR_WIDGETS: Readonly<Record<string, ComponentType<FieldProps>>> = {
   hidden: HiddenField,
@@ -30,6 +33,11 @@ export const EDITOR_WIDGETS: Readonly<Record<string, ComponentType<FieldProps>>>
   enum: EnumField,
   list: ListField,
   object: ObjectField,
+  // 8.5: os Tipos ricos. O `exclusiveGroup` (a raiz da Leitura) é o objeto com a escolha da forma.
+  variableName: VariableNameField,
+  swipeItemRef: SwipeItemRefField,
+  emoji: EmojiField,
+  exclusiveGroup: ObjectField,
 };
 
 /** As deduções do schema que não têm nome no registro da API. */
@@ -38,7 +46,11 @@ export const DEDUCED_FIELDS: Readonly<Record<string, ComponentType<FieldProps>>>
   string: StringField,
 };
 
-/** O componente do `widget`; `null` para um nome sem componente (o campo aparece só para leitura). */
+/**
+ * O componente do `widget`; `null` para um nome sem componente. O `widgetOf` já troca o `widget` que a
+ * API trouxe e o Painel não conhece pela dedução (8.5); o `null` só sobra para uma dedução sem
+ * componente (`unknown`), que o `Field` mostra só para leitura.
+ */
 export function widgetComponent(widget: string): ComponentType<FieldProps> | null {
   if (Object.prototype.hasOwnProperty.call(EDITOR_WIDGETS, widget)) return EDITOR_WIDGETS[widget]!;
   if (Object.prototype.hasOwnProperty.call(DEDUCED_FIELDS, widget)) return DEDUCED_FIELDS[widget]!;

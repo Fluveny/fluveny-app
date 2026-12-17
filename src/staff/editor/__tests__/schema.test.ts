@@ -1,12 +1,16 @@
 // As contas puras do formulário de Atividade (8.4) sobre o schema do fixture
-// (`src/api/mocks/editor-schema.json`, gravado pelo `api:sync`).
+// (`src/api/mocks/editor-schema.json`, gravado pelo `api:sync`). Desde a 8.5, o
+// `visibleWhen` de presença, o grupo exclusivo e a tolerância a anotação
+// desconhecida.
 import editorSchema from '../../../api/mocks/editor-schema.json';
+import { captureWarning } from '../../../observability/sentry';
 import {
   activityNode,
   activityProblems,
   badPlaceholders,
   cleanForSave,
   collectKeys,
+  exclusiveGroups,
   isVisible,
   itemNodeOf,
   jsonEqual,
@@ -17,11 +21,17 @@ import {
   pointerOf,
   pointerLabel,
   pointerSegments,
+  presentShape,
   propertiesOf,
   widgetOf,
   withProperty,
+  withShape,
   type SchemaFiles,
+  type SchemaNode,
 } from '../schema';
+import { forgetAnnotationWarnings } from '../tolerance';
+
+jest.mock('../../../observability/sentry', () => ({ captureError: jest.fn(), captureWarning: jest.fn() }));
 
 const files = editorSchema.files as SchemaFiles;
 const property = (type: string, name: string) =>
@@ -185,5 +195,104 @@ describe('schema do editor (8.4)', () => {
     });
     const gaps = activityNode(files, 'gaps');
     expect(cleanForSave(files, gaps, { lines: ['a', undefined, 'c'] })).toEqual({ lines: ['a', '', 'c'] });
+  });
+
+  it('visibleWhen present (8.5): a assinatura da Leitura aparece com a chave paragraphs, inclusive lista vazia', () => {
+    const reading = activityNode(files, 'reading');
+    const signature = property('reading', 'signature').node;
+    const at = (value: unknown) => isVisible(files, signature, [{ node: reading, value }]);
+    expect(at({ paragraphs: ['a'] })).toBe(true);
+    expect(at({ paragraphs: [] })).toBe(true);
+    expect(at({ posters: [] })).toBe(false);
+    expect(at({})).toBe(false);
+    // Sem `paragraphs`, a assinatura sai do JSON ao salvar.
+    expect(cleanForSave(files, reading, { title: 't', posters: [], signature: 'Alex' })).toEqual({
+      title: 't',
+      posters: [],
+    });
+  });
+
+  it('exclusive (8.5): o grupo da raiz da Leitura, a forma presente e a troca que tira as outras listas e a assinatura', () => {
+    const reading = activityNode(files, 'reading');
+    expect(widgetOf(reading)).toBe('exclusiveGroup');
+    const [group] = exclusiveGroups(files, reading);
+    expect(group).toEqual(['paragraphs', 'posters', 'entries']);
+    expect(exclusiveGroups(files, activityNode(files, 'choice'))).toEqual([]);
+    expect(presentShape(group!, { posters: [] })).toBe('posters');
+    expect(presentShape(group!, {})).toBeUndefined();
+    const value = { title: 't', paragraphs: ['a'], signature: 'Alex', entries: [] };
+    expect(withShape(files, reading, value, group!, 'posters')).toEqual({ title: 't' });
+    expect(withShape(files, reading, value, group!, 'paragraphs')).toEqual({
+      title: 't',
+      paragraphs: ['a'],
+      signature: 'Alex',
+    });
+  });
+
+  it('tolerância (8.5): widget desconhecido cai na dedução e visibleWhen de outra forma vale visível, com um aviso só', () => {
+    forgetAnnotationWarnings();
+    (captureWarning as jest.Mock).mockClear();
+    const xp = property('choice', 'xp').node;
+    const future: SchemaNode = { ...xp, annotation: { ...xp.annotation, widget: 'futuro' } };
+    expect(widgetOf(future)).toBe('integer');
+    expect(widgetOf(future)).toBe('integer');
+    const odd = { ...xp, annotation: { visibleWhen: { field: 'variant', equals: 'qa' } } } as unknown as SchemaNode;
+    expect(isVisible(files, odd, [{ node: activityNode(files, 'choice'), value: {} }])).toBe(true);
+    expect(isVisible(files, odd, [{ node: activityNode(files, 'choice'), value: {} }])).toBe(true);
+    expect(captureWarning).toHaveBeenCalledTimes(2);
+    expect(captureWarning).toHaveBeenNthCalledWith(1, expect.stringContaining('o campo usou a dedução'));
+    expect(captureWarning).toHaveBeenNthCalledWith(2, expect.stringContaining('o campo foi mostrado'));
+    // Os 4 widgets novos do registro da API são conhecidos.
+    for (const name of ['variableName', 'swipeItemRef', 'emoji', 'exclusiveGroup']) {
+      expect(widgetOf({ ...xp, annotation: { widget: name } })).toBe(name);
+    }
+    expect(captureWarning).toHaveBeenCalledTimes(2);
+    // `widget` que nem é texto também cai na dedução, com aviso.
+    expect(widgetOf({ ...xp, annotation: { widget: 3 } } as unknown as SchemaNode)).toBe('integer');
+    expect(captureWarning).toHaveBeenCalledTimes(3);
+  });
+
+  it('exclusive malformado (8.5): a parte inválida e a propriedade já de outro grupo são ignoradas, com aviso', () => {
+    forgetAnnotationWarnings();
+    (captureWarning as jest.Mock).mockClear();
+    const reading = activityNode(files, 'reading');
+    const withGroups = (exclusive: unknown) =>
+      exclusiveGroups(files, { ...reading, annotation: { ...reading.annotation, exclusive } } as SchemaNode);
+    expect(
+      withGroups([
+        ['paragraphs', 'posters'],
+        ['posters', 'entries', 'title'],
+      ]),
+    ).toEqual([
+      ['paragraphs', 'posters'],
+      ['entries', 'title'],
+    ]);
+    expect(withGroups('paragraphs')).toEqual([]);
+    expect(withGroups([['paragraphs', 'nope']])).toEqual([]);
+    expect(captureWarning).toHaveBeenCalledTimes(3);
+    expect(captureWarning).toHaveBeenLastCalledWith(expect.stringContaining('exclusive malformado'));
+  });
+
+  it('withShape (8.5): tira também o campo cuja condição `in` olhava a lista tirada', () => {
+    const reading = activityNode(files, 'reading');
+    const title = property('reading', 'title').node;
+    const dependent = {
+      ...reading,
+      schema: {
+        ...reading.schema,
+        properties: {
+          ...(reading.schema.properties as object),
+          note: {
+            type: 'string',
+            'x-fluveny-editor': { label: 'Nota', order: 9, visibleWhen: { field: 'posters', in: ['x'] } },
+          },
+        },
+      },
+    } as SchemaNode;
+    expect(title.text).toBe(true);
+    const [group] = exclusiveGroups(files, dependent);
+    expect(withShape(files, dependent, { posters: [], note: 'n', title: 't' }, group!, 'entries')).toEqual({
+      title: 't',
+    });
   });
 });

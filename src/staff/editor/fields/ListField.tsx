@@ -14,6 +14,7 @@ import {
   childPointer,
   fieldId,
   isObject,
+  isObjectWidget,
   itemNodeOf,
   keyPrefix,
   keyPropertyOf,
@@ -46,7 +47,7 @@ export function limitsText(min: number, max: number | null): string | null {
  */
 export async function newItem(files: EditorEnv['files'], item: SchemaNode, requestKeys: EditorEnv['requestKeys']) {
   const widget = widgetOf(item);
-  if (widget !== 'object') return widget === 'integer' ? 0 : '';
+  if (!isObjectWidget(widget)) return widget === 'integer' ? 0 : '';
   const byPrefix = new Map<string, string[]>();
   for (const property of propertiesOf(files, item)) {
     if (widgetOf(property.node) !== 'generatedKey') continue;
@@ -71,7 +72,7 @@ export async function newItem(files: EditorEnv['files'], item: SchemaNode, reque
 function replaced(list: unknown, index: number, next: unknown, item: SchemaNode): unknown[] {
   const copy = Array.isArray(list) ? [...list] : [];
   if (next !== undefined) copy[index] = next;
-  else if (isObject(copy[index]) || widgetOf(item) === 'object') copy[index] = {};
+  else if (isObject(copy[index]) || isObjectWidget(widgetOf(item))) copy[index] = {};
   else copy[index] = item.text || ['string', 'textarea'].includes(widgetOf(item)) ? '' : undefined;
   return copy;
 }

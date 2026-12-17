@@ -13,6 +13,7 @@ import {
   activityTypeLabel,
   DRAFT_CONFLICT,
   isDraftsDisabled,
+  plainText,
   refreshDrafts,
   saveActivity,
   stageTitle,
@@ -25,6 +26,7 @@ import {
   type UnitDraft,
 } from './contentDrafts';
 import { ActivityForm, EditorBoundary, focusField, type FieldRegistry } from './editor/ActivityForm';
+import type { SwipeItem } from './editor/context';
 import {
   activityNode,
   activityProblems,
@@ -94,6 +96,27 @@ export function locateActivity(draft: UnitDraft, activityKey: string): LocatedAc
     if (index >= 0) return { stage, stagePosition, index, activity: stage.activities[index]! };
   }
   return null;
+}
+
+/**
+ * Os cartões dos Swipes da Unidade no rascunho (`swipeItemRef`, 8.5): o `itemKey` e o `label` em
+ * texto simples, na ordem dos Estágios e das Atividades, sem repetir a chave (o mesmo `itemKey` em
+ * dois Swipes é o mesmo item).
+ */
+export function swipeItemsOf(draft: UnitDraft): SwipeItem[] {
+  const found = new Map<string, string>();
+  for (const stage of draft.stages) {
+    for (const activity of stage.activities) {
+      if (activity.type !== 'swipe' || !isObject(activity.activity)) continue;
+      const items = activity.activity.items;
+      if (!Array.isArray(items)) continue;
+      for (const item of items) {
+        const key = isObject(item) ? item.itemKey : undefined;
+        if (typeof key === 'string' && key && !found.has(key)) found.set(key, plainText(item.label, key));
+      }
+    }
+  }
+  return [...found].map(([key, label]) => ({ key, label }));
 }
 
 /** As chaves do catálogo `media` do rascunho (objeto `{mediaKey: {...}}`; outra forma, nenhuma). */
@@ -263,6 +286,7 @@ function ActivityEditor({
   const inFlight = useRef(false);
   const [fields] = useState<FieldRegistry>(() => new Map());
   const mediaKeys = useMemo(() => mediaKeysOf(draft.media), [draft.media]);
+  const swipeItems = useMemo(() => swipeItemsOf(draft), [draft]);
   const dirty = editable && (!jsonEqual(value, saved) || invalid.size > 0);
   useUnsavedChanges(dirty);
 
@@ -355,6 +379,7 @@ function ActivityEditor({
                 savedValue={saved}
                 unitKey={unitKey}
                 mediaKeys={mediaKeys}
+                swipeItems={swipeItems}
                 busy={saving}
                 fields={fields}
                 onInvalid={onInvalid}

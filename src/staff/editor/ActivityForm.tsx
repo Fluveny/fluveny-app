@@ -5,7 +5,7 @@ import { captureError } from '../../observability/sentry';
 import { color, spacing, typography } from '../../ui/tokens';
 import type { Focusable } from '../ConfirmDialog';
 import { newKeys } from '../contentDrafts';
-import { EditorContext, type EditorEnv, type FieldUpdate } from './context';
+import { EditorContext, type EditorEnv, type FieldUpdate, type SwipeItem } from './context';
 import { ObjectFields } from './fields/ObjectField';
 import { editorFocus } from './focus';
 import {
@@ -80,6 +80,7 @@ export function ActivityForm({
   savedValue,
   unitKey,
   mediaKeys,
+  swipeItems,
   busy,
   fields,
   onInvalid,
@@ -92,6 +93,8 @@ export function ActivityForm({
   savedValue: unknown;
   unitKey: string;
   mediaKeys: readonly string[];
+  /** Os cartões dos Swipes da Unidade no rascunho (`swipeItemRef`). */
+  swipeItems: readonly SwipeItem[];
   busy: boolean;
   fields: FieldRegistry;
   /** Os ponteiros dos campos com texto que não vale (o inteiro inválido). */
@@ -128,6 +131,7 @@ export function ActivityForm({
       files,
       placeholder: placeholderPattern(files),
       mediaKeys,
+      swipeItems,
       busy,
       keysFull,
       focusWithin,
@@ -147,7 +151,7 @@ export function ActivityForm({
         return keys;
       },
     }),
-    [files, mediaKeys, busy, fields, root, unitKey, keysFull, focusWithin, onInvalid],
+    [files, mediaKeys, swipeItems, busy, fields, root, unitKey, keysFull, focusWithin, onInvalid],
   );
 
   return (

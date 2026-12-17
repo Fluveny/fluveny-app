@@ -247,7 +247,7 @@ describe('Área Conteúdo (8.2)', () => {
     const row = within(await screen.findByTestId('content-unit-unit-1'));
     expect(row.getByText('1')).toBeTruthy();
     expect(row.getByText('First day of University!')).toBeTruthy();
-    expect(row.getByText('2')).toBeTruthy();
+    expect(row.getByText('3')).toBeTruthy();
   });
 
   it('o Administrador também vê Conteúdo em primeiro', async () => {
@@ -345,7 +345,7 @@ describe('Área Conteúdo (8.2)', () => {
 
   it('árvore: os Estágios na ordem, com as Atividades (Tipo e chave), só leitura; sem pendências', async () => {
     await openUnit1();
-    expect(stageNames()).toEqual(['Estágio 1 · Meet & Greet', 'Estágio 2 · Campus tour']);
+    expect(stageNames()).toEqual(['Estágio 1 · Meet & Greet', 'Estágio 2 · Campus tour', 'Estágio 3 · Coffee break']);
     const activity = within(screen.getByTestId('content-activity-s1-whats-your-name'));
     expect(activity.getByText('Diálogo · Meet Alex · s1-whats-your-name')).toBeTruthy();
     expect(activityLines('stage-2')).toEqual([
@@ -384,18 +384,22 @@ describe('Área Conteúdo (8.2)', () => {
   it('SUBIR no 2º Estágio troca com o 1º; SUBIR desabilitado no 1º e DESCER no último', async () => {
     await openUnit1();
     expect(disabled('content-stage-up-stage-1')).toBe(true);
-    expect(disabled('content-stage-down-stage-2')).toBe(true);
+    expect(disabled('content-stage-down-stage-3')).toBe(true);
     expect(disabled('content-stage-down-stage-1')).toBe(false);
     await fireEvent.press(button(`${UP_LABEL} Campus tour`));
-    await waitFor(() => expect(stageNames()).toEqual(['Estágio 1 · Campus tour', 'Estágio 2 · Meet & Greet']));
+    await waitFor(() =>
+      expect(stageNames()).toEqual(['Estágio 1 · Campus tour', 'Estágio 2 · Meet & Greet', 'Estágio 3 · Coffee break']),
+    );
     expect(writes('PUT').at(-1)).toMatchObject({
       path: '/api/v1/admin/content/drafts/unit-1/stage-order',
-      body: { revision: 1, stages: ['stage-2', 'stage-1'] },
+      body: { revision: 1, stages: ['stage-2', 'stage-1', 'stage-3'] },
     });
     expect(disabled('content-stage-up-stage-2')).toBe(true);
     await fireEvent.press(button(`${DOWN_LABEL} Campus tour`));
-    await waitFor(() => expect(stageNames()).toEqual(['Estágio 1 · Meet & Greet', 'Estágio 2 · Campus tour']));
-    expect(writes('PUT').at(-1)?.body).toEqual({ revision: 2, stages: ['stage-1', 'stage-2'] });
+    await waitFor(() =>
+      expect(stageNames()).toEqual(['Estágio 1 · Meet & Greet', 'Estágio 2 · Campus tour', 'Estágio 3 · Coffee break']),
+    );
+    expect(writes('PUT').at(-1)?.body).toEqual({ revision: 2, stages: ['stage-1', 'stage-2', 'stage-3'] });
   });
 
   it('remover: pergunta com a contagem de Atividades; cancelar não muda nada; confirmar tira o Estágio', async () => {
@@ -408,13 +412,13 @@ describe('Área Conteúdo (8.2)', () => {
     await fireEvent.press(within(dialog).getByRole('button', { name: 'CANCELAR' }));
     expect(screen.queryByTestId('content-remove-dialog')).toBeNull();
     expect(writes('DELETE')).toHaveLength(0);
-    expect(stageNames()).toHaveLength(2);
+    expect(stageNames()).toHaveLength(3);
 
     await fireEvent.press(button(`${REMOVE_LABEL} Meet & Greet`));
     await fireEvent.press(
       within(screen.getByTestId('content-remove-dialog')).getByRole('button', { name: REMOVE_LABEL }),
     );
-    await waitFor(() => expect(stageNames()).toEqual(['Estágio 1 · Campus tour']));
+    await waitFor(() => expect(stageNames()).toEqual(['Estágio 1 · Campus tour', 'Estágio 2 · Coffee break']));
     const remove = writes('DELETE')[0]!;
     expect(remove.path).toBe('/api/v1/admin/content/drafts/unit-1/stages/stage-1');
     expect(remove.search).toBe('?revision=1');
@@ -449,7 +453,7 @@ describe('Área Conteúdo (8.2)', () => {
     touchMockDraft('unit-1');
     await fireEvent.press(button(`${UP_LABEL} Campus tour`));
     expect(await screen.findByText(CONFLICT_TEXT)).toBeTruthy();
-    expect(stageNames()).toEqual(['Estágio 1 · Meet & Greet', 'Estágio 2 · Campus tour']);
+    expect(stageNames()).toEqual(['Estágio 1 · Meet & Greet', 'Estágio 2 · Campus tour', 'Estágio 3 · Coffee break']);
   });
 
   it('o Estágio sumiu por fora: SALVAR mostra STAGE_NOT_FOUND e a árvore é relida', async () => {
@@ -458,7 +462,7 @@ describe('Área Conteúdo (8.2)', () => {
     dropMockDraftStage('unit-1', 'stage-2');
     await fireEvent.press(button(SAVE_LABEL));
     expect(await screen.findByText(PANEL_ERRORS.STAGE_NOT_FOUND!)).toBeTruthy();
-    await waitFor(() => expect(stageNames()).toEqual(['Estágio 1 · Meet & Greet']));
+    await waitFor(() => expect(stageNames()).toEqual(['Estágio 1 · Meet & Greet', 'Estágio 2 · Coffee break']));
   });
 
   it('a lista de Estágios mudou por fora: DESCER mostra STAGE_ORDER_MISMATCH e a árvore é relida', async () => {
@@ -466,7 +470,7 @@ describe('Área Conteúdo (8.2)', () => {
     dropMockDraftStage('unit-1', 'stage-2');
     await fireEvent.press(button(`${DOWN_LABEL} Meet & Greet`));
     expect(await screen.findByText(PANEL_ERRORS.STAGE_ORDER_MISMATCH!)).toBeTruthy();
-    await waitFor(() => expect(stageNames()).toEqual(['Estágio 1 · Meet & Greet']));
+    await waitFor(() => expect(stageNames()).toEqual(['Estágio 1 · Meet & Greet', 'Estágio 2 · Coffee break']));
   });
 
   it('a revisão é a lida ao abrir o formulário: uma releitura por baixo não a troca, e o SALVAR dá 409', async () => {
@@ -829,7 +833,7 @@ describe('Atividades (8.3)', () => {
     dropMockDraftStage('unit-1', 'stage-2');
     await fireEvent.press(button(CREATE_LABEL));
     expect(await screen.findByText(PANEL_ERRORS.STAGE_NOT_FOUND!)).toBeTruthy();
-    await waitFor(() => expect(stageNames()).toEqual(['Estágio 1 · Meet & Greet']));
+    await waitFor(() => expect(stageNames()).toEqual(['Estágio 1 · Meet & Greet', 'Estágio 2 · Coffee break']));
   });
 });
 

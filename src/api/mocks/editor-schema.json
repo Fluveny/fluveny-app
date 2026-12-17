@@ -16,13 +16,28 @@
       ],
       "properties": {
         "activityKey": {
-          "$ref": "../key.schema.json"
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": {
+            "label": "Chave da Atividade",
+            "order": 1,
+            "widget": "hidden"
+          }
         },
         "type": {
-          "const": "avatar"
+          "const": "avatar",
+          "x-fluveny-editor": {
+            "label": "Tipo",
+            "order": 2,
+            "widget": "hidden"
+          }
         },
         "title": {
-          "$ref": "../text.schema.json"
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Título",
+            "order": 3,
+            "help": "O título da Atividade, em inglês, que o aluno vê no topo."
+          }
         },
         "features": {
           "description": "As linhas de chips, na ordem da tela: uma por Variável do avatar.",
@@ -31,11 +46,21 @@
           "maxItems": 4,
           "items": {
             "$ref": "#/$defs/feature"
+          },
+          "x-fluveny-editor": {
+            "label": "Características",
+            "order": 4,
+            "help": "As linhas de chips, na ordem da tela: no máximo uma por característica (tom de pele, altura, cabelo, olhos)."
           }
         },
         "paragraph": {
           "description": "O cartão ouro depois do DONE (\"Describe yourself\").",
-          "$ref": "#/$defs/paragraph"
+          "$ref": "#/$defs/paragraph",
+          "x-fluveny-editor": {
+            "label": "Parágrafo",
+            "order": 5,
+            "help": "O cartão que o aluno vê depois do DONE (ex. Describe yourself)."
+          }
         }
       },
       "$defs": {
@@ -56,15 +81,36 @@
                 "height",
                 "hair",
                 "eyes"
-              ]
+              ],
+              "x-fluveny-editor": {
+                "label": "Característica",
+                "order": 1,
+                "help": "A Variável do Aluno que a escolha grava ({avatar.<campo>}); cada uma aparece uma vez na Atividade.",
+                "enumLabels": {
+                  "skinTone": "Tom de pele",
+                  "height": "Altura",
+                  "hair": "Cabelo",
+                  "eyes": "Olhos"
+                }
+              }
             },
             "label": {
               "description": "O rótulo da linha de chips (ex. Hair · My hair is…).",
-              "$ref": "../text.schema.json"
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Rótulo",
+                "order": 2,
+                "help": "O rótulo da linha de chips, em inglês (ex. Hair · My hair is…)."
+              }
             },
             "sentence": {
               "description": "A frase gerada pela escolha, com o próprio {avatar.<field>}, e nenhum outro, em cada variante de pronome (ex. My hair is {avatar.hair}.).",
-              "$ref": "../text.schema.json"
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Frase",
+                "order": 3,
+                "help": "A frase gerada pela escolha, com o placeholder da própria característica e nenhum outro (ex. My hair is {avatar.hair}.)."
+              }
             },
             "options": {
               "type": "array",
@@ -72,6 +118,11 @@
               "maxItems": 8,
               "items": {
                 "$ref": "#/$defs/option"
+              },
+              "x-fluveny-editor": {
+                "label": "Opções",
+                "order": 4,
+                "help": "De 2 a 8 chips."
               }
             }
           }
@@ -87,7 +138,12 @@
               "description": "A palavra do chip e o valor gravado na Variável: vocabulário em inglês, em minúsculas, palavras separadas por um espaço (ex. curly, short and black). Entra cru no texto.",
               "type": "string",
               "pattern": "^[a-z]+( [a-z]+)*$",
-              "maxLength": 30
+              "maxLength": 30,
+              "x-fluveny-editor": {
+                "label": "Valor",
+                "order": 1,
+                "help": "A palavra do chip e o valor gravado: em inglês, minúsculas, palavras separadas por um espaço (ex. curly, short and black). Entra assim na frase."
+              }
             }
           }
         },
@@ -101,11 +157,22 @@
           "properties": {
             "title": {
               "description": "O título do cartão (ex. Describe yourself).",
-              "$ref": "../text.schema.json"
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Título do cartão",
+                "order": 1,
+                "help": "Em inglês (ex. Describe yourself)."
+              }
             },
             "text": {
               "description": "O parágrafo, com {avatar.<field>} só das features da Atividade.",
-              "$ref": "../text.schema.json"
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Texto",
+                "order": 2,
+                "help": "O parágrafo, só com {avatar.<campo>} das características desta Atividade.",
+                "widget": "textarea"
+              }
             }
           }
         }
@@ -285,19 +352,39 @@
       ],
       "properties": {
         "activityKey": {
-          "$ref": "../key.schema.json"
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": {
+            "label": "Chave da Atividade",
+            "order": 1,
+            "widget": "hidden"
+          }
         },
         "type": {
-          "const": "cards"
+          "const": "cards",
+          "x-fluveny-editor": {
+            "label": "Tipo",
+            "order": 2,
+            "widget": "hidden"
+          }
         },
         "title": {
-          "$ref": "../text.schema.json"
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Título",
+            "order": 3,
+            "help": "O título da Atividade, em inglês, que o aluno vê no topo."
+          }
         },
         "blocks": {
           "type": "array",
           "minItems": 1,
           "items": {
             "$ref": "#/$defs/block"
+          },
+          "x-fluveny-editor": {
+            "label": "Blocos",
+            "order": 4,
+            "help": "Os blocos de cartões, cada um com título, ícone opcional e cartões."
           }
         }
       },
@@ -312,22 +399,41 @@
           ],
           "properties": {
             "blockKey": {
-              "$ref": "../key.schema.json"
+              "$ref": "../key.schema.json",
+              "x-fluveny-editor": {
+                "label": "Chave do bloco",
+                "order": 1,
+                "widget": "generatedKey"
+              }
             },
             "title": {
-              "$ref": "../text.schema.json"
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Título do bloco",
+                "order": 2
+              }
             },
             "emoji": {
               "description": "O ícone do bloco, um emoji (ex. 👋). Não é texto do conteúdo: não aceita placeholder nem marcação.",
               "type": "string",
               "minLength": 1,
-              "maxLength": 16
+              "maxLength": 16,
+              "x-fluveny-editor": {
+                "label": "Ícone",
+                "order": 3,
+                "help": "Opcional: um emoji (ex. 👋), sem placeholder nem marcação.",
+                "widget": "emoji"
+              }
             },
             "items": {
               "type": "array",
               "minItems": 1,
               "items": {
                 "$ref": "#/$defs/item"
+              },
+              "x-fluveny-editor": {
+                "label": "Cartões",
+                "order": 4
               }
             }
           }
@@ -341,10 +447,19 @@
           ],
           "properties": {
             "itemKey": {
-              "$ref": "../key.schema.json"
+              "$ref": "../key.schema.json",
+              "x-fluveny-editor": {
+                "label": "Chave do cartão",
+                "order": 1,
+                "widget": "generatedKey"
+              }
             },
             "text": {
-              "$ref": "../text.schema.json"
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Texto",
+                "order": 2
+              }
             }
           }
         }
@@ -540,7 +655,8 @@
               "x-fluveny-editor": {
                 "label": "Quando o aluno gosta de",
                 "order": 1,
-                "help": "O itemKey do Swipe; a entrada vale se o aluno marcou I LIKE nele."
+                "help": "O cartão do Swipe da Unidade; a entrada vale se o aluno marcou I LIKE nele.",
+                "widget": "swipeItemRef"
               }
             },
             "correctOptionKey": {
@@ -1223,7 +1339,8 @@
               "x-fluveny-editor": {
                 "label": "Quando o aluno gosta de",
                 "order": 2,
-                "help": "Opcional: o itemKey do Swipe; a entrada só vale se o aluno marcou I LIKE nele."
+                "help": "Opcional: o cartão do Swipe da Unidade; a entrada só vale se o aluno marcou I LIKE nele.",
+                "widget": "swipeItemRef"
               }
             }
           }
@@ -1692,15 +1809,40 @@
         "type",
         "title"
       ],
+      "x-fluveny-editor": {
+        "widget": "exclusiveGroup",
+        "exclusive": [
+          [
+            "paragraphs",
+            "posters",
+            "entries"
+          ]
+        ]
+      },
       "properties": {
         "activityKey": {
-          "$ref": "../key.schema.json"
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": {
+            "label": "Chave da Atividade",
+            "order": 1,
+            "widget": "hidden"
+          }
         },
         "type": {
-          "const": "reading"
+          "const": "reading",
+          "x-fluveny-editor": {
+            "label": "Tipo",
+            "order": 2,
+            "widget": "hidden"
+          }
         },
         "title": {
-          "$ref": "../text.schema.json"
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Título",
+            "order": 3,
+            "help": "O título da Atividade, em inglês, que o aluno vê no topo."
+          }
         },
         "paragraphs": {
           "description": "Forma texto corrido: os parágrafos, na ordem, com Variáveis do Aluno, variantes de pronome e [[texto|expressionKey]].",
@@ -1709,11 +1851,26 @@
           "maxItems": 12,
           "items": {
             "$ref": "../text.schema.json"
+          },
+          "x-fluveny-editor": {
+            "label": "Parágrafos",
+            "order": 4,
+            "help": "Forma texto corrido (ex. o diário de Alex): de 1 a 12 parágrafos, na ordem.",
+            "itemWidget": "textarea"
           }
         },
         "signature": {
           "description": "A assinatura do texto corrido (ex. Alex); o App mostra \"— \" + assinatura. Só com paragraphs.",
-          "$ref": "../text.schema.json"
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Assinatura",
+            "order": 5,
+            "help": "Opcional: quem assina o texto (ex. Alex); o App mostra \"— Alex\". Só na forma texto corrido.",
+            "visibleWhen": {
+              "field": "paragraphs",
+              "present": true
+            }
+          }
         },
         "posters": {
           "description": "Forma cartazes: um cartaz por vez, com a arte, o nome e o texto.",
@@ -1722,6 +1879,11 @@
           "maxItems": 8,
           "items": {
             "$ref": "#/$defs/poster"
+          },
+          "x-fluveny-editor": {
+            "label": "Cartazes",
+            "order": 6,
+            "help": "Forma cartazes: de 1 a 8, um por vez, com a arte, o nome e o texto."
           }
         },
         "entries": {
@@ -1731,6 +1893,11 @@
           "maxItems": 12,
           "items": {
             "$ref": "#/$defs/entry"
+          },
+          "x-fluveny-editor": {
+            "label": "Verbetes",
+            "order": 7,
+            "help": "Forma dicionário: de 1 a 12 verbetes, com termo, significado e exemplos."
           }
         }
       },
@@ -1747,28 +1914,59 @@
           ],
           "properties": {
             "posterKey": {
-              "$ref": "../key.schema.json"
+              "$ref": "../key.schema.json",
+              "x-fluveny-editor": {
+                "label": "Chave do cartaz",
+                "order": 1,
+                "widget": "generatedKey"
+              }
             },
             "name": {
               "description": "O nome da pessoa do cartaz.",
-              "$ref": "../text.schema.json"
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Nome",
+                "order": 2,
+                "help": "O nome da pessoa do cartaz."
+              }
             },
             "text": {
               "description": "O texto do cartaz.",
-              "$ref": "../text.schema.json"
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Texto",
+                "order": 3,
+                "widget": "textarea"
+              }
             },
             "mediaKey": {
               "description": "A arte do cartaz: imagem que vem no App (kind image, source bundled).",
-              "$ref": "../key.schema.json"
+              "$ref": "../key.schema.json",
+              "x-fluveny-editor": {
+                "label": "Imagem",
+                "order": 4,
+                "help": "A arte do cartaz: imagem que vem no App, do catálogo de mídia.",
+                "widget": "media"
+              }
             },
             "alt": {
               "description": "Texto alternativo da imagem, em inglês: o que o leitor de tela anuncia (UX-DR140).",
-              "$ref": "../text.schema.json"
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Texto alternativo",
+                "order": 5,
+                "help": "O que o leitor de tela anuncia, em inglês."
+              }
             },
             "attribution": {
               "description": "Opcional: a atribuição da imagem (autor e licença CC, NFR23), em texto simples, exibida sob ela (ex. Photo: Autor, CC BY 4.0). [ASSUMPTION] a confirmar com Letras: atribuição em texto livre no cartaz.",
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "x-fluveny-editor": {
+                "label": "Atribuição",
+                "order": 6,
+                "help": "Opcional: autor e licença da imagem, em texto simples, exibidos sob ela (ex. Photo: Autor, CC BY 4.0)."
+              }
             }
           }
         },
@@ -1783,15 +1981,30 @@
           ],
           "properties": {
             "entryKey": {
-              "$ref": "../key.schema.json"
+              "$ref": "../key.schema.json",
+              "x-fluveny-editor": {
+                "label": "Chave do verbete",
+                "order": 1,
+                "widget": "generatedKey"
+              }
             },
             "term": {
               "description": "O termo do verbete (ex. engineer).",
-              "$ref": "../text.schema.json"
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Termo",
+                "order": 2,
+                "help": "Em inglês (ex. engineer)."
+              }
             },
             "meaning": {
               "description": "O significado do termo.",
-              "$ref": "../text.schema.json"
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Significado",
+                "order": 3,
+                "help": "O significado do termo, em inglês."
+              }
             },
             "examples": {
               "description": "Os exemplos de uso.",
@@ -1800,6 +2013,11 @@
               "maxItems": 4,
               "items": {
                 "$ref": "../text.schema.json"
+              },
+              "x-fluveny-editor": {
+                "label": "Exemplos",
+                "order": 4,
+                "help": "De 1 a 4 exemplos de uso, em inglês."
               }
             }
           }
@@ -1974,7 +2192,8 @@
               "x-fluveny-editor": {
                 "label": "Quando o aluno gosta de",
                 "order": 2,
-                "help": "Opcional: o itemKey do Swipe; a entrada só vale se o aluno marcou I LIKE nele."
+                "help": "Opcional: o cartão do Swipe da Unidade; a entrada só vale se o aluno marcou I LIKE nele.",
+                "widget": "swipeItemRef"
               }
             }
           }
@@ -2017,17 +2236,37 @@
       ],
       "properties": {
         "activityKey": {
-          "$ref": "../key.schema.json"
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": {
+            "label": "Chave da Atividade",
+            "order": 1,
+            "widget": "hidden"
+          }
         },
         "type": {
-          "const": "swipe"
+          "const": "swipe",
+          "x-fluveny-editor": {
+            "label": "Tipo",
+            "order": 2,
+            "widget": "hidden"
+          }
         },
         "title": {
-          "$ref": "../text.schema.json"
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Título",
+            "order": 3,
+            "help": "O título da Atividade, em inglês, que o aluno vê no topo."
+          }
         },
         "instruction": {
           "description": "A pergunta de cada cartão (ex. Do you like it?).",
-          "$ref": "../text.schema.json"
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Pergunta",
+            "order": 4,
+            "help": "A pergunta de cada cartão, em inglês (ex. Do you like it?)."
+          }
         },
         "items": {
           "description": "Os cartões, na ordem da tela.",
@@ -2036,11 +2275,21 @@
           "maxItems": 10,
           "items": {
             "$ref": "#/$defs/item"
+          },
+          "x-fluveny-editor": {
+            "label": "Cartões",
+            "order": 5,
+            "help": "De 2 a 10 cartões, na ordem da tela."
           }
         },
         "menuTitle": {
           "description": "O título do cartão do fim (ex. Your menu).",
-          "$ref": "../text.schema.json"
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Título do menu",
+            "order": 6,
+            "help": "O título do cartão do fim, em inglês (ex. Your menu)."
+          }
         }
       },
       "$defs": {
@@ -2058,19 +2307,40 @@
               "description": "A Variável do Aluno que a escolha grava ({likes.<itemKey>}): camelCase, começando por letra minúscula, sem ponto nem hífen (ex. coffee, orangeJuice). Formato estável, lido pelas histórias 3.6, 3.7 e 3.11; o mesmo itemKey em dois Swipes é o mesmo item.",
               "type": "string",
               "pattern": "^[a-z][a-zA-Z0-9]*$",
-              "maxLength": 40
+              "maxLength": 40,
+              "x-fluveny-editor": {
+                "label": "Nome da Variável",
+                "order": 1,
+                "help": "Vira {likes.<nome>} nas frases e é o item que Escolha, Lacunas, Fala e Venn citam: em inglês, camelCase, sem espaço nem hífen (ex. coffee, orangeJuice). Não mude depois de publicado.",
+                "widget": "variableName"
+              }
             },
             "label": {
               "description": "O nome do item no cartão (ex. coffee).",
-              "$ref": "../text.schema.json"
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Nome no cartão",
+                "order": 2,
+                "help": "Em inglês (ex. coffee)."
+              }
             },
             "likeSentence": {
               "description": "A frase do menu com I LIKE (ex. I like coffee.).",
-              "$ref": "../text.schema.json"
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Frase com I LIKE",
+                "order": 3,
+                "help": "A frase do menu para quem gosta (ex. I like coffee.)."
+              }
             },
             "dislikeSentence": {
               "description": "A frase do menu com I DON'T LIKE (ex. I don't like coffee.).",
-              "$ref": "../text.schema.json"
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Frase com I DON'T LIKE",
+                "order": 4,
+                "help": "A frase do menu para quem não gosta (ex. I don't like coffee.)."
+              }
             }
           }
         }
@@ -2092,16 +2362,36 @@
       ],
       "properties": {
         "activityKey": {
-          "$ref": "../key.schema.json"
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": {
+            "label": "Chave da Atividade",
+            "order": 1,
+            "widget": "hidden"
+          }
         },
         "type": {
-          "const": "venn"
+          "const": "venn",
+          "x-fluveny-editor": {
+            "label": "Tipo",
+            "order": 2,
+            "widget": "hidden"
+          }
         },
         "title": {
-          "$ref": "../text.schema.json"
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Título",
+            "order": 3,
+            "help": "O título da Atividade, em inglês, que o aluno vê no topo."
+          }
         },
         "prompt": {
-          "$ref": "../text.schema.json"
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Instrução",
+            "order": 4,
+            "help": "Opcional: a instrução acima da Atividade, em inglês."
+          }
         },
         "items": {
           "description": "Os itens do banco, na ordem do conteúdo (e do resultado).",
@@ -2110,11 +2400,21 @@
           "maxItems": 8,
           "items": {
             "$ref": "#/$defs/item"
+          },
+          "x-fluveny-editor": {
+            "label": "Itens",
+            "order": 5,
+            "help": "De 2 a 8 itens do banco, na ordem do conteúdo; cada um aponta para um cartão do Swipe da Unidade."
           }
         },
         "xp": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "x-fluveny-editor": {
+            "label": "XP",
+            "order": 6,
+            "help": "Quantos pontos de experiência a Atividade vale."
+          }
         }
       },
       "$defs": {
@@ -2130,29 +2430,61 @@
           ],
           "properties": {
             "itemKey": {
-              "$ref": "../key.schema.json"
+              "$ref": "../key.schema.json",
+              "x-fluveny-editor": {
+                "label": "Chave do item",
+                "order": 1,
+                "widget": "generatedKey"
+              }
             },
             "swipeItemKey": {
               "description": "O itemKey de um cartão do Swipe da Unidade, no formato de {likes.<item>} (ex. coffee): o gosto do aluno que a correção lê. Único na Atividade.",
               "type": "string",
               "pattern": "^[a-z][a-zA-Z0-9]*$",
-              "maxLength": 40
+              "maxLength": 40,
+              "x-fluveny-editor": {
+                "label": "Item do Swipe",
+                "order": 2,
+                "help": "O cartão do Swipe da Unidade cujo gosto do aluno a correção lê. Único na Atividade.",
+                "widget": "swipeItemRef"
+              }
             },
             "label": {
               "description": "O nome do item no banco (ex. coffee).",
-              "$ref": "../text.schema.json"
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Nome no banco",
+                "order": 3,
+                "help": "Em inglês (ex. coffee)."
+              }
             },
             "alexLikes": {
               "description": "Se Alex gosta do item.",
               "type": "boolean",
-              "x-fluveny-secret": true
+              "x-fluveny-secret": true,
+              "x-fluveny-editor": {
+                "label": "Alex gosta",
+                "order": 4,
+                "help": "Se Alex gosta do item; com o gosto do aluno, decide a área certa."
+              }
             },
             "sentences": {
-              "$ref": "#/$defs/sentences"
+              "$ref": "#/$defs/sentences",
+              "x-fluveny-editor": {
+                "label": "Frases de comparação",
+                "order": 5,
+                "help": "Uma frase para cada área certa; o aluno vê a do resultado (Your comparison)."
+              }
             },
             "justification": {
               "$ref": "../text.schema.json",
-              "x-fluveny-secret": true
+              "x-fluveny-secret": true,
+              "x-fluveny-editor": {
+                "label": "Justificativa",
+                "order": 6,
+                "help": "Opcional: por que o item vai nessa área; o aluno vê depois de responder.",
+                "widget": "textarea"
+              }
             }
           }
         },
@@ -2169,19 +2501,39 @@
           "properties": {
             "both": {
               "description": "Os dois gostam (ex. We both like coffee.).",
-              "$ref": "../text.schema.json"
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Os dois gostam",
+                "order": 1,
+                "help": "Ex. We both like coffee."
+              }
             },
             "student": {
               "description": "Só o aluno gosta (ex. I like coffee, but Alex doesn't.).",
-              "$ref": "../text.schema.json"
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Só o aluno gosta",
+                "order": 2,
+                "help": "Ex. I like coffee, but Alex doesn't."
+              }
             },
             "alex": {
               "description": "Só Alex gosta (ex. Alex likes coffee, but I don't.).",
-              "$ref": "../text.schema.json"
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Só Alex gosta",
+                "order": 3,
+                "help": "Ex. Alex likes coffee, but I don't."
+              }
             },
             "neither": {
               "description": "Nenhum dos dois gosta (ex. I don't like coffee, and Alex doesn't either.).",
-              "$ref": "../text.schema.json"
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Nenhum dos dois gosta",
+                "order": 4,
+                "help": "Ex. I don't like coffee, and Alex doesn't either."
+              }
             }
           }
         },
@@ -2840,11 +3192,18 @@
     "choice",
     "match",
     "build",
-    "speech"
+    "speech",
+    "avatar",
+    "swipe",
+    "reading",
+    "cards",
+    "venn"
   ],
   "widgets": [
     "contentText",
+    "emoji",
     "enum",
+    "exclusiveGroup",
     "generatedKey",
     "hidden",
     "integer",
@@ -2852,6 +3211,8 @@
     "list",
     "media",
     "object",
-    "textarea"
+    "swipeItemRef",
+    "textarea",
+    "variableName"
   ]
 }

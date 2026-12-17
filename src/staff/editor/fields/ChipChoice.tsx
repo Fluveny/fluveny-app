@@ -22,6 +22,9 @@ export function ChipChoice({
   selected,
   onSelect,
   empty,
+  note,
+  error,
+  alsoRegister,
   required = false,
 }: {
   pointer: string;
@@ -32,6 +35,12 @@ export function ChipChoice({
   onSelect: (value: string | undefined) => void;
   /** O texto quando não há opção. */
   empty?: string;
+  /** Um aviso sempre à vista, com ou sem opção (o rascunho sem Swipe). */
+  note?: string;
+  /** O erro do valor gravado (não é uma das opções que o campo sabe gravar). */
+  error?: string;
+  /** Outros ponteiros que levam o foco a esta escolha (as listas escondidas da forma). */
+  alsoRegister?: readonly string[];
   /** Campo obrigatório: tocar na escolhida não a desfaz. */
   required?: boolean;
 }) {
@@ -41,8 +50,16 @@ export function ChipChoice({
     <View style={fieldStyles.field}>
       <Text style={fieldStyles.label}>{label}</Text>
       {help ? <Text style={fieldStyles.help}>{help}</Text> : null}
+      {note ? (
+        <Text style={fieldStyles.muted} testID={`${testID}-note`}>
+          {note}
+        </Text>
+      ) : null}
       <View
-        ref={(node) => env.register(pointer, node as Focusable | null)}
+        ref={(node) => {
+          env.register(pointer, node as Focusable | null);
+          for (const extra of alsoRegister ?? []) env.register(extra, node as Focusable | null);
+        }}
         tabIndex={-1}
         nativeID={fieldId(pointer)}
         role="group"
@@ -65,6 +82,11 @@ export function ChipChoice({
           />
         ))}
       </View>
+      {error ? (
+        <Text style={fieldStyles.error} accessibilityRole="alert" testID={`${testID}-error`}>
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }

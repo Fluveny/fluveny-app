@@ -33,6 +33,11 @@ export function captureError(error: unknown): void {
   if (enabled) Sentry.captureException(error);
 }
 
+/** Um aviso (nível `warning`), não um erro: algo inesperado que o App contornou. */
+export function captureWarning(message: string): void {
+  if (enabled) Sentry.captureMessage(message, 'warning');
+}
+
 /** O componente raiz embrulhado pelo `Sentry.wrap` (só no nativo), se o Sentry ligou. */
 export function wrapRoot<P extends Record<string, unknown>>(component: ComponentType<P>): ComponentType<P> {
   return enabled ? Sentry.wrap(component) : component;
