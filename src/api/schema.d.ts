@@ -90,6 +90,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/content/drafts/{unitKey}/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description count chaves novas (de 1 a 10; ausente, 1) <prefix>-<sufixo>, distintas entre si, para acrescentar itens a uma Atividade (itemKey, optionKey, wordKey…): fora de avoid (até 200 chaves que o Painel ainda não gravou), de toda chave do rascunho, inclusive as de item dentro das Atividades, e de todas as versões da Unidade, e nunca reaproveitadas (AD-5). Não grava nem reserva nada: o Painel põe as chaves nos itens e grava a Atividade; até lá, manda as não gravadas em avoid. key é a primeira de keys. Prefixo fora do kebab-case ou com mais de 24 caracteres, count fora da faixa ou avoid com mais de 200: 400 VALIDATION_FAILED. Chave fora do formato: 400 INVALID_ID. Unidade sem rascunho: 404 DRAFT_NOT_FOUND. Sem sufixo livre em 5 tentativas: 500. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED. */
+        post: operations["newDraftKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/content/drafts/{unitKey}/stage-order": {
         parameters: {
             query?: never;
@@ -203,6 +220,23 @@ export interface paths {
         get?: never;
         /** @description Troca o título e a order da Unidade se revision é a da Unidade; a revisão sobe 1 e o unitKey não muda. Revisão velha: 409 DRAFT_CONFLICT, com a Unidade atual em current. Outra Unidade com a mesma order: 409 UNIT_ORDER_TAKEN. Unidade sem rascunho: 404 DRAFT_NOT_FOUND. Nada é publicado; problems traz as pendências do rascunho inteiro. Corpo fora do formato, título vazio ou texto com mais de 200 caracteres: 400 VALIDATION_FAILED. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED. */
         put: operations["saveUnitDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/content/schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Todos os arquivos .schema.json de content/schema (Tipos de Atividade, text, key, media, unit e stage), pelo caminho relativo, com as anotações x-fluveny-editor (rótulo, ordem, ajuda e widget de cada campo), e os Tipos que têm formulário (editorTypes) e o registro dos nomes de widget (widgets). Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED. */
+        get: operations["getContentSchema"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1077,8 +1111,16 @@ export interface components {
             data: components["schemas"]["CompletionResult"];
             message?: string;
         };
+        ApiResponseContentEditorSchema: {
+            data: components["schemas"]["ContentEditorSchema"];
+            message?: string;
+        };
         ApiResponseContentIndicators: {
             data: components["schemas"]["ContentIndicators"];
+            message?: string;
+        };
+        ApiResponseDraftNewKey: {
+            data: components["schemas"]["DraftNewKey"];
             message?: string;
         };
         ApiResponseListPreviewUnit: {
@@ -1475,6 +1517,14 @@ export interface components {
             /** Format: int64 */
             started: number;
         };
+        ContentEditorSchema: {
+            /** @description Os Tipos de Atividade que já têm formulário no Painel. */
+            editorTypes: string[];
+            /** @description Os arquivos do JSON Schema do conteúdo, pelo caminho relativo a content/schema (activities/choice.schema.json, text.schema.json…), com as anotações x-fluveny-editor. */
+            files: unknown;
+            /** @description O registro dos nomes de widget de x-fluveny-editor, em ordem alfabética. */
+            widgets: string[];
+        };
         ContentIndicators: {
             activities: components["schemas"]["ContentActivityIndicators"][];
             unitKey: string;
@@ -1536,6 +1586,23 @@ export interface components {
             /** @description O nome exibido de quem fala. */
             speaker: string;
             text: components["schemas"]["ContentText"];
+        };
+        DraftKeyCreate: {
+            /** @description As chaves que o Painel já pôs em itens ainda não gravados; nenhuma chave nova sai daqui. */
+            avoid?: string[];
+            /**
+             * Format: int32
+             * @description Quantas chaves, de 1 a 10; ausente, 1.
+             */
+            count?: number;
+            /** @description O começo da chave, em kebab-case (ex. item, option). */
+            prefix: string;
+        };
+        DraftNewKey: {
+            /** @description A primeira de keys. */
+            key: string;
+            /** @description As chaves novas, <prefix>-<sufixo>, distintas entre si e fora de avoid, de toda chave do rascunho e das versões da Unidade. */
+            keys: string[];
         };
         ExpressionActivity: {
             activityKey: string;
@@ -2779,6 +2846,32 @@ export interface operations {
             };
         };
     };
+    newDraftKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftKeyCreate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseDraftNewKey"];
+                };
+            };
+        };
+    };
     reorderStageDrafts: {
         parameters: {
             query?: never;
@@ -2985,6 +3078,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseUnitDraft"];
+                };
+            };
+        };
+    };
+    getContentSchema: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseContentEditorSchema"];
                 };
             };
         };

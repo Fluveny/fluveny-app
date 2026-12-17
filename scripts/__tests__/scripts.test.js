@@ -198,6 +198,144 @@ describe('api: checkCountries()', () => {
   });
 });
 
+describe('api: editor do Painel (8.4)', () => {
+  const sha = 'e'.repeat(40);
+  const java = `
+    public static final List<String> TYPES =
+            List.of(
+                    "dialogue",
+                    "choice");
+    public static final Set<String> WIDGETS =
+            Set.of("list", "hidden", "enum");`;
+  const choice = { title: 'Escolha' };
+  const text = { title: 'Texto' };
+
+  const originalFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  /** O GitHub no sha: o EditorForm.java, a árvore e os .schema.json. */
+  function github() {
+    return jest.fn(async (url) => {
+      if (url.endsWith('/EditorForm.java')) return { ok: true, text: async () => java };
+      if (url.includes('/git/trees/')) {
+        return {
+          ok: true,
+          json: async () => ({
+            truncated: false,
+            tree: [
+              { path: 'content/schema/text.schema.json' },
+              { path: 'content/schema/activities/choice.schema.json' },
+              { path: 'content/schema/render-vectors.json' },
+              { path: 'src/main/resources/other.schema.json' },
+            ],
+          }),
+        };
+      }
+      if (url.endsWith('/choice.schema.json')) return { ok: true, text: async () => JSON.stringify(choice) };
+      if (url.endsWith('/text.schema.json')) return { ok: true, text: async () => JSON.stringify(text) };
+      return { ok: false, status: 404, statusText: 'Not Found' };
+    });
+  }
+
+  it('parseEditorForm: os Tipos na ordem e os widgets em ordem alfabética', () => {
+    expect(api.parseEditorForm(java)).toEqual({
+      editorTypes: ['dialogue', 'choice'],
+      widgets: ['enum', 'hidden', 'list'],
+    });
+    expect(() => api.parseEditorForm('class X {}')).toThrow('TYPES');
+  });
+
+  it('parseEditorForm: comentários e parênteses dentro de string não enganam; o que não é string falha', () => {
+    const tricky = `
+      // TYPES = List.of("velho");
+      /* WIDGETS = Set.of("comentado"); */
+      static final List<String> TYPES = List.of(
+          "dialogue", // o Diálogo
+          /* a Escolha */ "choice");
+      static final Set<String> WIDGETS = Set.of("a)b", "list");`;
+    expect(api.parseEditorForm(tricky)).toEqual({ editorTypes: ['dialogue', 'choice'], widgets: ['a)b', 'list'] });
+    expect(() => api.parseEditorForm('TYPES = List.of("a", OUTRO); WIDGETS = Set.of("b");')).toThrow('além de strings');
+    expect(() => api.parseEditorForm('TYPES = List.of("a" "b"); WIDGETS = Set.of("b");')).toThrow('além de strings');
+    expect(() => api.parseEditorForm('TYPES = List.of(); WIDGETS = Set.of("b");')).toThrow('TYPES vazio');
+    expect(() => api.parseEditorForm('TYPES = List.of("a"')).toThrow('sem o');
+    expect(() => api.parseEditorForm('TYPES = List.of("a").stream(); WIDGETS = Set.of("b");')).toThrow('não termina');
+    expect(() => api.parseEditorForm('/* TYPES = List.of("a");')).toThrow('comentário sem fim');
+  });
+
+  it('editorAt: o registro de widget e os .schema.json de content/schema pelo caminho relativo', async () => {
+    global.fetch = github();
+    const editor = await api.editorAt(sha);
+    expect(JSON.parse(editor.widgets)).toEqual(['enum', 'hidden', 'list']);
+    expect(JSON.parse(editor.schema)).toEqual({
+      files: { 'activities/choice.schema.json': choice, 'text.schema.json': text },
+      editorTypes: ['dialogue', 'choice'],
+      widgets: ['enum', 'hidden', 'list'],
+    });
+  });
+
+  it('editorAt: árvore truncada, sem .schema.json ou arquivo que falha rejeitam', async () => {
+    const tree = (body) =>
+      jest.fn(async (url) => {
+        if (url.endsWith('/EditorForm.java')) return { ok: true, text: async () => java };
+        if (url.includes('/git/trees/')) return { ok: true, json: async () => body };
+        return { ok: false, status: 404, statusText: 'Not Found' };
+      });
+    global.fetch = tree({ truncated: true, tree: [] });
+    await expect(api.editorAt(sha)).rejects.toThrow('truncada');
+    global.fetch = tree({ truncated: false, tree: [{ path: 'content/schema/countries.json' }] });
+    await expect(api.editorAt(sha)).rejects.toThrow('Nenhum .schema.json');
+    global.fetch = tree({ truncated: false, tree: [{ path: 'content/schema/text.schema.json' }] });
+    await expect(api.editorAt(sha)).rejects.toThrow();
+    global.fetch = jest.fn(async () => ({ ok: false, status: 404, statusText: 'Not Found' }));
+    await expect(api.editorAt(sha)).rejects.toThrow();
+  });
+
+  describe('checkEditor (sem rede)', () => {
+    const widgets = '["enum","list"]\n';
+    const schema = '{"files":{},"editorTypes":["choice"],"widgets":["enum","list"]}\n';
+    const lock = api.editorLock(sha, { widgets, schema });
+    const copies = { lock, [api.EDITOR_WIDGETS_COPY]: widgets, [api.EDITOR_SCHEMA_COPY]: schema };
+
+    it('lock no sha do contrato e cópias que batem: confere, sem chamar a rede', () => {
+      global.fetch = jest.fn();
+      expect(api.checkEditor({ sha }, copies)).toEqual([]);
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    it('cópia editada à mão: falha citando o arquivo', () => {
+      expect(api.checkEditor({ sha }, { ...copies, [api.EDITOR_WIDGETS_COPY]: '[]\n' })).toEqual([
+        expect.stringContaining('src/api/editor-widgets.json não bate com o sha256'),
+      ]);
+    });
+
+    it('cópia ausente, lock noutro sha, lock inválido e registros diferentes: falham', () => {
+      expect(api.checkEditor({ sha }, { ...copies, [api.EDITOR_SCHEMA_COPY]: null })).toEqual([
+        expect.stringContaining('editor-schema.json não existe'),
+      ]);
+      expect(api.checkEditor({ sha: 'd'.repeat(40) }, copies)).toEqual([expect.stringContaining('sha do contrato')]);
+      expect(api.checkEditor({ sha }, { ...copies, lock: { ...lock, path: 'x' } })).toEqual([
+        expect.stringContaining('editor.lock inválido'),
+      ]);
+      expect(api.checkEditor({ sha }, { ...copies, lock: null })).toEqual([
+        expect.stringContaining('editor.lock inválido'),
+      ]);
+      const other = '{"files":{},"editorTypes":[],"widgets":["list"]}\n';
+      expect(
+        api.checkEditor(
+          { sha },
+          { ...copies, lock: api.editorLock(sha, { widgets, schema: other }), [api.EDITOR_SCHEMA_COPY]: other },
+        ),
+      ).toEqual([expect.stringContaining('não é o de src/api/editor-widgets.json')]);
+    });
+
+    it('os arquivos gravados pelo api:sync conferem com o lock do contrato', () => {
+      expect(api.checkEditor(api.readLock())).toEqual([]);
+    });
+  });
+});
+
 describe('api: apiImage()', () => {
   it('é a tag sha-<sha completo> que a CI da API publica no GHCR', () => {
     const sha = 'b'.repeat(40);

@@ -4,9 +4,13 @@
 // `main`) para src/api/openapi.json, grava o lock (sha e sha256) e regenera
 // src/api/schema.d.ts. No mesmo sha, copia o content/schema/render-vectors.json
 // para src/renderer/render-vectors.json, com o lock dele (AD-8), e o
-// content/schema/countries.json para src/player/countries.json (1.13). É o único
-// jeito de mudar esses arquivos (AD-11).
-// Atômico: baixa e gera os tipos numa pasta temporária; só então grava os sete
+// content/schema/countries.json para src/player/countries.json (1.13) e, para o
+// formulário de Atividade do Painel (8.4), grava src/api/editor-widgets.json (o
+// registro de `widget` do EditorForm.java) e src/api/mocks/editor-schema.json (os
+// arquivos de content/schema, o fixture do mock), com o src/api/editor.lock (sha e
+// sha256 das duas, que o api:check confere sem rede). É o único jeito de mudar esses
+// arquivos (AD-11).
+// Atômico: baixa e gera os tipos numa pasta temporária; só então grava os dez
 // arquivos como temporários na pasta de destino e os renomeia no fim (o rename
 // na mesma pasta não deixa arquivo pela metade).
 import { renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -26,7 +30,12 @@ const {
   COUNTRIES_COPY,
   COUNTRIES_LOCK,
   COUNTRIES_PATH,
+  EDITOR_WIDGETS_COPY,
+  EDITOR_SCHEMA_COPY,
+  EDITOR_LOCK,
+  editorLock,
   contractAt,
+  editorAt,
   countriesAt,
   mainSha,
   sha256,
@@ -45,6 +54,7 @@ async function main() {
   JSON.parse(vectors);
   const countries = await countriesAt(sha);
   JSON.parse(countries);
+  const editor = await editorAt(sha);
 
   const types = withTempDir((dir) => {
     const copy = join(dir, 'openapi.json');
@@ -63,6 +73,9 @@ async function main() {
     [VECTORS_LOCK, JSON.stringify(vectorsLock, null, 2) + '\n'],
     [COUNTRIES_COPY, countries],
     [COUNTRIES_LOCK, JSON.stringify(countriesLock, null, 2) + '\n'],
+    [EDITOR_WIDGETS_COPY, editor.widgets],
+    [EDITOR_SCHEMA_COPY, editor.schema],
+    [EDITOR_LOCK, JSON.stringify(editorLock(sha, editor), null, 2) + '\n'],
   ];
   const temps = outputs.map(([target]) => `${target}.${process.pid}.tmp`);
   try {
@@ -72,7 +85,7 @@ async function main() {
     for (const temp of temps) rmSync(temp, { force: true });
   }
   console.log(
-    `Contrato de ${API_REPO}@${sha.slice(0, 12)} copiado; tipos regenerados; vetores de renderização e países copiados.`,
+    `Contrato de ${API_REPO}@${sha.slice(0, 12)} copiado; tipos regenerados; vetores de renderização, países, registro de widget e schema do editor copiados.`,
   );
 }
 

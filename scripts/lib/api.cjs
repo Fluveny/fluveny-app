@@ -20,6 +20,13 @@ const VECTORS_LOCK = join(ROOT, 'src/renderer/render-vectors.lock');
 const COUNTRIES_PATH = 'content/schema/countries.json';
 const COUNTRIES_COPY = join(ROOT, 'src/player/countries.json');
 const COUNTRIES_LOCK = join(ROOT, 'src/player/countries.lock');
+// Formulário de Atividade do Painel (8.4): o registro de `widget` (`EditorForm.WIDGETS`) e os
+// arquivos de `content/schema` (o fixture do mock de `GET /admin/content/schema`), do sha do contrato.
+const EDITOR_FORM_PATH = 'src/main/java/com/fluveny/fluveny_backend/content/draft/EditorForm.java';
+const SCHEMA_DIR = 'content/schema/';
+const EDITOR_WIDGETS_COPY = join(ROOT, 'src/api/editor-widgets.json');
+const EDITOR_SCHEMA_COPY = join(ROOT, 'src/api/mocks/editor-schema.json');
+const EDITOR_LOCK = join(ROOT, 'src/api/editor.lock');
 
 // openapi-typescript 7.13 pede typescript ^5; o App usa o 6. O gerador fica
 // isolado em tools/openapi-types, com as versões presas no package-lock dele.
@@ -87,6 +94,172 @@ function vectorsAt(sha) {
 /** A lista de países no sha, como texto. */
 function countriesAt(sha) {
   return fileAt(sha, COUNTRIES_PATH);
+}
+
+/** O código Java sem comentários de linha e de bloco (fora de string), com os literais intactos. */
+function stripJavaComments(java) {
+  let out = '';
+  let index = 0;
+  while (index < java.length) {
+    const char = java[index];
+    if (char === '"' || char === "'") {
+      let end = index + 1;
+      while (end < java.length && java[end] !== char) end += java[end] === '\\' ? 2 : 1;
+      out += java.slice(index, end + 1);
+      index = end + 1;
+    } else if (java.startsWith('//', index)) {
+      const end = java.indexOf('\n', index);
+      index = end === -1 ? java.length : end;
+    } else if (java.startsWith('/*', index)) {
+      const end = java.indexOf('*/', index + 2);
+      if (end === -1) throw new Error(`${EDITOR_FORM_PATH}: comentário sem fim`);
+      out += ' ';
+      index = end + 2;
+    } else {
+      out += char;
+      index += 1;
+    }
+  }
+  return out;
+}
+
+/**
+ * Os literais da constante `name` (`List.of(...)` ou `Set.of(...)`) do `EditorForm.java`: lê os
+ * tokens dentro da chamada até o `);` dela, sem comentários. Qualquer coisa além de string e
+ * vírgula ali (uma constante, outra chamada) falha, em vez de pular em silêncio.
+ */
+function javaStrings(java, name) {
+  const code = stripJavaComments(java);
+  const start = new RegExp(`\\b${name}\\s*=\\s*(?:List|Set)\\.of\\s*\\(`).exec(code);
+  if (!start) throw new Error(`${EDITOR_FORM_PATH} sem a constante ${name}`);
+  const values = [];
+  let index = start.index + start[0].length;
+  let expectValue = true;
+  for (;;) {
+    while (index < code.length && /\s/.test(code[index])) index += 1;
+    const char = code[index];
+    if (char === undefined) throw new Error(`${EDITOR_FORM_PATH}: ${name} sem o \`);\``);
+    if (char === ')') {
+      const rest = /^\)\s*;/.exec(code.slice(index));
+      if (!rest) throw new Error(`${EDITOR_FORM_PATH}: ${name} não termina em \`);\``);
+      break;
+    }
+    if (char === ',' && !expectValue) {
+      expectValue = true;
+      index += 1;
+      continue;
+    }
+    if (char !== '"' || !expectValue) throw new Error(`${EDITOR_FORM_PATH}: ${name} tem algo além de strings`);
+    let end = index + 1;
+    let value = '';
+    while (end < code.length && code[end] !== '"') {
+      if (code[end] === '\\') throw new Error(`${EDITOR_FORM_PATH}: ${name} tem escape numa string`);
+      value += code[end];
+      end += 1;
+    }
+    if (end >= code.length) throw new Error(`${EDITOR_FORM_PATH}: ${name} com string sem fim`);
+    values.push(value);
+    expectValue = false;
+    index = end + 1;
+  }
+  if (values.length === 0) throw new Error(`${EDITOR_FORM_PATH}: ${name} vazio`);
+  return values;
+}
+
+/** Os Tipos com formulário (na ordem da API) e o registro de `widget` (em ordem alfabética) do `EditorForm.java`. */
+function parseEditorForm(java) {
+  return { editorTypes: javaStrings(java, 'TYPES'), widgets: [...javaStrings(java, 'WIDGETS')].sort() };
+}
+
+/**
+ * O que o api:sync grava para o formulário de Atividade (8.4) no sha: `widgets`, o texto de
+ * `src/api/editor-widgets.json` (a lista de `widget`), e `schema`, o de
+ * `src/api/mocks/editor-schema.json` (o `data` de `GET /admin/content/schema`: os `.schema.json`
+ * de `content/schema` pelo caminho relativo, `editorTypes` e `widgets`).
+ */
+async function editorAt(sha) {
+  const form = parseEditorForm(await fileAt(sha, EDITOR_FORM_PATH));
+  const tree = await github(`/git/trees/${sha}?recursive=1`);
+  if (tree.truncated) throw new Error(`A árvore de ${sha} veio truncada do GitHub.`);
+  const paths = tree.tree
+    .map((entry) => entry.path)
+    .filter((path) => path.startsWith(SCHEMA_DIR) && path.endsWith('.schema.json'))
+    .sort();
+  if (paths.length === 0) throw new Error(`Nenhum .schema.json em ${SCHEMA_DIR} no sha ${sha}.`);
+  const files = {};
+  for (const path of paths) files[path.slice(SCHEMA_DIR.length)] = JSON.parse(await fileAt(sha, path));
+  return {
+    widgets: JSON.stringify(form.widgets, null, 2) + '\n',
+    schema: JSON.stringify({ files, editorTypes: form.editorTypes, widgets: form.widgets }, null, 2) + '\n',
+  };
+}
+
+/** O `src/api/editor.lock`: o sha e o sha256 das duas cópias do editor (8.4). */
+function editorLock(sha, editor) {
+  return {
+    repo: API_REPO,
+    path: EDITOR_FORM_PATH,
+    sha,
+    files: {
+      [relative(EDITOR_WIDGETS_COPY)]: sha256(editor.widgets),
+      [relative(EDITOR_SCHEMA_COPY)]: sha256(editor.schema),
+    },
+  };
+}
+
+/**
+ * Conferências do registro de `widget` e do fixture do schema (api:check), sem rede: o
+ * `editor.lock` está no sha do contrato, cada cópia bate com o sha256 do lock e o registro do
+ * fixture é o do `editor-widgets.json`. O api:sync grava as três juntas. `lock` e as cópias
+ * (pelo caminho do arquivo) vêm dos arquivos; os testes passam outros.
+ */
+function checkEditor(contractLock, overrides = {}) {
+  const read = (file) => (file in overrides ? overrides[file] : existsSync(file) ? readFileSync(file, 'utf8') : null);
+  let lock;
+  try {
+    lock = 'lock' in overrides ? overrides.lock : JSON.parse(read(EDITOR_LOCK) ?? 'null');
+  } catch {
+    lock = null;
+  }
+  const lockName = relative(EDITOR_LOCK);
+  if (
+    !lock ||
+    lock.repo !== API_REPO ||
+    lock.path !== EDITOR_FORM_PATH ||
+    typeof lock.sha !== 'string' ||
+    typeof lock.files !== 'object' ||
+    lock.files === null
+  ) {
+    return [`${lockName} inválido ou ausente. Rode \`npm run api:sync\`.`];
+  }
+  const failures = [];
+  if (lock.sha !== contractLock.sha) {
+    failures.push(
+      `O ${lockName} (${lock.sha.slice(0, 12)}) não está no sha do contrato (${contractLock.sha.slice(0, 12)}). Rode \`npm run api:sync ${contractLock.sha}\`.`,
+    );
+  }
+  const copies = {};
+  for (const file of [EDITOR_WIDGETS_COPY, EDITOR_SCHEMA_COPY]) {
+    const name = relative(file);
+    const copy = read(file);
+    copies[file] = copy;
+    if (copy === null) failures.push(`${name} não existe. Rode \`npm run api:sync\`.`);
+    else if (sha256(copy) !== lock.files[name]) {
+      failures.push(`${name} não bate com o sha256 do ${lockName}. Não edite a cópia: rode \`npm run api:sync\`.`);
+    }
+  }
+  if (failures.length === 0) {
+    try {
+      const widgets = JSON.parse(copies[EDITOR_WIDGETS_COPY]);
+      const schema = JSON.parse(copies[EDITOR_SCHEMA_COPY]);
+      if (JSON.stringify(schema.widgets) !== JSON.stringify(widgets)) {
+        failures.push(`O registro de ${relative(EDITOR_SCHEMA_COPY)} não é o de ${relative(EDITOR_WIDGETS_COPY)}.`);
+      }
+    } catch {
+      failures.push(`As cópias do editor não são JSON. Rode \`npm run api:sync\`.`);
+    }
+  }
+  return failures;
 }
 
 /** Caminho relativo à raiz, para as mensagens. */
@@ -267,6 +440,11 @@ module.exports = {
   COUNTRIES_PATH,
   COUNTRIES_COPY,
   COUNTRIES_LOCK,
+  EDITOR_FORM_PATH,
+  EDITOR_WIDGETS_COPY,
+  EDITOR_SCHEMA_COPY,
+  EDITOR_LOCK,
+  editorLock,
   OPENAPI_TYPESCRIPT_CLI,
   sha256,
   mainSha,
@@ -281,6 +459,9 @@ module.exports = {
   readCountriesLock,
   checkVectors,
   checkCountries,
+  parseEditorForm,
+  editorAt,
+  checkEditor,
   generateTypes,
   withTempDir,
   typesFrom,

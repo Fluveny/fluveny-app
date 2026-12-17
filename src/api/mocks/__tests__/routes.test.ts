@@ -180,6 +180,8 @@ describe('mocks da API', () => {
         if (path.startsWith('/api/v1/admin/preview/')) continue;
         // O rascunho do editor (8.2) é rota da equipe e traz os campos secretos de propósito (AD-4): os testes dele são os do App.
         if (path.startsWith('/api/v1/admin/content/drafts')) continue;
+        // O schema do editor (8.4) é rota da equipe: os nomes dos campos secretos estão nele, como schema.
+        if (path === '/api/v1/admin/content/schema') continue;
         // A redefinição de senha (2.8) responde sem corpo e pede um token emitido: os testes dela estão abaixo.
         if (path === '/api/v1/auth/password-reset') continue;
         // A definição de senha da equipe (4.1) também: os testes dela estão abaixo.

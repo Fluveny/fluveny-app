@@ -116,6 +116,8 @@ export const panelAreaRoute = (area: PanelAreaKey) => suspended((screens) => scr
 export const panelContentDraftsRoute = () => suspended((screens) => screens.PanelContentDrafts, {});
 /** A página de uma Unidade do rascunho (8.2): a árvore Estágio › Atividade e as pendências. */
 export const panelContentUnitRoute = () => suspended((screens) => screens.PanelContentUnit, {});
+/** A página de uma Atividade do rascunho (8.4): o formulário guiado pelo schema e as pendências dela. */
+export const panelContentActivityRoute = () => suspended((screens) => screens.PanelContentActivity, {});
 /** A Prévia de uma Versão de Unidade (4.4), de toda a equipe. */
 export const panelPreviewRoute = () => suspended((screens) => screens.PanelPreview, {});
 /** As Contas da equipe (4.3), só do Administrador. */

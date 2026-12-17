@@ -31,6 +31,10 @@ export const PANEL_ERRORS: Readonly<Record<string, string>> = {
   UNSUPPORTED_ACTIVITY_TYPE: 'Este Tipo de Atividade não pode ser criado neste ambiente.',
   ACTIVITY_ORDER_MISMATCH: 'As Atividades mudaram enquanto você reordenava. A Unidade foi atualizada.',
   ACTIVITY_NOT_FOUND: 'Esta Atividade não existe mais. A Unidade foi atualizada.',
+  // Conteúdo (8.4): o formulário da Atividade. [ASSUMPTION: copy]
+  ACTIVITY_KEY_MISMATCH: 'A chave da Atividade não pode mudar. Recarregue a página e tente de novo.',
+  ACTIVITY_TYPE_CHANGED: 'O Tipo da Atividade não pode mudar. Recarregue a página e tente de novo.',
+  INVALID_ID: 'Esta chave não está no formato esperado.',
 };
 
 export const PANEL_GENERIC_ERROR = 'Algo deu errado do nosso lado. Tente de novo em instantes.';

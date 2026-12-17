@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Redirect, useRouter } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Redirect, usePathname, useRouter } from 'expo-router';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '../api/client';
@@ -11,8 +11,10 @@ import { focusRingProps } from '../ui/focusRing';
 import { color, layout, rounded, size, spacing, typography } from '../ui/tokens';
 import { useDocumentLang } from '../ui/useDocumentLang';
 import { areaOf, areasFor, canSee, ROLE_LABELS, type PanelArea, type PanelAreaKey } from './areas';
+import { ConfirmDialog, panelFocus, type Focusable } from './ConfirmDialog';
 import { contentAreaVisible, isDraftsDisabled, useDrafts } from './contentDrafts';
 import { panelErrorFor } from './errors';
+import { LeaveGuardContext, useLeaveGuard, type LeaveGuard } from './leaveGuard';
 import { PANEL_ROOT, PANEL_SIGN_IN } from './paths';
 import { signOutStaff, useStaff, useStaffSessionExpiry, type StaffProfile } from './staff';
 
@@ -23,6 +25,11 @@ export const COMING_SOON = 'Em breve.';
 export const LOADING_LABEL = 'Carregando o Painel';
 // [ASSUMPTION: copy] A falha ao ler a sessão.
 export const RETRY_LABEL = 'TENTAR DE NOVO';
+// Alteração não salva (8.4). [ASSUMPTION: copy]
+export const UNSAVED_TITLE = 'Sair sem salvar?';
+export const UNSAVED_BODY = 'As alterações desta página ainda não foram salvas e vão se perder.';
+export const UNSAVED_LEAVE_LABEL = 'SAIR SEM SALVAR';
+export const UNSAVED_STAY_LABEL = 'CONTINUAR EDITANDO';
 
 /**
  * A guarda das páginas logadas do Painel (4.2): sem sessão, vai a Entrar; área
@@ -96,38 +103,74 @@ function PanelLayout({
   drafts: boolean;
   children: ReactNode;
 }) {
+  // Alteração não salva (8.4): a página avisa; a navegação pede licença e, com alteração, pergunta.
+  const dirty = useRef(false);
+  const [pending, setPending] = useState<{ go: () => void; origin: Focusable | null } | null>(null);
+  const guard = useMemo<LeaveGuard>(
+    () => ({
+      request(go) {
+        if (!dirty.current) go();
+        else setPending({ go, origin: panelFocus.current() });
+      },
+      setDirty(value) {
+        dirty.current = value;
+      },
+    }),
+    [],
+  );
   return (
-    <View style={styles.page} testID="panel-page">
-      <View style={styles.frame} testID="panel-frame">
-        <View style={styles.nav} accessibilityRole="navigation" accessibilityLabel={NAV_LABEL} testID="panel-nav">
-          <View style={styles.logo}>
-            <Logo width={140} />
+    <LeaveGuardContext.Provider value={guard}>
+      <View style={styles.page} testID="panel-page">
+        <View style={styles.frame} testID="panel-frame">
+          <View style={styles.nav} accessibilityRole="navigation" accessibilityLabel={NAV_LABEL} testID="panel-nav">
+            <View style={styles.logo}>
+              <Logo width={140} />
+            </View>
+            <View style={styles.items}>
+              {areasFor(staff.role, drafts || current.needsDrafts === true).map((area) => (
+                <NavItem key={area.key} area={area} current={area.key === current.key} />
+              ))}
+            </View>
+            <View style={styles.grow} />
+            <SignOut staff={staff} />
           </View>
-          <View style={styles.items}>
-            {areasFor(staff.role, drafts || current.needsDrafts === true).map((area) => (
-              <NavItem key={area.key} area={area} current={area.key === current.key} />
-            ))}
-          </View>
-          <View style={styles.grow} />
-          <SignOut staff={staff} />
+          <ScrollView
+            style={styles.content}
+            contentContainerStyle={[styles.contentInner, wide ? styles.contentWide : null]}
+            testID="panel-content"
+          >
+            <Text style={styles.title} accessibilityRole="header">
+              {current.title}
+            </Text>
+            {children ?? <Text style={styles.body}>{COMING_SOON}</Text>}
+          </ScrollView>
         </View>
-        <ScrollView
-          style={styles.content}
-          contentContainerStyle={[styles.contentInner, wide ? styles.contentWide : null]}
-          testID="panel-content"
-        >
-          <Text style={styles.title} accessibilityRole="header">
-            {current.title}
-          </Text>
-          {children ?? <Text style={styles.body}>{COMING_SOON}</Text>}
-        </ScrollView>
       </View>
-    </View>
+      <ConfirmDialog
+        open={pending !== null}
+        title={UNSAVED_TITLE}
+        body={UNSAVED_BODY}
+        confirmLabel={UNSAVED_LEAVE_LABEL}
+        cancelLabel={UNSAVED_STAY_LABEL}
+        onConfirm={() => {
+          // `dirty` fica como está: se a saída falhar (SAIR sem rede), a página segue guardada; ao
+          // sair de fato, a página desmonta e o desliga.
+          const go = pending?.go;
+          setPending(null);
+          go?.();
+        }}
+        onCancel={() => setPending(null)}
+        returnFocus={pending?.origin ?? null}
+        testID="panel-unsaved-dialog"
+      />
+    </LeaveGuardContext.Provider>
   );
 }
 
 function NavItem({ area, current }: { area: PanelArea; current: boolean }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const guard = useLeaveGuard();
   // O `aria-current` vai direto ao DOM no react-native-web.
   const currentProps: Record<string, unknown> = current ? { 'aria-current': 'page' } : {};
   return (
@@ -138,7 +181,8 @@ function NavItem({ area, current }: { area: PanelArea; current: boolean }) {
       accessibilityLabel={area.title}
       accessibilityState={{ selected: current }}
       onPress={() => {
-        if (!current) router.replace(area.path);
+        // Dentro da área (a página de uma Unidade ou de uma Atividade), o item volta ao começo dela.
+        if (!current || pathname !== area.path) guard.request(() => router.replace(area.path));
       }}
       style={[styles.item, current ? styles.itemCurrent : null]}
       testID={`panel-nav-${area.key}`}
@@ -151,6 +195,7 @@ function NavItem({ area, current }: { area: PanelArea; current: boolean }) {
 function SignOut({ staff }: { staff: StaffProfile }) {
   const client = useQueryClient();
   const router = useRouter();
+  const guard = useLeaveGuard();
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const inFlight = useRef(false);
@@ -200,7 +245,7 @@ function SignOut({ staff }: { staff: StaffProfile }) {
         small
         fullWidth
         busy={sending}
-        onPress={() => void signOut()}
+        onPress={() => guard.request(() => void signOut())}
         testID="panel-signout"
       />
     </View>

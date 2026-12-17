@@ -1,0 +1,2857 @@
+{
+  "files": {
+    "activities/avatar.schema.json": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://fluveny.github.io/content-schema/v1/activities/avatar.schema.json",
+      "title": "Avatar",
+      "description": "Tipo Avatar por listas de vocabulário (FR-21, UX-DR87, história 3.2), expositivo: o aluno escolhe uma opção em cada feature (tom de pele, altura, cabelo, olhos), vê a frase de cada uma e, depois do DONE, o parágrafo. As escolhas viram as Variáveis do Aluno {avatar.<field>} (AD-8), gravadas pelo PUT /students/me/avatar-choices (Aluno) ou no aparelho (Visitante); o valor gravado é o value da opção. Sem campo secreto, sem xp e sem Answer: a visão do aluno é a Atividade inteira, e a conclusão é VIEWED. field único na Atividade e value único na feature (DUPLICATE_KEY); a sentence de cada feature traz o próprio {avatar.<field>} e nenhum outro, em cada variante, e title, label e paragraph só usam {avatar.<field>} das features da Atividade (AVATAR_PLACEHOLDER_MISMATCH).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "activityKey",
+        "type",
+        "title",
+        "features",
+        "paragraph"
+      ],
+      "properties": {
+        "activityKey": {
+          "$ref": "../key.schema.json"
+        },
+        "type": {
+          "const": "avatar"
+        },
+        "title": {
+          "$ref": "../text.schema.json"
+        },
+        "features": {
+          "description": "As linhas de chips, na ordem da tela: uma por Variável do avatar.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/feature"
+          }
+        },
+        "paragraph": {
+          "description": "O cartão ouro depois do DONE (\"Describe yourself\").",
+          "$ref": "#/$defs/paragraph"
+        }
+      },
+      "$defs": {
+        "feature": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "field",
+            "label",
+            "sentence",
+            "options"
+          ],
+          "properties": {
+            "field": {
+              "description": "A Variável do Aluno que a escolha grava ({avatar.<field>}). Formato estável, lido pelas histórias 3.6 e 3.7.",
+              "enum": [
+                "skinTone",
+                "height",
+                "hair",
+                "eyes"
+              ]
+            },
+            "label": {
+              "description": "O rótulo da linha de chips (ex. Hair · My hair is…).",
+              "$ref": "../text.schema.json"
+            },
+            "sentence": {
+              "description": "A frase gerada pela escolha, com o próprio {avatar.<field>}, e nenhum outro, em cada variante de pronome (ex. My hair is {avatar.hair}.).",
+              "$ref": "../text.schema.json"
+            },
+            "options": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 8,
+              "items": {
+                "$ref": "#/$defs/option"
+              }
+            }
+          }
+        },
+        "option": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {
+              "description": "A palavra do chip e o valor gravado na Variável: vocabulário em inglês, em minúsculas, palavras separadas por um espaço (ex. curly, short and black). Entra cru no texto.",
+              "type": "string",
+              "pattern": "^[a-z]+( [a-z]+)*$",
+              "maxLength": 30
+            }
+          }
+        },
+        "paragraph": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title",
+            "text"
+          ],
+          "properties": {
+            "title": {
+              "description": "O título do cartão (ex. Describe yourself).",
+              "$ref": "../text.schema.json"
+            },
+            "text": {
+              "description": "O parágrafo, com {avatar.<field>} só das features da Atividade.",
+              "$ref": "../text.schema.json"
+            }
+          }
+        }
+      }
+    },
+    "activities/build.schema.json": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://fluveny.github.io/content-schema/v1/activities/build.schema.json",
+      "title": "Build a Sentence",
+      "description": "Tipo Build a Sentence (FR-20, UX-DR85, UX-DR122, história 3.5): o aluno toca os blocos do banco para montar a frase, na ordem; tocar um bloco da frase o devolve. Um Item, com a activityKey como itemKey. Cada forma aceita, em cada variante de pronome, precisa ser montável com blocos distintos, usando exatamente blocks menos leftOver blocos, e todo bloco precisa ter palavra (SENTENCE_NOT_ASSEMBLABLE). blockKey único na Atividade (DUPLICATE_KEY) e leftOver menor que o número de blocos. Os campos x-fluveny-secret saem da visão do aluno (AD-6).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "activityKey",
+        "type",
+        "title",
+        "blocks",
+        "leftOver",
+        "accepted",
+        "xp"
+      ],
+      "properties": {
+        "activityKey": {
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": {
+            "label": "Chave da Atividade",
+            "order": 1,
+            "widget": "hidden"
+          }
+        },
+        "type": {
+          "const": "build",
+          "x-fluveny-editor": {
+            "label": "Tipo",
+            "order": 2,
+            "widget": "hidden"
+          }
+        },
+        "title": {
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Título",
+            "order": 3,
+            "help": "O título da Atividade, em inglês, que o aluno vê no topo."
+          }
+        },
+        "prompt": {
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Instrução",
+            "order": 4,
+            "help": "Opcional: a instrução acima da Atividade, em inglês."
+          }
+        },
+        "blocks": {
+          "description": "Os blocos do banco, na ordem do conteúdo, com os que sobram; o App embaralha.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/block"
+          },
+          "x-fluveny-editor": {
+            "label": "Blocos",
+            "order": 5,
+            "help": "Os blocos do banco, com os que sobram; o App embaralha."
+          }
+        },
+        "leftOver": {
+          "description": "Quantos blocos sobram na resposta certa (o App avisa \"Heads up: two words are left over.\"). Menor que o número de blocos.",
+          "type": "integer",
+          "minimum": 0,
+          "x-fluveny-editor": {
+            "label": "Blocos que sobram",
+            "order": 6,
+            "help": "Quantos blocos ficam de fora na resposta certa; menor que o número de blocos."
+          }
+        },
+        "accepted": {
+          "description": "As formas aceitas da frase, em texto; a primeira vai no expected. A publicação exige que cada forma se monte com os blocos palavra por palavra (caixa, pontuação e apóstrofos curvos ignorados, placeholders como palavra, contrações NÃO expandidas). O corretor é mais brando: usa a normalização das Lacunas, que também expande contrações.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "items": {
+            "$ref": "../text.schema.json"
+          },
+          "x-fluveny-secret": true,
+          "x-fluveny-editor": {
+            "label": "Formas aceitas",
+            "order": 7,
+            "help": "A primeira é a esperada. Cada forma precisa se montar com os blocos."
+          }
+        },
+        "justification": {
+          "$ref": "../text.schema.json",
+          "x-fluveny-secret": true,
+          "x-fluveny-editor": {
+            "label": "Justificativa",
+            "order": 8,
+            "help": "Por que a resposta certa está certa; o aluno vê depois de responder.",
+            "widget": "textarea"
+          }
+        },
+        "xp": {
+          "type": "integer",
+          "minimum": 0,
+          "x-fluveny-editor": {
+            "label": "XP",
+            "order": 9,
+            "help": "Quantos pontos de experiência a Atividade vale."
+          }
+        }
+      },
+      "$defs": {
+        "block": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "blockKey",
+            "text"
+          ],
+          "properties": {
+            "blockKey": {
+              "$ref": "../key.schema.json",
+              "x-fluveny-editor": {
+                "label": "Chave do bloco",
+                "order": 1,
+                "widget": "generatedKey"
+              }
+            },
+            "text": {
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Palavra",
+                "order": 2
+              }
+            }
+          }
+        },
+        "answer": {
+          "description": "Answer do Build a Sentence (AD-6): os blockKey da frase montada, na ordem. No expected, uma montagem da primeira forma aceita, na variante do pronome do aluno.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "blocks"
+          ],
+          "properties": {
+            "type": {
+              "const": "build"
+            },
+            "blocks": {
+              "description": "De 1 até o número de blocos. Bloco desconhecido ou repetido e lista vazia são 400 INVALID_ANSWER.",
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 12,
+              "items": {
+                "$ref": "../key.schema.json"
+              }
+            }
+          }
+        }
+      }
+    },
+    "activities/cards.schema.json": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://fluveny.github.io/content-schema/v1/activities/cards.schema.json",
+      "title": "Cartões de expressões",
+      "description": "Tipo Cartões de expressões (FR-14, UX-DR72), expositivo: blocos de cartões, cada um com um título, um ícone opcional e os cartões. Sem campo secreto, sem xp e sem Answer: a visão do aluno é a Atividade inteira, e a conclusão é VIEWED.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "activityKey",
+        "type",
+        "title",
+        "blocks"
+      ],
+      "properties": {
+        "activityKey": {
+          "$ref": "../key.schema.json"
+        },
+        "type": {
+          "const": "cards"
+        },
+        "title": {
+          "$ref": "../text.schema.json"
+        },
+        "blocks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/block"
+          }
+        }
+      },
+      "$defs": {
+        "block": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "blockKey",
+            "title",
+            "items"
+          ],
+          "properties": {
+            "blockKey": {
+              "$ref": "../key.schema.json"
+            },
+            "title": {
+              "$ref": "../text.schema.json"
+            },
+            "emoji": {
+              "description": "O ícone do bloco, um emoji (ex. 👋). Não é texto do conteúdo: não aceita placeholder nem marcação.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16
+            },
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/item"
+              }
+            }
+          }
+        },
+        "item": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "itemKey",
+            "text"
+          ],
+          "properties": {
+            "itemKey": {
+              "$ref": "../key.schema.json"
+            },
+            "text": {
+              "$ref": "../text.schema.json"
+            }
+          }
+        }
+      }
+    },
+    "activities/choice.schema.json": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://fluveny.github.io/content-schema/v1/activities/choice.schema.json",
+      "title": "Escolha",
+      "description": "Tipo Escolha (FR-18): cada item tem uma pergunta e de 2 a 4 opções (A–D), com escolha única. O variant diz como o App mostra a Atividade (Vocab Mode, Q&A, Verdadeiro ou Falso, Guess Who); ausente vale vocab. O V/F usa um item por afirmação. As regras por variante ficam no ContentValidator. Os campos x-fluveny-secret saem da visão do aluno (AD-6). Na história 3.8, o item pode corrigir pelo gosto do aluno (personalized), e a publicação confere a entrada choice:personalized do /meta.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "activityKey",
+        "type",
+        "title",
+        "items",
+        "xp"
+      ],
+      "properties": {
+        "activityKey": {
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": {
+            "label": "Chave da Atividade",
+            "order": 1,
+            "widget": "hidden"
+          }
+        },
+        "type": {
+          "const": "choice",
+          "x-fluveny-editor": {
+            "label": "Tipo",
+            "order": 2,
+            "widget": "hidden"
+          }
+        },
+        "variant": {
+          "description": "Como o App mostra a Escolha (história 3.1): vocab (VOCAB MODE, o padrão), qa (Q&A), truefalse (TRUE/FALSE por afirmação, opções true e false nessa ordem) ou guesswho (opções com imagem). Não é segredo.",
+          "enum": [
+            "vocab",
+            "qa",
+            "truefalse",
+            "guesswho"
+          ],
+          "x-fluveny-editor": {
+            "label": "Variante",
+            "order": 3,
+            "help": "Como o App mostra a Escolha: Vocab Mode (padrão), Q&A, Verdadeiro ou Falso ou Guess Who.",
+            "enumLabels": {
+              "vocab": "Vocab Mode",
+              "qa": "Q&A",
+              "truefalse": "Verdadeiro ou Falso",
+              "guesswho": "Guess Who"
+            }
+          }
+        },
+        "title": {
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Título",
+            "order": 4,
+            "help": "O título da Atividade, em inglês, que o aluno vê no topo."
+          }
+        },
+        "prompt": {
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Instrução",
+            "order": 5,
+            "help": "Opcional: a instrução acima da Atividade, em inglês."
+          }
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/item"
+          },
+          "x-fluveny-editor": {
+            "label": "Itens",
+            "order": 6,
+            "help": "Uma pergunta por item, cada uma com 2 a 4 opções."
+          }
+        },
+        "xp": {
+          "type": "integer",
+          "minimum": 0,
+          "x-fluveny-editor": {
+            "label": "XP",
+            "order": 7,
+            "help": "Quantos pontos de experiência a Atividade vale."
+          }
+        }
+      },
+      "$defs": {
+        "item": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "itemKey",
+            "question",
+            "options",
+            "correctOptionKey",
+            "justification"
+          ],
+          "properties": {
+            "itemKey": {
+              "$ref": "../key.schema.json",
+              "x-fluveny-editor": {
+                "label": "Chave do item",
+                "order": 1,
+                "widget": "generatedKey"
+              }
+            },
+            "question": {
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Pergunta",
+                "order": 2
+              }
+            },
+            "options": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 4,
+              "items": {
+                "$ref": "#/$defs/option"
+              },
+              "x-fluveny-editor": {
+                "label": "Opções",
+                "order": 3,
+                "help": "De 2 a 4 opções, com texto, imagem ou os dois."
+              }
+            },
+            "correctOptionKey": {
+              "$ref": "../key.schema.json",
+              "x-fluveny-secret": true,
+              "x-fluveny-editor": {
+                "label": "Opção certa",
+                "order": 4,
+                "help": "A opção que o corretor aceita.",
+                "widget": "keyRef",
+                "refersTo": "options"
+              }
+            },
+            "justification": {
+              "$ref": "../text.schema.json",
+              "x-fluveny-secret": true,
+              "x-fluveny-editor": {
+                "label": "Justificativa",
+                "order": 5,
+                "help": "Por que a resposta certa está certa; o aluno vê depois de responder.",
+                "widget": "textarea"
+              }
+            },
+            "personalized": {
+              "description": "História 3.8: a opção certa pelo gosto do aluno no Swipe. Vale a primeira entrada cujo {likes.<whenLikes>} do aluno é like; sem nenhuma (não gosta, sem valor, Visitante), vale o correctOptionKey, a reserva. Só no variant vocab ou qa (CHOICE_VARIANT_MISMATCH); o correctOptionKey de cada entrada está entre as opções do item (MISSING_ACCEPTED_ANSWER).",
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 10,
+              "items": {
+                "$ref": "#/$defs/personalized"
+              },
+              "x-fluveny-secret": true,
+              "x-fluveny-editor": {
+                "label": "Opção certa pelo gosto do aluno",
+                "order": 6,
+                "help": "Opcional: vale a primeira entrada cujo item do Swipe o aluno marcou I LIKE; sem nenhuma, vale a Opção certa.",
+                "visibleWhen": {
+                  "field": "../variant",
+                  "in": [
+                    "vocab",
+                    "qa"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "personalized": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "whenLikes",
+            "correctOptionKey"
+          ],
+          "properties": {
+            "whenLikes": {
+              "description": "O itemKey do Swipe: a entrada vale quando o aluno marcou I LIKE nele ({likes.<whenLikes>} é like).",
+              "type": "string",
+              "pattern": "^[a-z][a-zA-Z0-9]*$",
+              "maxLength": 40,
+              "x-fluveny-editor": {
+                "label": "Quando o aluno gosta de",
+                "order": 1,
+                "help": "O itemKey do Swipe; a entrada vale se o aluno marcou I LIKE nele."
+              }
+            },
+            "correctOptionKey": {
+              "description": "A opção certa para quem gosta do item.",
+              "$ref": "../key.schema.json",
+              "x-fluveny-editor": {
+                "label": "Opção certa",
+                "order": 2,
+                "help": "A opção certa para quem gosta do item.",
+                "widget": "keyRef",
+                "refersTo": "../options"
+              }
+            }
+          }
+        },
+        "option": {
+          "description": "Opção com texto, mídia ou os dois. Opção com mediaKey precisa de alt, o texto alternativo da imagem (UX-DR140).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "optionKey"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "text"
+              ]
+            },
+            {
+              "required": [
+                "mediaKey"
+              ]
+            }
+          ],
+          "properties": {
+            "optionKey": {
+              "$ref": "../key.schema.json",
+              "x-fluveny-editor": {
+                "label": "Chave da opção",
+                "order": 1,
+                "widget": "generatedKey"
+              }
+            },
+            "text": {
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Texto",
+                "order": 2
+              }
+            },
+            "mediaKey": {
+              "$ref": "../key.schema.json",
+              "x-fluveny-editor": {
+                "label": "Imagem",
+                "order": 3,
+                "help": "Opcional: a imagem da opção, do catálogo de mídia.",
+                "widget": "media"
+              }
+            },
+            "alt": {
+              "description": "Texto alternativo da imagem do mediaKey, em inglês: o que o leitor de tela anuncia (UX-DR140). Obrigatório quando há mediaKey (ContentValidator).",
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Texto alternativo",
+                "order": 4,
+                "help": "Obrigatório com imagem: o que o leitor de tela anuncia, em inglês."
+              }
+            }
+          }
+        },
+        "answer": {
+          "description": "Answer da Escolha (AD-6): a opção escolhida em cada item.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "items"
+          ],
+          "properties": {
+            "type": {
+              "const": "choice"
+            },
+            "items": {
+              "description": "Ao menos um item. Se a resposta cobre todos os itens, quem confere é o corretor (1.11).",
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/answerItem"
+              }
+            }
+          }
+        },
+        "answerItem": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "itemKey",
+            "optionKey"
+          ],
+          "properties": {
+            "itemKey": {
+              "$ref": "../key.schema.json"
+            },
+            "optionKey": {
+              "$ref": "../key.schema.json"
+            }
+          }
+        }
+      }
+    },
+    "activities/dialogue.schema.json": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://fluveny.github.io/content-schema/v1/activities/dialogue.schema.json",
+      "title": "Diálogo",
+      "description": "Tipo Diálogo (FR-13), expositivo: falas em sequência, e uma fala pode fazer a pergunta do nome ou do país do aluno (ask). Sem campo secreto, sem xp e sem Answer: a visão do aluno é a Atividade inteira, e a conclusão é VIEWED. O scene (história 3.8) escolhe o cenário desenhado atrás da conversa; ausente vale room. Cada valor de ask aparece no máximo uma vez por Atividade (ContentValidator).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "activityKey",
+        "type",
+        "title",
+        "lines"
+      ],
+      "properties": {
+        "activityKey": {
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": {
+            "label": "Chave da Atividade",
+            "order": 1,
+            "widget": "hidden"
+          }
+        },
+        "type": {
+          "const": "dialogue",
+          "x-fluveny-editor": {
+            "label": "Tipo",
+            "order": 2,
+            "widget": "hidden"
+          }
+        },
+        "title": {
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Título",
+            "order": 3,
+            "help": "O título da Atividade, em inglês, que o aluno vê no topo."
+          }
+        },
+        "scene": {
+          "description": "História 3.8: o cenário desenhado atrás da conversa (room, o quarto; office, o Admissions Office; cafe, a cafeteria; board, o mural). Ausente vale room. O App que não conhece o valor desenha o quarto. x-fluveny-open-enum: o enum vale só no conteúdo; na API o campo é string, para um cenário novo não quebrar o contrato.",
+          "enum": [
+            "room",
+            "office",
+            "cafe",
+            "board"
+          ],
+          "x-fluveny-open-enum": true,
+          "x-fluveny-editor": {
+            "label": "Cenário",
+            "order": 4,
+            "help": "O cenário desenhado atrás (quarto, Admissions Office, cafeteria ou mural). Vazio vale o quarto.",
+            "enumLabels": {
+              "room": "Quarto",
+              "office": "Admissions Office",
+              "cafe": "Cafeteria",
+              "board": "Mural"
+            }
+          }
+        },
+        "lines": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/line"
+          },
+          "x-fluveny-editor": {
+            "label": "Falas",
+            "order": 5,
+            "help": "As falas em sequência."
+          }
+        }
+      },
+      "$defs": {
+        "line": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "lineKey",
+            "speaker",
+            "text"
+          ],
+          "properties": {
+            "lineKey": {
+              "$ref": "../key.schema.json",
+              "x-fluveny-editor": {
+                "label": "Chave da fala",
+                "order": 1,
+                "widget": "generatedKey"
+              }
+            },
+            "speaker": {
+              "description": "O nome exibido de quem fala (ex. Alex).",
+              "type": "string",
+              "minLength": 1,
+              "x-fluveny-editor": {
+                "label": "Quem fala",
+                "order": 2,
+                "help": "O nome exibido de quem fala (ex.: Alex)."
+              }
+            },
+            "text": {
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Fala",
+                "order": 3
+              }
+            },
+            "ask": {
+              "description": "A pergunta que esta fala faz ao aluno: o nome ou o país. A resposta fica no aparelho e nunca chega à API. {name} renderiza o que o aluno digitou; {country} renderiza o name em inglês do país escolhido em countries.json, que o App guarda.",
+              "enum": [
+                "name",
+                "country"
+              ],
+              "x-fluveny-editor": {
+                "label": "Pergunta ao aluno",
+                "order": 4,
+                "help": "Opcional: a fala pergunta o nome ou o país do aluno. Cada um no máximo uma vez por Atividade.",
+                "enumLabels": {
+                  "name": "O nome",
+                  "country": "O país"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "activities/expression.schema.json": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://fluveny.github.io/content-schema/v1/activities/expression.schema.json",
+      "title": "Expressão Útil destacada",
+      "description": "Tipo Expressão Útil destacada (FR-14, UX-DR73), expositivo: uma frase dita por alguém, com os termos marcados como [[texto|expressionKey]]. Os termos são os marcadores da frase, sem campo paralelo; a frase tem ao menos um (ContentValidator). Sem campo secreto, sem xp e sem Answer: a visão do aluno é a Atividade inteira, e a conclusão é VIEWED.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "activityKey",
+        "type",
+        "title",
+        "speaker",
+        "sentence"
+      ],
+      "properties": {
+        "activityKey": {
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": {
+            "label": "Chave da Atividade",
+            "order": 1,
+            "widget": "hidden"
+          }
+        },
+        "type": {
+          "const": "expression",
+          "x-fluveny-editor": {
+            "label": "Tipo",
+            "order": 2,
+            "widget": "hidden"
+          }
+        },
+        "title": {
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Título",
+            "order": 3,
+            "help": "O título da Atividade, em inglês, que o aluno vê no topo."
+          }
+        },
+        "speaker": {
+          "description": "O nome exibido de quem diz a frase (ex. Alex).",
+          "type": "string",
+          "minLength": 1,
+          "x-fluveny-editor": {
+            "label": "Quem diz",
+            "order": 4,
+            "help": "O nome exibido de quem diz a frase (ex.: Alex)."
+          }
+        },
+        "sentence": {
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Frase",
+            "order": 5,
+            "help": "Marque cada termo como [[texto|expressionKey]]; a frase precisa de ao menos um.",
+            "widget": "textarea"
+          }
+        }
+      }
+    },
+    "activities/free.schema.json": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://fluveny.github.io/content-schema/v1/activities/free.schema.json",
+      "title": "Resposta Livre",
+      "description": "Tipo Resposta Livre com Extra Help (FR-17, UX-DR77, UX-DR78): o aluno responde à pergunta de Alex com as próprias palavras e compara com a resposta-modelo, sem correção; o texto dele nunca vai ao servidor. Se travar, pede o Extra Help, que troca a pergunta pelas lacunas do banco (o mode bank das Lacunas, com as mesmas regras: lacunas x itens em cada variante de pronome, banco que cobre os itens ao mesmo tempo, wordKey única no banco). A conclusão é VIEWED, que devolve a resposta-modelo; a Tentativa é só do Extra Help, e o xp vale só para ele. Os campos x-fluveny-secret saem da visão do aluno (AD-6).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "activityKey",
+        "type",
+        "title",
+        "prompt",
+        "modelAnswer",
+        "extraHelp",
+        "xp"
+      ],
+      "properties": {
+        "activityKey": {
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": {
+            "label": "Chave da Atividade",
+            "order": 1,
+            "widget": "hidden"
+          }
+        },
+        "type": {
+          "const": "free",
+          "x-fluveny-editor": {
+            "label": "Tipo",
+            "order": 2,
+            "widget": "hidden"
+          }
+        },
+        "title": {
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Título",
+            "order": 3,
+            "help": "O título da Atividade, em inglês, que o aluno vê no topo."
+          }
+        },
+        "prompt": {
+          "description": "A pergunta de Alex.",
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Pergunta",
+            "order": 4,
+            "help": "A pergunta de Alex."
+          }
+        },
+        "modelAnswer": {
+          "description": "Uma resposta possível, mostrada depois do ENVIAR; pode ter {name} e {country}. Sai na conclusão VIEWED.",
+          "$ref": "../text.schema.json",
+          "x-fluveny-secret": true,
+          "x-fluveny-editor": {
+            "label": "Resposta-modelo",
+            "order": 5,
+            "help": "Uma resposta possível, mostrada depois do ENVIAR; pode ter {name} e {country}.",
+            "widget": "textarea"
+          }
+        },
+        "extraHelp": {
+          "$ref": "#/$defs/extraHelp",
+          "x-fluveny-editor": {
+            "label": "Extra Help",
+            "order": 6,
+            "help": "As lacunas com banco de palavras que trocam a pergunta quando o aluno pede ajuda."
+          }
+        },
+        "xp": {
+          "description": "O XP do Extra Help; a Resposta Livre enviada não dá XP.",
+          "type": "integer",
+          "minimum": 0,
+          "x-fluveny-editor": {
+            "label": "XP",
+            "order": 7,
+            "help": "O XP do Extra Help; a Resposta Livre enviada não dá XP."
+          }
+        }
+      },
+      "$defs": {
+        "extraHelp": {
+          "description": "O Extra Help: as lacunas do banco (o mode bank das Lacunas).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "lines",
+            "items",
+            "bank"
+          ],
+          "properties": {
+            "prompt": {
+              "description": "A instrução do Extra Help, acima das lacunas.",
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Instrução",
+                "order": 1,
+                "help": "Opcional: a instrução acima das lacunas."
+              }
+            },
+            "lines": {
+              "description": "As linhas, na ordem de exibição. Cada ___ (três ou mais _) é uma lacuna.",
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 6,
+              "items": {
+                "$ref": "../text.schema.json"
+              },
+              "x-fluveny-editor": {
+                "label": "Linhas",
+                "order": 2,
+                "help": "Cada ___ (três ou mais _) é uma lacuna.",
+                "itemWidget": "textarea"
+              }
+            },
+            "items": {
+              "description": "Um item por lacuna, na ordem das lacunas nas linhas.",
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 8,
+              "items": {
+                "$ref": "gaps.schema.json#/$defs/item"
+              },
+              "x-fluveny-editor": {
+                "label": "Lacunas",
+                "order": 3,
+                "help": "Um item por lacuna, na ordem das lacunas nas linhas."
+              }
+            },
+            "bank": {
+              "description": "O banco de palavras, na ordem do conteúdo, com os distratores; o App embaralha.",
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 12,
+              "items": {
+                "$ref": "gaps.schema.json#/$defs/word"
+              },
+              "x-fluveny-editor": {
+                "label": "Banco de palavras",
+                "order": 4,
+                "help": "As palavras, com os distratores; o App embaralha."
+              }
+            }
+          }
+        },
+        "answer": {
+          "description": "Answer do Extra Help (AD-6): o valor de cada lacuna, o texto da palavra do banco, com as Variáveis do Aluno trocadas pelos tokens ({name}) pelo App (AD-10). No expected, a primeira resposta aceita de cada item, crua. A Resposta Livre não tem Answer: o texto do aluno nunca vai ao servidor.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "items"
+          ],
+          "properties": {
+            "type": {
+              "const": "free"
+            },
+            "items": {
+              "description": "Um valor por item. Item faltando, repetido ou desconhecido e valor em branco são 400 INVALID_ANSWER.",
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "gaps.schema.json#/$defs/answerItem"
+              }
+            }
+          }
+        }
+      }
+    },
+    "activities/gaps.schema.json": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://fluveny.github.io/content-schema/v1/activities/gaps.schema.json",
+      "title": "Lacunas",
+      "description": "Tipo Lacunas (FR-19, UX-DR83, UX-DR84): o aluno completa as lacunas das linhas, com o banco de palavras (mode bank) ou digitando (mode typed). Cada ___ (três ou mais _) nas linhas é uma lacuna, e os itens seguem a ordem delas. O número de lacunas é igual ao de itens em cada variante de pronome; o bank existe só no mode bank, tem ao menos uma resposta aceita de cada item e palavras para todos os itens ao mesmo tempo (ContentValidator). Os campos x-fluveny-secret saem da visão do aluno (AD-6). História 3.7: o item pode ter respostas montadas com as escolhas do aluno (personalized, secreto), e a Atividade com profile é a ficha do perfil acadêmico final.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "activityKey",
+        "type",
+        "title",
+        "mode",
+        "lines",
+        "items",
+        "xp"
+      ],
+      "properties": {
+        "activityKey": {
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": {
+            "label": "Chave da Atividade",
+            "order": 1,
+            "widget": "hidden"
+          }
+        },
+        "type": {
+          "const": "gaps",
+          "x-fluveny-editor": {
+            "label": "Tipo",
+            "order": 2,
+            "widget": "hidden"
+          }
+        },
+        "title": {
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Título",
+            "order": 3,
+            "help": "O título da Atividade, em inglês, que o aluno vê no topo."
+          }
+        },
+        "prompt": {
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Instrução",
+            "order": 4,
+            "help": "Opcional: a instrução acima da Atividade, em inglês."
+          }
+        },
+        "profile": {
+          "description": "A ficha do perfil acadêmico final (história 3.7, UX-DR91): o App mostra a tag FINAL CHALLENGE, as linhas e o banco num cartão, o botão SAVE PROFILE e o Acerto Profile created!. Só muda a apresentação. Ausente vale false.",
+          "type": "boolean",
+          "x-fluveny-editor": {
+            "label": "Ficha do perfil",
+            "order": 5,
+            "help": "Marque só na ficha do perfil acadêmico final (FINAL CHALLENGE)."
+          }
+        },
+        "mode": {
+          "description": "bank: o aluno toca nas palavras do banco; typed: o aluno digita cada lacuna.",
+          "enum": [
+            "bank",
+            "typed"
+          ],
+          "x-fluveny-editor": {
+            "label": "Modo",
+            "order": 6,
+            "help": "Banco de palavras (o aluno toca) ou digitado.",
+            "enumLabels": {
+              "bank": "Banco de palavras",
+              "typed": "Digitado"
+            }
+          }
+        },
+        "lines": {
+          "description": "As linhas, na ordem de exibição. Cada ___ (três ou mais _) é uma lacuna.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": {
+            "$ref": "../text.schema.json"
+          },
+          "x-fluveny-editor": {
+            "label": "Linhas",
+            "order": 7,
+            "help": "Cada ___ (três ou mais _) é uma lacuna.",
+            "itemWidget": "textarea"
+          }
+        },
+        "items": {
+          "description": "Um item por lacuna, na ordem das lacunas nas linhas.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/item"
+          },
+          "x-fluveny-editor": {
+            "label": "Lacunas",
+            "order": 8,
+            "help": "Um item por lacuna, na ordem das lacunas nas linhas."
+          }
+        },
+        "bank": {
+          "description": "O banco de palavras, só no mode bank, na ordem de exibição; o servidor não embaralha. Inclui os distratores.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/word"
+          },
+          "x-fluveny-editor": {
+            "label": "Banco de palavras",
+            "order": 9,
+            "help": "Só no modo banco: as palavras, com os distratores.",
+            "visibleWhen": {
+              "field": "mode",
+              "in": [
+                "bank"
+              ]
+            }
+          }
+        },
+        "xp": {
+          "type": "integer",
+          "minimum": 0,
+          "x-fluveny-editor": {
+            "label": "XP",
+            "order": 10,
+            "help": "Quantos pontos de experiência a Atividade vale."
+          }
+        }
+      },
+      "$defs": {
+        "item": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "itemKey",
+            "accepted"
+          ],
+          "properties": {
+            "itemKey": {
+              "$ref": "../key.schema.json",
+              "x-fluveny-editor": {
+                "label": "Chave da lacuna",
+                "order": 1,
+                "widget": "generatedKey"
+              }
+            },
+            "accepted": {
+              "description": "As respostas aceitas da lacuna; a primeira vai no expected. Podem ter {name} e {country}, mas não {avatar.*} nem {likes.*} (CHOICE_PLACEHOLDER_IN_TARGET): com personalized, são a reserva de quem não tem a Variável.",
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 5,
+              "items": {
+                "$ref": "../text.schema.json"
+              },
+              "x-fluveny-secret": true,
+              "x-fluveny-editor": {
+                "label": "Respostas aceitas",
+                "order": 2,
+                "help": "A primeira é a resposta esperada. Podem ter {name} e {country}."
+              }
+            },
+            "personalized": {
+              "description": "As respostas montadas com as escolhas do aluno (história 3.7): {avatar.<campo>} e {likes.<item>}, com whenLikes opcional. Uma entrada se aplica ao aluno quando todo placeholder de escolha da variante do pronome dele tem valor e, com whenLikes, quando ele marcou I LIKE nesse item do Swipe. Com alguma entrada aplicável, valem só elas; sem nenhuma, vale o accepted (a reserva de quem não tem a Variável). Sem whenLikes, a entrada usa ao menos um placeholder de escolha.",
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 10,
+              "items": {
+                "$ref": "#/$defs/personalizedAnswer"
+              },
+              "x-fluveny-secret": true,
+              "x-fluveny-editor": {
+                "label": "Respostas pelas escolhas do aluno",
+                "order": 3,
+                "help": "Opcional: respostas com {avatar.*} e {likes.*}; sem nenhuma que se aplique, valem as Respostas aceitas."
+              }
+            },
+            "justification": {
+              "$ref": "../text.schema.json",
+              "x-fluveny-secret": true,
+              "x-fluveny-editor": {
+                "label": "Justificativa",
+                "order": 4,
+                "help": "Por que a resposta certa está certa; o aluno vê depois de responder.",
+                "widget": "textarea"
+              }
+            }
+          }
+        },
+        "personalizedAnswer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "accepted"
+          ],
+          "properties": {
+            "accepted": {
+              "description": "A resposta aceita, que pode usar {avatar.<campo>} e {likes.<item>}.",
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Resposta aceita",
+                "order": 1,
+                "help": "Pode usar {avatar.<campo>} e {likes.<item>}."
+              }
+            },
+            "whenLikes": {
+              "description": "Só se aplica quando o aluno marcou I LIKE neste item do Swipe (itemKey do Swipe).",
+              "type": "string",
+              "pattern": "^[a-z][a-zA-Z0-9]*$",
+              "maxLength": 40,
+              "x-fluveny-editor": {
+                "label": "Quando o aluno gosta de",
+                "order": 2,
+                "help": "Opcional: o itemKey do Swipe; a entrada só vale se o aluno marcou I LIKE nele."
+              }
+            }
+          }
+        },
+        "word": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "wordKey",
+            "text"
+          ],
+          "properties": {
+            "wordKey": {
+              "$ref": "../key.schema.json",
+              "x-fluveny-editor": {
+                "label": "Chave da palavra",
+                "order": 1,
+                "widget": "generatedKey"
+              }
+            },
+            "text": {
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Palavra",
+                "order": 2
+              }
+            }
+          }
+        },
+        "answer": {
+          "description": "Answer das Lacunas (AD-6): o valor de cada lacuna. No bank, o texto da palavra; no typed, o que o aluno digitou. Nos dois, com as Variáveis do Aluno trocadas pelos tokens ({name}) pelo App (AD-10). No expected, a primeira resposta aceita de cada item, crua: a primeira entrada de personalized que se aplica ao aluno ou, se nenhuma, o primeiro accepted.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "items"
+          ],
+          "properties": {
+            "type": {
+              "const": "gaps"
+            },
+            "items": {
+              "description": "Um valor por item. Item faltando, repetido ou desconhecido e valor em branco são 400 INVALID_ANSWER.",
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/answerItem"
+              }
+            }
+          }
+        },
+        "answerItem": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "itemKey",
+            "value"
+          ],
+          "properties": {
+            "itemKey": {
+              "$ref": "../key.schema.json"
+            },
+            "value": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        }
+      }
+    },
+    "activities/grammar.schema.json": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://fluveny.github.io/content-schema/v1/activities/grammar.schema.json",
+      "title": "Grammar Time",
+      "description": "Tipo Grammar Time (FR-15, UX-DR54, UX-DR79), expositivo, em três passos: used (as formas que o aluno já usou, nas frases reais do Estágio), rules (a regra, em forma, uso e exemplo) e examples (exemplos de revisão). O destaque da forma vem do conteúdo, em **negrito**: cada frase de used tem ao menos um trecho em negrito, em cada variante de pronome (ContentValidator). Os rótulos das abas e o texto introdutório são do App. Sem campo secreto, sem xp e sem Answer: a visão do aluno é a Atividade inteira, e a conclusão é VIEWED.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "activityKey",
+        "type",
+        "title",
+        "used",
+        "rules",
+        "examples"
+      ],
+      "properties": {
+        "activityKey": {
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": {
+            "label": "Chave da Atividade",
+            "order": 1,
+            "widget": "hidden"
+          }
+        },
+        "type": {
+          "const": "grammar",
+          "x-fluveny-editor": {
+            "label": "Tipo",
+            "order": 2,
+            "widget": "hidden"
+          }
+        },
+        "title": {
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Título",
+            "order": 3,
+            "help": "O título da Atividade, em inglês, que o aluno vê no topo."
+          }
+        },
+        "used": {
+          "description": "Aba 1 (\"Você já usou\"): as frases reais do Estágio, copiadas no conteúdo, com a forma em **negrito**.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/used"
+          },
+          "x-fluveny-editor": {
+            "label": "Você já usou",
+            "order": 4,
+            "help": "Aba 1: as frases reais do Estágio, com a forma em **negrito**."
+          }
+        },
+        "rules": {
+          "description": "Aba 2 (\"A regra\"): a tabela forma, uso e exemplo.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/rule"
+          },
+          "x-fluveny-editor": {
+            "label": "A regra",
+            "order": 5,
+            "help": "Aba 2: a tabela forma, uso e exemplo."
+          }
+        },
+        "examples": {
+          "description": "Aba 3 (\"Na prática\"): os exemplos de revisão.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/example"
+          },
+          "x-fluveny-editor": {
+            "label": "Na prática",
+            "order": 6,
+            "help": "Aba 3: os exemplos de revisão."
+          }
+        }
+      },
+      "$defs": {
+        "used": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sentenceKey",
+            "form",
+            "sentence"
+          ],
+          "properties": {
+            "sentenceKey": {
+              "$ref": "../key.schema.json",
+              "x-fluveny-editor": {
+                "label": "Chave da frase",
+                "order": 1,
+                "widget": "generatedKey"
+              }
+            },
+            "form": {
+              "description": "O rótulo da forma usada na frase (ex. is).",
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Forma",
+                "order": 2,
+                "help": "O rótulo da forma usada na frase (ex.: is)."
+              }
+            },
+            "sentence": {
+              "description": "A frase real do Estágio, com a forma em **negrito** (ao menos um trecho em cada variante de pronome; sem ele, o ContentValidator recusa com MISSING_GRAMMAR_HIGHLIGHT).",
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Frase",
+                "order": 3,
+                "help": "A frase real do Estágio, com a forma em **negrito** em cada variante de pronome.",
+                "widget": "textarea"
+              }
+            }
+          }
+        },
+        "rule": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ruleKey",
+            "form",
+            "use",
+            "example"
+          ],
+          "properties": {
+            "ruleKey": {
+              "$ref": "../key.schema.json",
+              "x-fluveny-editor": {
+                "label": "Chave da regra",
+                "order": 1,
+                "widget": "generatedKey"
+              }
+            },
+            "form": {
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Forma",
+                "order": 2
+              }
+            },
+            "use": {
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Uso",
+                "order": 3
+              }
+            },
+            "example": {
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Exemplo",
+                "order": 4
+              }
+            }
+          }
+        },
+        "example": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "exampleKey",
+            "text"
+          ],
+          "properties": {
+            "exampleKey": {
+              "$ref": "../key.schema.json",
+              "x-fluveny-editor": {
+                "label": "Chave do exemplo",
+                "order": 1,
+                "widget": "generatedKey"
+              }
+            },
+            "text": {
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Exemplo",
+                "order": 2
+              }
+            }
+          }
+        }
+      }
+    },
+    "activities/match.schema.json": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://fluveny.github.io/content-schema/v1/activities/match.schema.json",
+      "title": "Associar",
+      "description": "Tipo Associar, Match the Speech Bubbles (FR-20, UX-DR76): o aluno liga cada fala de Alex (item) a uma resposta, em pares únicos. As respostas que nenhum item usa são os distratores. Cada correctResponseKey existe em responses, e dois itens não usam a mesma resposta (ContentValidator). Os campos x-fluveny-secret saem da visão do aluno (AD-6).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "activityKey",
+        "type",
+        "title",
+        "items",
+        "responses",
+        "xp"
+      ],
+      "properties": {
+        "activityKey": {
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": {
+            "label": "Chave da Atividade",
+            "order": 1,
+            "widget": "hidden"
+          }
+        },
+        "type": {
+          "const": "match",
+          "x-fluveny-editor": {
+            "label": "Tipo",
+            "order": 2,
+            "widget": "hidden"
+          }
+        },
+        "title": {
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Título",
+            "order": 3,
+            "help": "O título da Atividade, em inglês, que o aluno vê no topo."
+          }
+        },
+        "prompt": {
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Instrução",
+            "order": 4,
+            "help": "Opcional: a instrução acima da Atividade, em inglês."
+          }
+        },
+        "items": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 6,
+          "items": {
+            "$ref": "#/$defs/item"
+          },
+          "x-fluveny-editor": {
+            "label": "Falas de Alex",
+            "order": 5,
+            "help": "De 2 a 6 falas; cada uma se liga a uma resposta."
+          }
+        },
+        "responses": {
+          "description": "As respostas, na ordem de exibição; o servidor não embaralha. Inclui os distratores.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/response"
+          },
+          "x-fluveny-editor": {
+            "label": "Respostas",
+            "order": 6,
+            "help": "As respostas, com os distratores, na ordem de exibição."
+          }
+        },
+        "xp": {
+          "type": "integer",
+          "minimum": 0,
+          "x-fluveny-editor": {
+            "label": "XP",
+            "order": 7,
+            "help": "Quantos pontos de experiência a Atividade vale."
+          }
+        }
+      },
+      "$defs": {
+        "item": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "itemKey",
+            "line",
+            "correctResponseKey"
+          ],
+          "properties": {
+            "itemKey": {
+              "$ref": "../key.schema.json",
+              "x-fluveny-editor": {
+                "label": "Chave da fala",
+                "order": 1,
+                "widget": "generatedKey"
+              }
+            },
+            "line": {
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Fala",
+                "order": 2
+              }
+            },
+            "correctResponseKey": {
+              "$ref": "../key.schema.json",
+              "x-fluveny-secret": true,
+              "x-fluveny-editor": {
+                "label": "Resposta certa",
+                "order": 3,
+                "help": "Dois itens não usam a mesma resposta.",
+                "widget": "keyRef",
+                "refersTo": "../responses"
+              }
+            },
+            "justification": {
+              "$ref": "../text.schema.json",
+              "x-fluveny-secret": true,
+              "x-fluveny-editor": {
+                "label": "Justificativa",
+                "order": 4,
+                "help": "Por que a resposta certa está certa; o aluno vê depois de responder.",
+                "widget": "textarea"
+              }
+            }
+          }
+        },
+        "response": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "responseKey",
+            "text"
+          ],
+          "properties": {
+            "responseKey": {
+              "$ref": "../key.schema.json",
+              "x-fluveny-editor": {
+                "label": "Chave da resposta",
+                "order": 1,
+                "widget": "generatedKey"
+              }
+            },
+            "text": {
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Resposta",
+                "order": 2
+              }
+            }
+          }
+        },
+        "answer": {
+          "description": "Answer do Associar (AD-6): a resposta ligada a cada item, só pelas chaves. O texto da resposta, com o nome do aluno, nunca vai à API (AD-10).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "items"
+          ],
+          "properties": {
+            "type": {
+              "const": "match"
+            },
+            "items": {
+              "description": "Um par por item. Se a resposta cobre todos os itens, sem repetir item nem resposta, quem confere é o corretor.",
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/answerItem"
+              }
+            }
+          }
+        },
+        "answerItem": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "itemKey",
+            "responseKey"
+          ],
+          "properties": {
+            "itemKey": {
+              "$ref": "../key.schema.json"
+            },
+            "responseKey": {
+              "$ref": "../key.schema.json"
+            }
+          }
+        }
+      }
+    },
+    "activities/reading.schema.json": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://fluveny.github.io/content-schema/v1/activities/reading.schema.json",
+      "title": "Leitura",
+      "description": "Tipo Leitura (FR-22, UX-DR6, UX-DR53, UX-DR88, UX-DR89, UX-DR140, história 3.3), expositivo, em uma de três formas: paragraphs (texto corrido sobre paper, com signature opcional, ex. o diário de Alex), posters (cartazes de pessoas, um por vez) ou entries (verbetes de dicionário). A Atividade traz exatamente uma das três listas, e signature só com paragraphs (READING_SHAPE_MISMATCH, no ContentValidator). A mídia de cada pôster é imagem que vem no App (MEDIA_NOT_BUNDLED_IMAGE). posterKey e entryKey são únicos na lista (DUPLICATE_KEY). Sem campo secreto, sem xp e sem Answer: a visão do aluno é a Atividade inteira, e a conclusão é VIEWED.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "activityKey",
+        "type",
+        "title"
+      ],
+      "properties": {
+        "activityKey": {
+          "$ref": "../key.schema.json"
+        },
+        "type": {
+          "const": "reading"
+        },
+        "title": {
+          "$ref": "../text.schema.json"
+        },
+        "paragraphs": {
+          "description": "Forma texto corrido: os parágrafos, na ordem, com Variáveis do Aluno, variantes de pronome e [[texto|expressionKey]].",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "$ref": "../text.schema.json"
+          }
+        },
+        "signature": {
+          "description": "A assinatura do texto corrido (ex. Alex); o App mostra \"— \" + assinatura. Só com paragraphs.",
+          "$ref": "../text.schema.json"
+        },
+        "posters": {
+          "description": "Forma cartazes: um cartaz por vez, com a arte, o nome e o texto.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/poster"
+          }
+        },
+        "entries": {
+          "description": "Forma dicionário: os verbetes, com termo, significado e exemplos.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/entry"
+          }
+        }
+      },
+      "$defs": {
+        "poster": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "posterKey",
+            "name",
+            "text",
+            "mediaKey",
+            "alt"
+          ],
+          "properties": {
+            "posterKey": {
+              "$ref": "../key.schema.json"
+            },
+            "name": {
+              "description": "O nome da pessoa do cartaz.",
+              "$ref": "../text.schema.json"
+            },
+            "text": {
+              "description": "O texto do cartaz.",
+              "$ref": "../text.schema.json"
+            },
+            "mediaKey": {
+              "description": "A arte do cartaz: imagem que vem no App (kind image, source bundled).",
+              "$ref": "../key.schema.json"
+            },
+            "alt": {
+              "description": "Texto alternativo da imagem, em inglês: o que o leitor de tela anuncia (UX-DR140).",
+              "$ref": "../text.schema.json"
+            },
+            "attribution": {
+              "description": "Opcional: a atribuição da imagem (autor e licença CC, NFR23), em texto simples, exibida sob ela (ex. Photo: Autor, CC BY 4.0). [ASSUMPTION] a confirmar com Letras: atribuição em texto livre no cartaz.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "entry": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "entryKey",
+            "term",
+            "meaning",
+            "examples"
+          ],
+          "properties": {
+            "entryKey": {
+              "$ref": "../key.schema.json"
+            },
+            "term": {
+              "description": "O termo do verbete (ex. engineer).",
+              "$ref": "../text.schema.json"
+            },
+            "meaning": {
+              "description": "O significado do termo.",
+              "$ref": "../text.schema.json"
+            },
+            "examples": {
+              "description": "Os exemplos de uso.",
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 4,
+              "items": {
+                "$ref": "../text.schema.json"
+              }
+            }
+          }
+        }
+      }
+    },
+    "activities/speech.schema.json": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://fluveny.github.io/content-schema/v1/activities/speech.schema.json",
+      "title": "Fala",
+      "description": "Tipo Fala, \"It's your turn\" (FR-16): o aluno diz a frase-alvo e o App manda a transcrição. Acerto com ao menos 80% das palavras de uma forma aceita (o alvo, uma alternativa ou uma personalizada, em qualquer variante de pronome), em qualquer ordem; os placeholders sem valor não contam. O alvo, cada alternativa e cada personalizada têm ao menos uma palavra fora de placeholder (ContentValidator). História 3.6: a frase exibida é a primeira personalizada que se aplica ao aluno ou, se nenhuma, o target, a frase genérica de reserva. Os textos exibidos sem reserva (title, prompt, target e expressions) não usam {avatar.*} nem {likes.*} (CHOICE_PLACEHOLDER_IN_TARGET), e a personalizada sem whenLikes usa ao menos um (PERSONALIZED_WITHOUT_CHOICE). As alternativas são x-fluveny-secret (AD-6). Pular conclui com SKIPPED.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "activityKey",
+        "type",
+        "title",
+        "prompt",
+        "target",
+        "xp"
+      ],
+      "properties": {
+        "activityKey": {
+          "$ref": "../key.schema.json",
+          "x-fluveny-editor": {
+            "label": "Chave da Atividade",
+            "order": 1,
+            "widget": "hidden"
+          }
+        },
+        "type": {
+          "const": "speech",
+          "x-fluveny-editor": {
+            "label": "Tipo",
+            "order": 2,
+            "widget": "hidden"
+          }
+        },
+        "title": {
+          "description": "Sem {avatar.*} nem {likes.*} (CHOICE_PLACEHOLDER_IN_TARGET).",
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Título",
+            "order": 3,
+            "help": "Em inglês, sem {avatar.*} nem {likes.*}."
+          }
+        },
+        "prompt": {
+          "description": "Sem {avatar.*} nem {likes.*} (CHOICE_PLACEHOLDER_IN_TARGET).",
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Instrução",
+            "order": 4,
+            "help": "Opcional: a instrução, em inglês, sem {avatar.*} nem {likes.*}."
+          }
+        },
+        "target": {
+          "description": "A frase-alvo genérica, exibida quando nenhuma personalizada se aplica ao aluno: a reserva de quem não tem a Variável. Sem {avatar.*} nem {likes.*} (CHOICE_PLACEHOLDER_IN_TARGET).",
+          "$ref": "../text.schema.json",
+          "x-fluveny-editor": {
+            "label": "Frase-alvo",
+            "order": 5,
+            "help": "A frase que o aluno diz quando nenhuma personalizada se aplica. Sem {avatar.*} nem {likes.*}."
+          }
+        },
+        "alternatives": {
+          "description": "Outras formas aceitas da frase-alvo.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "../text.schema.json"
+          },
+          "x-fluveny-secret": true,
+          "x-fluveny-editor": {
+            "label": "Outras formas aceitas",
+            "order": 6,
+            "help": "Opcional: outras formas aceitas da frase-alvo."
+          }
+        },
+        "personalized": {
+          "description": "História 3.6: as frases montadas com as escolhas do Avatar e do Swipe, em ordem. Vale a primeira que se aplica ao aluno: todo {avatar.*} e {likes.*} da variante do pronome dele tem valor e, com whenLikes, {likes.<whenLikes>} é like. Sem whenLikes, cada variante precisa de ao menos um {avatar.*} ou {likes.*} (PERSONALIZED_WITHOUT_CHOICE), senão a entrada sempre se aplicaria e esconderia o target. Sem segredo (a escolhida é exibida); todas são formas aceitas.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/personalized"
+          },
+          "x-fluveny-editor": {
+            "label": "Frases pelas escolhas do aluno",
+            "order": 7,
+            "help": "Opcional: vale a primeira que se aplica ao aluno; sem whenLikes, cada uma usa {avatar.*} ou {likes.*}."
+          }
+        },
+        "listener": {
+          "description": "Quem ouve a Fala, um substantivo em inglês e minúsculo (ex. receptionist, barista): o App mostra a cena sem Alex e o balão \"The <listener> is listening\". Ausente, Alex ouve.",
+          "type": "string",
+          "pattern": "^[a-z]+( [a-z]+)*$",
+          "maxLength": 30,
+          "x-fluveny-editor": {
+            "label": "Quem ouve",
+            "order": 8,
+            "help": "Opcional: um substantivo em inglês, minúsculo (ex.: receptionist). Vazio, Alex ouve."
+          }
+        },
+        "scene": {
+          "description": "História 3.8: o cenário desenhado atrás da Fala (room, o quarto; office, o Admissions Office; cafe, a cafeteria; board, o mural). Ausente vale room. O App que não conhece o valor desenha o quarto. x-fluveny-open-enum: o enum vale só no conteúdo; na API o campo é string, para um cenário novo não quebrar o contrato.",
+          "enum": [
+            "room",
+            "office",
+            "cafe",
+            "board"
+          ],
+          "x-fluveny-open-enum": true,
+          "x-fluveny-editor": {
+            "label": "Cenário",
+            "order": 9,
+            "help": "O cenário desenhado atrás (quarto, Admissions Office, cafeteria ou mural). Vazio vale o quarto.",
+            "enumLabels": {
+              "room": "Quarto",
+              "office": "Admissions Office",
+              "cafe": "Cafeteria",
+              "board": "Mural"
+            }
+          }
+        },
+        "expressions": {
+          "description": "O painel de expressões de apoio (\"Expressions you can use\"), com os termos [[texto|expressionKey]] tocáveis. Sem {avatar.*} nem {likes.*} (CHOICE_PLACEHOLDER_IN_TARGET).",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": {
+            "$ref": "../text.schema.json"
+          },
+          "x-fluveny-editor": {
+            "label": "Expressões de apoio",
+            "order": 10,
+            "help": "Opcional: o painel Expressions you can use, com termos [[texto|expressionKey]]."
+          }
+        },
+        "xp": {
+          "type": "integer",
+          "minimum": 0,
+          "x-fluveny-editor": {
+            "label": "XP",
+            "order": 11,
+            "help": "Quantos pontos de experiência a Atividade vale."
+          }
+        }
+      },
+      "$defs": {
+        "personalized": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "target"
+          ],
+          "properties": {
+            "target": {
+              "description": "A frase montada com as escolhas ({avatar.<campo>}, {likes.<item>}).",
+              "$ref": "../text.schema.json",
+              "x-fluveny-editor": {
+                "label": "Frase",
+                "order": 1,
+                "help": "A frase montada com {avatar.<campo>} e {likes.<item>}."
+              }
+            },
+            "whenLikes": {
+              "description": "Só se aplica quando o aluno marcou I LIKE neste item do Swipe ({likes.<whenLikes>} é like). O formato do itemKey do Swipe.",
+              "type": "string",
+              "pattern": "^[a-z][a-zA-Z0-9]*$",
+              "maxLength": 40,
+              "x-fluveny-editor": {
+                "label": "Quando o aluno gosta de",
+                "order": 2,
+                "help": "Opcional: o itemKey do Swipe; a entrada só vale se o aluno marcou I LIKE nele."
+              }
+            }
+          }
+        },
+        "answer": {
+          "description": "Answer da Fala (AD-6): a transcrição do que o aluno disse, com as Variáveis do Aluno já trocadas pelos tokens ({name}) pelo App (AD-10). Em branco é 400 INVALID_ANSWER. No expected, a frase exibida ao aluno (a personalizada escolhida ou o target), crua, na variante do pronome.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "transcript"
+          ],
+          "properties": {
+            "type": {
+              "const": "speech"
+            },
+            "transcript": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          }
+        }
+      }
+    },
+    "activities/swipe.schema.json": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://fluveny.github.io/content-schema/v1/activities/swipe.schema.json",
+      "title": "Swipe",
+      "description": "Tipo Swipe de preferências (FR-21, UX-DR56, UX-DR86, história 3.4), expositivo: o aluno vê um cartão de comida ou bebida por vez (\"1 of 5\"), marca I LIKE ou I DON'T LIKE e, no fim, vê o cartão menuTitle (\"Your menu\") com a likeSentence ou a dislikeSentence de cada item, na ordem dos cartões. As escolhas viram as Variáveis do Aluno {likes.<itemKey>} (AD-8), com o valor like ou dislike, gravadas pelo PUT /students/me/swipe-choices (Aluno) ou no aparelho (Visitante). Sem campo secreto, sem imagem, sem xp e sem Answer: a visão do aluno é a Atividade inteira, e a conclusão é VIEWED. itemKey único na Atividade (DUPLICATE_KEY).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "activityKey",
+        "type",
+        "title",
+        "instruction",
+        "items",
+        "menuTitle"
+      ],
+      "properties": {
+        "activityKey": {
+          "$ref": "../key.schema.json"
+        },
+        "type": {
+          "const": "swipe"
+        },
+        "title": {
+          "$ref": "../text.schema.json"
+        },
+        "instruction": {
+          "description": "A pergunta de cada cartão (ex. Do you like it?).",
+          "$ref": "../text.schema.json"
+        },
+        "items": {
+          "description": "Os cartões, na ordem da tela.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/item"
+          }
+        },
+        "menuTitle": {
+          "description": "O título do cartão do fim (ex. Your menu).",
+          "$ref": "../text.schema.json"
+        }
+      },
+      "$defs": {
+        "item": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "itemKey",
+            "label",
+            "likeSentence",
+            "dislikeSentence"
+          ],
+          "properties": {
+            "itemKey": {
+              "description": "A Variável do Aluno que a escolha grava ({likes.<itemKey>}): camelCase, começando por letra minúscula, sem ponto nem hífen (ex. coffee, orangeJuice). Formato estável, lido pelas histórias 3.6, 3.7 e 3.11; o mesmo itemKey em dois Swipes é o mesmo item.",
+              "type": "string",
+              "pattern": "^[a-z][a-zA-Z0-9]*$",
+              "maxLength": 40
+            },
+            "label": {
+              "description": "O nome do item no cartão (ex. coffee).",
+              "$ref": "../text.schema.json"
+            },
+            "likeSentence": {
+              "description": "A frase do menu com I LIKE (ex. I like coffee.).",
+              "$ref": "../text.schema.json"
+            },
+            "dislikeSentence": {
+              "description": "A frase do menu com I DON'T LIKE (ex. I don't like coffee.).",
+              "$ref": "../text.schema.json"
+            }
+          }
+        }
+      }
+    },
+    "activities/venn.schema.json": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://fluveny.github.io/content-schema/v1/activities/venn.schema.json",
+      "title": "Diagrama de Venn",
+      "description": "Tipo Diagrama de Venn (FR-20, UX-DR92, história 3.11): o aluno toca um item do banco e depois uma das três áreas (student \"I like\", both \"Both\", alex \"Alex likes\"); tocar um item posto o devolve ao banco, e o item que fica no banco é o de que nenhum dos dois gosta. Um Item por item. A área certa sai do gosto do aluno no Swipe ({likes.<swipeItemKey>} é like; dislike, sem valor e Visitante contam como não gosta) e de alexLikes. swipeItemKey único na Atividade (DUPLICATE_KEY) e apontando para um cartão de Swipe da Unidade (UNKNOWN_SWIPE_ITEM); itemKey único na Unidade. As frases de comparação vêm do conteúdo, todas visíveis (o código não conjuga). Os campos x-fluveny-secret saem da visão do aluno (AD-6).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "activityKey",
+        "type",
+        "title",
+        "items",
+        "xp"
+      ],
+      "properties": {
+        "activityKey": {
+          "$ref": "../key.schema.json"
+        },
+        "type": {
+          "const": "venn"
+        },
+        "title": {
+          "$ref": "../text.schema.json"
+        },
+        "prompt": {
+          "$ref": "../text.schema.json"
+        },
+        "items": {
+          "description": "Os itens do banco, na ordem do conteúdo (e do resultado).",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/item"
+          }
+        },
+        "xp": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "$defs": {
+        "item": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "itemKey",
+            "swipeItemKey",
+            "label",
+            "alexLikes",
+            "sentences"
+          ],
+          "properties": {
+            "itemKey": {
+              "$ref": "../key.schema.json"
+            },
+            "swipeItemKey": {
+              "description": "O itemKey de um cartão do Swipe da Unidade, no formato de {likes.<item>} (ex. coffee): o gosto do aluno que a correção lê. Único na Atividade.",
+              "type": "string",
+              "pattern": "^[a-z][a-zA-Z0-9]*$",
+              "maxLength": 40
+            },
+            "label": {
+              "description": "O nome do item no banco (ex. coffee).",
+              "$ref": "../text.schema.json"
+            },
+            "alexLikes": {
+              "description": "Se Alex gosta do item.",
+              "type": "boolean",
+              "x-fluveny-secret": true
+            },
+            "sentences": {
+              "$ref": "#/$defs/sentences"
+            },
+            "justification": {
+              "$ref": "../text.schema.json",
+              "x-fluveny-secret": true
+            }
+          }
+        },
+        "sentences": {
+          "description": "A frase de comparação do item para cada área certa (\"Your comparison\"). As quatro vêm juntas, então não entregam a resposta.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "both",
+            "student",
+            "alex",
+            "neither"
+          ],
+          "properties": {
+            "both": {
+              "description": "Os dois gostam (ex. We both like coffee.).",
+              "$ref": "../text.schema.json"
+            },
+            "student": {
+              "description": "Só o aluno gosta (ex. I like coffee, but Alex doesn't.).",
+              "$ref": "../text.schema.json"
+            },
+            "alex": {
+              "description": "Só Alex gosta (ex. Alex likes coffee, but I don't.).",
+              "$ref": "../text.schema.json"
+            },
+            "neither": {
+              "description": "Nenhum dos dois gosta (ex. I don't like coffee, and Alex doesn't either.).",
+              "$ref": "../text.schema.json"
+            }
+          }
+        },
+        "answer": {
+          "description": "Answer do Diagrama de Venn (AD-6): a área de cada item posto. Item fora de placements está fora das áreas (nenhum dos dois gosta); lista vazia vale. Item desconhecido ou repetido e área fora do enum são 400 INVALID_ANSWER. No expected, as áreas certas, sem os itens que ficam fora.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "placements"
+          ],
+          "properties": {
+            "type": {
+              "const": "venn"
+            },
+            "placements": {
+              "type": "array",
+              "maxItems": 8,
+              "items": {
+                "$ref": "#/$defs/placement"
+              }
+            }
+          }
+        },
+        "placement": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "itemKey",
+            "area"
+          ],
+          "properties": {
+            "itemKey": {
+              "$ref": "../key.schema.json"
+            },
+            "area": {
+              "description": "student (I like), both (Both) ou alex (Alex likes).",
+              "enum": [
+                "student",
+                "both",
+                "alex"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "key.schema.json": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://fluveny.github.io/content-schema/v1/key.schema.json",
+      "title": "Chave estável",
+      "description": "unitKey, stageKey, activityKey, itemKey, optionKey, expressionKey e mediaKey (AD-5): kebab-case, nunca reaproveitada. A posição na lista é só ordem.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "media.schema.json": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://fluveny.github.io/content-schema/v1/media.schema.json",
+      "title": "Manifesto de mídia",
+      "description": "content/media.json: mediaKey → {kind, source, url?}. O conteúdo referencia mídia só pelo mediaKey; url é obrigatória quando source é remote.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "key.schema.json"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/media"
+      },
+      "$defs": {
+        "media": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "source"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "image",
+                "video",
+                "audio"
+              ]
+            },
+            "source": {
+              "enum": [
+                "bundled",
+                "remote"
+              ]
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "if": {
+            "properties": {
+              "source": {
+                "const": "remote"
+              }
+            },
+            "required": [
+              "source"
+            ]
+          },
+          "then": {
+            "required": [
+              "url"
+            ]
+          }
+        }
+      }
+    },
+    "stage.schema.json": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://fluveny.github.io/content-schema/v1/stage.schema.json",
+      "title": "Estágio",
+      "description": "content/units/<unitKey>/stages/<stageKey>.json.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stageKey",
+        "title",
+        "activities"
+      ],
+      "properties": {
+        "stageKey": {
+          "$ref": "key.schema.json"
+        },
+        "title": {
+          "$ref": "text.schema.json"
+        },
+        "completion": {
+          "description": "Opcional: a frase do que o aluno aprendeu, no resumo do fim do Estágio (UX-DR104). Em português, a língua da interface.",
+          "$ref": "text.schema.json"
+        },
+        "activities": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/activity"
+          }
+        }
+      },
+      "$defs": {
+        "activity": {
+          "description": "União dos Tipos de Atividade, discriminada por type (AD-6). Tipo novo: um valor no enum e um if/then para activities/<tipo>.schema.json.",
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "choice",
+                "dialogue",
+                "cards",
+                "expression",
+                "speech",
+                "match",
+                "gaps",
+                "free",
+                "grammar",
+                "avatar",
+                "reading",
+                "swipe",
+                "build",
+                "venn"
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "choice"
+                  }
+                },
+                "required": [
+                  "type"
+                ]
+              },
+              "then": {
+                "$ref": "activities/choice.schema.json"
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "dialogue"
+                  }
+                },
+                "required": [
+                  "type"
+                ]
+              },
+              "then": {
+                "$ref": "activities/dialogue.schema.json"
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "cards"
+                  }
+                },
+                "required": [
+                  "type"
+                ]
+              },
+              "then": {
+                "$ref": "activities/cards.schema.json"
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "expression"
+                  }
+                },
+                "required": [
+                  "type"
+                ]
+              },
+              "then": {
+                "$ref": "activities/expression.schema.json"
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "speech"
+                  }
+                },
+                "required": [
+                  "type"
+                ]
+              },
+              "then": {
+                "$ref": "activities/speech.schema.json"
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "match"
+                  }
+                },
+                "required": [
+                  "type"
+                ]
+              },
+              "then": {
+                "$ref": "activities/match.schema.json"
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "gaps"
+                  }
+                },
+                "required": [
+                  "type"
+                ]
+              },
+              "then": {
+                "$ref": "activities/gaps.schema.json"
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "free"
+                  }
+                },
+                "required": [
+                  "type"
+                ]
+              },
+              "then": {
+                "$ref": "activities/free.schema.json"
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "grammar"
+                  }
+                },
+                "required": [
+                  "type"
+                ]
+              },
+              "then": {
+                "$ref": "activities/grammar.schema.json"
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "avatar"
+                  }
+                },
+                "required": [
+                  "type"
+                ]
+              },
+              "then": {
+                "$ref": "activities/avatar.schema.json"
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "reading"
+                  }
+                },
+                "required": [
+                  "type"
+                ]
+              },
+              "then": {
+                "$ref": "activities/reading.schema.json"
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "swipe"
+                  }
+                },
+                "required": [
+                  "type"
+                ]
+              },
+              "then": {
+                "$ref": "activities/swipe.schema.json"
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "build"
+                  }
+                },
+                "required": [
+                  "type"
+                ]
+              },
+              "then": {
+                "$ref": "activities/build.schema.json"
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "venn"
+                  }
+                },
+                "required": [
+                  "type"
+                ]
+              },
+              "then": {
+                "$ref": "activities/venn.schema.json"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "text.schema.json": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://fluveny.github.io/content-schema/v1/text.schema.json",
+      "title": "Texto do conteúdo",
+      "description": "Uma string ou as variantes de pronome {he, she, they}, as três obrigatórias (AD-8). A formatação aceita é só **negrito** e [[texto|expressionKey]]. Os placeholders seguem a gramática de x-fluveny-placeholder: {name}, {country}, {avatar.<campo>} (campo: skinTone, height, hair ou eyes) e {likes.<item>}. O ContentValidator confere a formatação e os placeholders.",
+      "x-fluveny-text": true,
+      "x-fluveny-placeholder": "^(name|country|avatar\\.(skinTone|height|hair|eyes)|likes\\.[a-z][a-zA-Z0-9]{0,39})$",
+      "x-fluveny-editor": {
+        "widget": "contentText"
+      },
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "$ref": "#/$defs/pronounVariants"
+        }
+      ],
+      "$defs": {
+        "pronounVariants": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "he",
+            "she",
+            "they"
+          ],
+          "properties": {
+            "he": {
+              "type": "string",
+              "minLength": 1,
+              "x-fluveny-editor": {
+                "label": "he",
+                "order": 1,
+                "help": "A frase para quem escolheu he."
+              }
+            },
+            "she": {
+              "type": "string",
+              "minLength": 1,
+              "x-fluveny-editor": {
+                "label": "she",
+                "order": 2,
+                "help": "A frase para quem escolheu she."
+              }
+            },
+            "they": {
+              "type": "string",
+              "minLength": 1,
+              "x-fluveny-editor": {
+                "label": "they",
+                "order": 3,
+                "help": "A frase para quem escolheu they."
+              }
+            }
+          }
+        }
+      }
+    },
+    "unit.schema.json": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://fluveny.github.io/content-schema/v1/unit.schema.json",
+      "title": "Unidade",
+      "description": "content/units/<unitKey>/unit.json. Cada Estágio de stages tem o arquivo stages/<stageKey>.json, na mesma ordem.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unitKey",
+        "order",
+        "schemaVersion",
+        "title",
+        "stages",
+        "usefulExpressions"
+      ],
+      "properties": {
+        "unitKey": {
+          "$ref": "key.schema.json"
+        },
+        "order": {
+          "description": "Ordem da Unidade no curso.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "schemaVersion": {
+          "description": "Versão do formato do conteúdo (AD-11).",
+          "const": 1
+        },
+        "title": {
+          "$ref": "text.schema.json"
+        },
+        "stages": {
+          "description": "Lista ordenada de stageKey. Uma Unidade sem Estágios aparece como \"em breve\".",
+          "type": "array",
+          "items": {
+            "$ref": "key.schema.json"
+          }
+        },
+        "usefulExpressions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/usefulExpression"
+          }
+        },
+        "badges": {
+          "description": "Catálogo de Badges da Unidade (AD-9, histórias 3.9 e 3.15), um por versão publicada: learning reavalia o da versão publicada a cada registro ou conclusão. badgeKey único entre todas as Unidades, no máximo um Badge UNIT_COMPLETED e stageKey das regras em stages. Sem um Badge UNIT_COMPLETED, a Unidade não conclui.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/badge"
+          }
+        }
+      },
+      "$defs": {
+        "badge": {
+          "description": "Um Badge do catálogo: chave estável, nome e critério em inglês (o Aluno vê), a arte pelo mediaKey (imagem que vem no App) e a regra que o concede.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "badgeKey",
+            "name",
+            "mediaKey",
+            "criteria",
+            "rule"
+          ],
+          "properties": {
+            "badgeKey": {
+              "$ref": "key.schema.json"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "mediaKey": {
+              "$ref": "key.schema.json"
+            },
+            "criteria": {
+              "description": "O critério, como o Aluno lê (\"Finish every stage of Unit 1.\").",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "rule": {
+              "$ref": "#/$defs/badgeRule"
+            }
+          }
+        },
+        "badgeRule": {
+          "description": "A regra de concessão, de lista fechada (AD-9, histórias 3.9 e 3.15). learning avalia só as primeiras tentativas das Atividades da versão publicada; refazer nunca conta. Tipo novo exige mudar a spine e este schema.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/unitCompletedRule"
+            },
+            {
+              "$ref": "#/$defs/stageCompletedRule"
+            },
+            {
+              "$ref": "#/$defs/stageWithoutFirstTryErrorRule"
+            },
+            {
+              "$ref": "#/$defs/countRule"
+            }
+          ]
+        },
+        "unitCompletedRule": {
+          "description": "Todos os Estágios da Unidade concluídos (FR-28). No máximo um por Unidade; sem ele, a Unidade não conclui.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": "UNIT_COMPLETED"
+            }
+          }
+        },
+        "stageCompletedRule": {
+          "description": "O Estágio stageKey concluído (puladas contam, como na conclusão do Estágio). O stageKey precisa estar em stages da Unidade.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "stageKey"
+          ],
+          "properties": {
+            "type": {
+              "const": "STAGE_COMPLETED"
+            },
+            "stageKey": {
+              "$ref": "key.schema.json"
+            }
+          }
+        },
+        "stageWithoutFirstTryErrorRule": {
+          "description": "Um Estágio concluído sem Erro na primeira tentativa: ao menos uma Atividade corrigida, todas as corrigidas com Acerto (resultPct 100) e nenhuma pulada. Com stageKey, só esse Estágio; sem, qualquer um da Unidade.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": "STAGE_WITHOUT_FIRST_TRY_ERROR"
+            },
+            "stageKey": {
+              "$ref": "key.schema.json"
+            }
+          }
+        },
+        "countRule": {
+          "description": "Contagem na Unidade, só das primeiras tentativas: FIRST_TRY_CORRECT_COUNT (Atividades com Acerto, resultPct 100), SPEECH_ANSWERED_COUNT (Falas respondidas, não puladas) e EXTRA_HELP_COUNT (Atividades com uso do Extra Help). Concede quando a contagem chega a n.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "n"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "FIRST_TRY_CORRECT_COUNT",
+                "SPEECH_ANSWERED_COUNT",
+                "EXTRA_HELP_COUNT"
+              ]
+            },
+            "n": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            }
+          }
+        },
+        "usefulExpression": {
+          "description": "Expressão Útil (FR-14): termo, significado e exemplos. O [[texto|expressionKey]] dos textos aponta para ela.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "expressionKey",
+            "term",
+            "meaning",
+            "examples"
+          ],
+          "properties": {
+            "expressionKey": {
+              "$ref": "key.schema.json"
+            },
+            "term": {
+              "$ref": "text.schema.json"
+            },
+            "meaning": {
+              "$ref": "text.schema.json"
+            },
+            "examples": {
+              "type": "array",
+              "items": {
+                "$ref": "text.schema.json"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "editorTypes": [
+    "dialogue",
+    "expression",
+    "grammar",
+    "free",
+    "gaps",
+    "choice",
+    "match",
+    "build",
+    "speech"
+  ],
+  "widgets": [
+    "contentText",
+    "enum",
+    "generatedKey",
+    "hidden",
+    "integer",
+    "keyRef",
+    "list",
+    "media",
+    "object",
+    "textarea"
+  ]
+}

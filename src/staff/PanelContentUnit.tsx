@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '../api/client';
 import { UNKNOWN_ERROR } from '../api/errors';
 import { Button, StatusBanner, TextField, WordChip } from '../ui';
+import { focusRingProps } from '../ui/focusRing';
 import { color, rounded, size, spacing, typography } from '../ui/tokens';
 import { ConfirmDialog, panelFocus, type Focusable } from './ConfirmDialog';
 import {
@@ -36,6 +37,7 @@ import {
 } from './contentDrafts';
 import { panelErrorFor } from './errors';
 import {
+  activityDraftPath,
   CANCEL_LABEL,
   CREATE_LABEL,
   SAVE_LABEL,
@@ -78,6 +80,8 @@ export const ACTIVITY_TYPE_HINT = 'Escolha o Tipo. A Atividade nasce vazia, no f
 export const TYPES_LOADING = 'Carregando os Tipos…';
 export const TYPES_FAILED = 'Não foi possível carregar os Tipos de Atividade.';
 export const NO_TYPES = 'Nenhum Tipo de Atividade pode ser criado neste ambiente.';
+// Formulário (8.4): a linha da Atividade vira link. [ASSUMPTION: copy]
+export const OPEN_ACTIVITY_LABEL = 'Abrir';
 export const ACTIVITY_REMOVE_BODY = 'O Progresso e o XP que os alunos já ganharam com ela continuam.';
 
 /** O cabeçalho da página: "Unidade 2 · Second day". */
@@ -456,6 +460,7 @@ function UnitBody({
   const [busy, setBusy] = useState(false);
   // Para onde o foco vai depois de criar (a linha nova) ou remover (NOVA ATIVIDADE do Estágio) uma Atividade.
   const [focusTo, setFocusTo] = useState<{ row: string } | { newIn: string } | null>(null);
+  const router = useRouter();
   const rowRefs = useRef(new Map<string, Focusable | null>());
   const newActivityRefs = useRef(new Map<string, Focusable | null>());
   const mounted = useMounted();
@@ -673,9 +678,19 @@ function UnitBody({
                             style={local.activity}
                             testID={`content-activity-${activity.activityKey}`}
                           >
-                            <Text style={[listStyles.text, local.activityLine]}>
-                              {activityLine(activity.type, activityTitle(activity), activity.activityKey)}
-                            </Text>
+                            {/* A linha abre a página da Atividade, com o formulário (8.4). */}
+                            <Pressable
+                              {...focusRingProps()}
+                              accessibilityRole="link"
+                              accessibilityLabel={`${OPEN_ACTIVITY_LABEL} ${activityLabel}`}
+                              onPress={() => router.push(activityDraftPath(unitKey, activity.activityKey))}
+                              style={local.activityLine}
+                              testID={`content-open-activity-${activity.activityKey}`}
+                            >
+                              <Text style={[listStyles.text, local.activityLink]}>
+                                {activityLine(activity.type, activityTitle(activity), activity.activityKey)}
+                              </Text>
+                            </Pressable>
                             <View style={local.stageActions}>
                               <Button
                                 label={UP_LABEL}
@@ -868,7 +883,8 @@ const local = StyleSheet.create({
   stageActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
   activities: { gap: spacing[1], paddingLeft: spacing[4], borderLeftWidth: size.border, borderLeftColor: color.line },
   activity: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing[2] },
-  activityLine: { flexGrow: 1, flexBasis: 200 },
+  activityLine: { flexGrow: 1, flexBasis: 200, minHeight: size.touchMin, justifyContent: 'center' },
+  activityLink: { color: color.blue, textDecorationLine: 'underline' },
   typeChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
   problems: {
     flexGrow: 1,

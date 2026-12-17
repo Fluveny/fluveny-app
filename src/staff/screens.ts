@@ -2,6 +2,7 @@
 // por `import()` (`lazy.tsx`), e o Metro põe todo o código do Painel num chunk
 // próprio, fora da primeira tela do Aluno (`_layout`, `index` e o `__common`).
 export { PanelContent } from './PanelContent';
+export { PanelContentActivity } from './PanelContentActivity';
 export { PanelContentDrafts } from './PanelContentDrafts';
 export { PanelContentUnit } from './PanelContentUnit';
 export { PanelForgotPassword } from './PanelForgotPassword';

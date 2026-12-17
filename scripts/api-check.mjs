@@ -1,13 +1,25 @@
 #!/usr/bin/env node
 // npm run api:check (CI): falha se a cópia do contrato, o lock ou os tipos
 // divergirem (AD-11), e o mesmo para os vetores de renderização (AD-8) e a
-// lista de países (1.13), que precisam estar no sha do contrato. Avisa, sem falhar, se a cópia estiver atrás da `main` da API.
+// lista de países (1.13), o registro de `widget` e o schema do editor (8.4, pelo editor.lock, sem rede), que precisam estar no sha do contrato. Avisa, sem falhar, se a cópia estiver atrás da `main` da API.
 import { readFileSync } from 'node:fs';
 
 import api from './lib/api.cjs';
 
-const { COPY, TYPES, checkCountries, checkVectors, contractAt, mainSha, readLock, sha256, shaOnMain, typesFrom, warn } =
-  api;
+const {
+  COPY,
+  TYPES,
+  checkCountries,
+  checkEditor,
+  checkVectors,
+  contractAt,
+  mainSha,
+  readLock,
+  sha256,
+  shaOnMain,
+  typesFrom,
+  warn,
+} = api;
 
 async function main() {
   const failures = [];
@@ -42,6 +54,7 @@ async function main() {
 
   failures.push(...(await checkVectors(lock)));
   failures.push(...(await checkCountries(lock)));
+  failures.push(...(await checkEditor(lock)));
 
   if (failures.length > 0) {
     for (const failure of failures) console.error(`✗ ${failure}`);
@@ -59,7 +72,9 @@ async function main() {
     warn(`Não deu para comparar com a main da API: ${error.message}`);
   }
 
-  console.log(`✓ Contrato ${lock.sha.slice(0, 12)}: cópia, lock, tipos, vetores de renderização e países conferem.`);
+  console.log(
+    `✓ Contrato ${lock.sha.slice(0, 12)}: cópia, lock, tipos, vetores de renderização, países e editor conferem.`,
+  );
 }
 
 main().catch((error) => {

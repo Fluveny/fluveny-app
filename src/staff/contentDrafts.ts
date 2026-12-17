@@ -19,11 +19,17 @@ export const DRAFT_STAGE_ORDER_PATH = '/api/v1/admin/content/drafts/{unitKey}/st
 export const DRAFT_ACTIVITIES_PATH = '/api/v1/admin/content/drafts/{unitKey}/stages/{stageKey}/activities';
 export const DRAFT_ACTIVITY_PATH = '/api/v1/admin/content/drafts/{unitKey}/stages/{stageKey}/activities/{activityKey}';
 export const DRAFT_ACTIVITY_ORDER_PATH = '/api/v1/admin/content/drafts/{unitKey}/stages/{stageKey}/activity-order';
+/** A gravação da Atividade inteira (8.1), usada pelo formulário da 8.4. */
+export const DRAFT_ACTIVITY_SAVE_PATH = '/api/v1/admin/content/drafts/{unitKey}/activities/{activityKey}';
+export const DRAFT_KEYS_PATH = '/api/v1/admin/content/drafts/{unitKey}/keys';
+export const CONTENT_SCHEMA_PATH = '/api/v1/admin/content/schema';
 
 /** As Unidades com rascunho; o prefixo também cobre o rascunho de cada Unidade. */
 export const DRAFTS_QUERY_KEY = ['staff', 'content', 'drafts'] as const;
 /** O rascunho remontado de uma Unidade. */
 export const draftQueryKey = (unitKey: string) => [...DRAFTS_QUERY_KEY, unitKey] as const;
+/** O schema do editor (8.4): lido uma vez por sessão do Painel. Fora do prefixo dos rascunhos, que as escritas relêem. */
+export const EDITOR_SCHEMA_QUERY_KEY = ['staff', 'content', 'schema'] as const;
 
 /** Com o editor desligado (produção), a API responde `404` com este `code`. */
 export const DRAFTS_DISABLED = 'DRAFTS_DISABLED';
@@ -37,6 +43,8 @@ export type ActivityDraft = StageDraft['activities'][number];
 export type DraftProblem = UnitDraft['problems'][number];
 export type NewUnit = PostBody<typeof DRAFTS_PATH>;
 export type NewStage = PostBody<typeof DRAFT_STAGES_PATH>;
+export type EditorSchema = GetData<typeof CONTENT_SCHEMA_PATH>;
+export type SavedActivity = Awaited<ReturnType<typeof saveActivity>>;
 
 /** Quanto tempo a lista de rascunhos vale sem ser relida (30 min). */
 export const DRAFTS_STALE_MS = 30 * 60 * 1000;
@@ -141,6 +149,51 @@ export function reorderActivities(unitKey: string, stageKey: string, revision: n
 /** Remove a Atividade do Estágio, se a `revision` da Atividade é a gravada. */
 export function removeActivity(unitKey: string, stageKey: string, activityKey: string, revision: number) {
   return deleteAt(DRAFT_ACTIVITY_PATH, { unitKey, stageKey, activityKey }, { revision });
+}
+
+/** O schema do conteúdo com as anotações do editor, os Tipos com formulário e o registro de `widget` (cache de sessão). */
+export function useEditorSchema() {
+  return useQuery({
+    queryKey: EDITOR_SCHEMA_QUERY_KEY,
+    queryFn: ({ signal }) => get(CONTENT_SCHEMA_PATH, { signal }),
+    retry: false,
+    staleTime: Infinity,
+  });
+}
+
+/**
+ * Grava a Atividade inteira, se a `revision` é a gravada; a resposta traz a Atividade com a revisão
+ * nova e as pendências do rascunho inteiro. Rejeita com `409 DRAFT_CONFLICT`, 422, 404, rede.
+ */
+export function saveActivity(unitKey: string, activityKey: string, revision: number, activity: unknown) {
+  return putAt(DRAFT_ACTIVITY_SAVE_PATH, { unitKey, activityKey }, { revision, activity });
+}
+
+/** `count` chaves novas `<prefix>-<sufixo>` para itens novos, fora de `avoid` (as chaves ainda não gravadas). */
+export async function newKeys(unitKey: string, prefix: string, count: number, avoid: readonly string[]) {
+  const body = avoid.length > 0 ? { prefix, count, avoid: [...avoid] } : { prefix, count };
+  return (await postAt(DRAFT_KEYS_PATH, { unitKey }, body)).keys;
+}
+
+/**
+ * Põe a Atividade gravada e as pendências novas no rascunho em cache, sem reler: a resposta da
+ * gravação já é o estado do servidor.
+ */
+export function storeSavedActivity(client: QueryClient, unitKey: string, saved: SavedActivity) {
+  client.setQueryData<UnitDraft>(draftQueryKey(unitKey), (draft) =>
+    draft
+      ? {
+          ...draft,
+          problems: saved.problems,
+          stages: draft.stages.map((stage) => ({
+            ...stage,
+            activities: stage.activities.map((activity) =>
+              activity.activityKey === saved.activity.activityKey ? saved.activity : activity,
+            ),
+          })),
+        }
+      : draft,
+  );
 }
 
 /**

@@ -348,7 +348,10 @@ describe('Área Conteúdo (8.2)', () => {
     expect(stageNames()).toEqual(['Estágio 1 · Meet & Greet', 'Estágio 2 · Campus tour']);
     const activity = within(screen.getByTestId('content-activity-s1-whats-your-name'));
     expect(activity.getByText('Diálogo · Meet Alex · s1-whats-your-name')).toBeTruthy();
-    expect(activityLines('stage-2')).toEqual(['Cartões · Places on campus · s2-places']);
+    expect(activityLines('stage-2')).toEqual([
+      'Cartões · Places on campus · s2-places',
+      'Lacunas · Complete the sentences · s1-complete-gaps',
+    ]);
     expect(screen.getByTestId('content-problems-count')).toHaveTextContent(NO_PROBLEMS);
   });
 
@@ -636,7 +639,7 @@ describe('Atividades (8.3)', () => {
         PANEL_ERRORS.UNSUPPORTED_ACTIVITY_TYPE!,
       ),
     ).toBeTruthy();
-    expect(activityLines('stage-2')).toHaveLength(1);
+    expect(activityLines('stage-2')).toHaveLength(2);
   });
 
   it('SUBIR desabilitado na 1ª, DESCER na última; DESCER na 1ª troca com a 2ª', async () => {
@@ -772,6 +775,11 @@ describe('Atividades (8.3)', () => {
   it('remover a última Atividade do Estágio mostra NO_ACTIVITIES', async () => {
     await openUnit1();
     await fireEvent.press(button(`${REMOVE_LABEL} Cartões s2-places`));
+    await fireEvent.press(
+      within(screen.getByTestId('content-remove-dialog')).getByRole('button', { name: REMOVE_LABEL }),
+    );
+    await waitFor(() => expect(activityLines('stage-2')).toHaveLength(1));
+    await fireEvent.press(button(`${REMOVE_LABEL} Lacunas s1-complete-gaps`));
     await fireEvent.press(
       within(screen.getByTestId('content-remove-dialog')).getByRole('button', { name: REMOVE_LABEL }),
     );
