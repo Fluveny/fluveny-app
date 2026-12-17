@@ -1,0 +1,7 @@
+# Falsos positivos do gitleaks, um fingerprint por linha.
+# Só entra aqui o que não é segredo. Segredo de verdade se remove da árvore.
+#
+# Chave de conteúdo da unit-1 (itemKey "s2-guess-who-miller", personagem do
+# Guess Who) na fixture do editor (8.5); a regra generic-api-key a confunde com
+# uma chave de API.
+2b8ca447d783b438f8b7da0c12346a5dca062f47:src/staff/editor/__tests__/fixtures/unit-1-activities.json:generic-api-key:373
