@@ -122,6 +122,8 @@ export const panelContentActivityRoute = () => suspended((screens) => screens.Pa
 export const panelContentUnitContentRoute = () => suspended((screens) => screens.PanelContentUnitContent, {});
 /** A Prévia de uma Versão de Unidade (4.4), de toda a equipe. */
 export const panelPreviewRoute = () => suspended((screens) => screens.PanelPreview, {});
+/** A prévia do rascunho de uma Unidade (8.8), só com o editor ligado na API. */
+export const panelDraftPreviewRoute = () => suspended((screens) => screens.PanelDraftPreview, {});
 /** As Contas da equipe (4.3), só do Administrador. */
 export const panelTeamAccountsRoute = () => suspended((screens) => screens.PanelTeamAccounts, {});
 /** Os Indicadores de conteúdo (5.2), do Criador e do Administrador. */

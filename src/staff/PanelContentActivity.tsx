@@ -36,9 +36,9 @@ import {
   activityNode,
   activityProblems,
   cleanForSave,
+  fieldLabelAt,
   isObject,
   jsonEqual,
-  pointerLabel,
   type SchemaFiles,
 } from './editor/schema';
 import { editorLayout, Problems } from './EditorProblems';
@@ -46,13 +46,14 @@ import { panelErrorFor } from './errors';
 import { useLeaveGuard, useUnsavedChanges } from './leaveGuard';
 import {
   activityDraftPath,
+  draftPreviewPath,
   SAVE_LABEL,
   styles as listStyles,
   unitDraftPath,
   useMounted,
   writeFailure,
 } from './PanelContentDrafts';
-import { RELOAD_LABEL, stageHeading } from './PanelContentUnit';
+import { PREVIEW_LABEL, RELOAD_LABEL, stageHeading } from './PanelContentUnit';
 import { LOADING_LABEL, PanelShell, RETRY_LABEL } from './PanelShell';
 import { PANEL_ROOT } from './paths';
 
@@ -78,15 +79,6 @@ export const RELOAD_FAILED = 'Não foi possível recarregar a Atividade.';
 
 /** O marcador de "SALVAR com campo inválido" no estado da falha (não é código da API). */
 const SAVE_INVALID_CODE = 'editor:invalid';
-
-/** O rótulo pt-BR do campo da pendência; `null` sem campo ou com o schema que não resolve. */
-function fieldLabelAt(files: SchemaFiles, type: string, pointer: string): string | null {
-  try {
-    return pointerLabel(files, activityNode(files, type), pointer);
-  } catch {
-    return null;
-  }
-}
 
 /** Onde a Atividade está no rascunho: o Estágio, a posição no Estágio e a parte gravada. */
 export type LocatedActivity = { stage: StageDraft; stagePosition: number; index: number; activity: ActivityDraft };
@@ -212,6 +204,9 @@ export function ContentActivity({ unitKey, activityKey }: { unitKey: string; act
         located={located}
         schema={schema.data}
         onBack={back}
+        onPreview={() =>
+          guard.request(() => router.push(draftPreviewPath(unitKey, { stageKey: located.stage.stageKey, activityKey })))
+        }
         onConflict={() => setConflict(true)}
         locked={conflict}
       />
@@ -247,6 +242,7 @@ function ActivityEditor({
   located,
   schema,
   onBack,
+  onPreview,
   onConflict,
   locked,
 }: {
@@ -255,6 +251,8 @@ function ActivityEditor({
   located: LocatedActivity;
   schema: EditorSchema;
   onBack: () => void;
+  /** PRÉVIA (8.8): a prévia do rascunho já nesta Atividade. */
+  onPreview: () => void;
   onConflict: () => void;
   /** A faixa de conflito da Atividade está de pé: o envio de imagem trava. */
   locked: boolean;
@@ -372,6 +370,7 @@ function ActivityEditor({
         {editable ? (
           <Button label={SAVE_LABEL} small busy={saving} onPress={() => void save()} testID="content-activity-save" />
         ) : null}
+        <Button label={PREVIEW_LABEL} variant="ghost" small onPress={onPreview} testID="content-activity-preview" />
         {dirty ? (
           <Text style={listStyles.muted} testID="content-activity-dirty">
             {UNSAVED_TEXT}

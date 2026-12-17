@@ -597,6 +597,15 @@ export function activityProblems(
   return found;
 }
 
+/** O rótulo pt-BR do campo da pendência da Atividade; `null` sem campo ou com o schema que não resolve. */
+export function fieldLabelAt(files: SchemaFiles, type: string, pointer: string): string | null {
+  try {
+    return pointerLabel(files, activityNode(files, type), pointer);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * O rótulo pt-BR do campo do ponteiro, como o formulário o mostra ("Itens 1 › Justificativa"),
  * para o leitor de tela; `null` quando o ponteiro não leva a campo (`''` ou fora do schema). Com o

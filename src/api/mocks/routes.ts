@@ -3714,6 +3714,7 @@ function previewVersion(
     createdAt,
     published,
     usefulExpressions,
+    media: {},
     stages: [
       {
         stageKey: 'meet-greet',
@@ -3771,16 +3772,25 @@ const previewForm = (text: ContentText, pronoun: unknown) =>
  */
 async function mockPreviewAttempt(request: Request): Promise<{ data: AttemptResult }> {
   const version = mockPreviewVersionOf(request);
-  const body = (await request.json().catch(() => null)) as {
-    activityKey?: unknown;
-    answer?: { type?: unknown; items?: unknown };
-    vars?: Record<string, unknown>;
-    pronounSet?: unknown;
-  } | null;
+  const body = (await request.json().catch(() => null)) as PreviewAttemptBody | null;
   const activity = version.stages
     .flatMap((stage) => stage.activities)
     .find((entry) => entry.activityKey === body?.activityKey);
   if (!body || !activity) throw new MockProblem(404, 'NOT_FOUND');
+  return { data: gradePreview(activity, body) };
+}
+
+type PreviewAttemptBody = {
+  activityKey?: unknown;
+  answer?: { type?: unknown; items?: unknown };
+  vars?: Record<string, unknown>;
+  pronounSet?: unknown;
+  draftRevision?: unknown;
+  activityRevision?: unknown;
+};
+
+/** A correção da prévia (da Versão, 4.4, e do rascunho, 8.8): a Escolha e as Lacunas. */
+function gradePreview(activity: FullActivity, body: PreviewAttemptBody): AttemptResult {
   const given = new Map<string, Record<string, unknown>>();
   for (const item of Array.isArray(body.answer?.items) ? (body.answer.items as Record<string, unknown>[]) : []) {
     if (typeof item?.itemKey === 'string') given.set(item.itemKey, item);
@@ -3824,13 +3834,11 @@ async function mockPreviewAttempt(request: Request): Promise<{ data: AttemptResu
   }
   const right = items.filter((item) => item.correct).length;
   return {
-    data: {
-      outcome: 'GRADED',
-      resultPct: right === items.length ? 100 : Math.min(99, Math.round((100 * right) / items.length)),
-      xpAwarded: 0,
-      items,
-      expected,
-    },
+    outcome: 'GRADED',
+    resultPct: right === items.length ? 100 : Math.min(99, Math.round((100 * right) / items.length)),
+    xpAwarded: 0,
+    items,
+    expected,
   };
 }
 
@@ -4555,6 +4563,117 @@ function draftView(unit: MockDraftUnit): components['schemas']['UnitDraft'] {
   };
 }
 
+// Prévia do rascunho (8.8): o rascunho do mock na forma da prévia, como a API da 8.8a. As pendências
+// são as do `draftProblems` (a Atividade pelo `/activities/<i>` do arquivo do Estágio; o resto vai a
+// `unitProblems`) e, como o schema da API faria, a Atividade de exemplo só com chave, Tipo e título (o
+// Diálogo e os Cartões da unit-1 do mock) tem a pendência dos campos que faltam. A Tentativa confere
+// as duas revisões (`409 DRAFT_CONFLICT`), a pendência (`422 PREVIEW_ACTIVITY_HAS_PROBLEMS`) e corrige
+// pelo `gradePreview`, sem gravar nada.
+const STUB_KEYS = new Set(['activityKey', 'type', 'title']);
+
+function previewDraftProblems(unit: MockDraftUnit) {
+  const all = draftProblems(unit);
+  const byActivity = new Map<string, components['schemas']['PreviewDraftProblem'][]>();
+  const unitProblems: components['schemas']['PreviewDraftProblem'][] = [];
+  for (const problem of all) {
+    const match = /^\/activities\/(\d+)(?=\/|$)/.exec(problem.pointer);
+    const stage = unit.stages.find((entry) => problem.file.endsWith(`/stages/${entry.stageKey}.json`));
+    const activity = match && stage ? stage.activities[Number(match[1])] : undefined;
+    if (!activity) {
+      unitProblems.push(problem);
+      continue;
+    }
+    byActivity.set(activity.activityKey, [...(byActivity.get(activity.activityKey) ?? []), problem]);
+  }
+  // A Atividade só com chave, Tipo e título espelha a pendência `SCHEMA_VIOLATION` de campo
+  // obrigatório que o schema da API dá (`ContentValidator.addSchema`, lida pelo `DraftPreviews.java` da
+  // 8.8a, fluveny-api@10fb787): `file` é o arquivo do Estágio (`units/<unitKey>/stages/<stageKey>.json`)
+  // e o `pointer`, `/activities/<i>` relativo a ele; o `DraftPreviews` a põe nos `problems` da Atividade.
+  for (const stage of unit.stages) {
+    stage.activities.forEach((activity, index) => {
+      if (!Object.keys(activity.json).every((key) => STUB_KEYS.has(key))) return;
+      byActivity.set(activity.activityKey, [
+        ...(byActivity.get(activity.activityKey) ?? []),
+        {
+          file: `units/${unit.unitKey}/stages/${stage.stageKey}.json`,
+          pointer: `/activities/${index}`,
+          key: activity.activityKey,
+          rule: 'SCHEMA_VIOLATION',
+          message: 'Faltam os campos obrigatórios da Atividade.',
+        },
+      ]);
+    });
+  }
+  return { byActivity, unitProblems };
+}
+
+function mockPreviewDraft(unit: MockDraftUnit): components['schemas']['PreviewDraft'] {
+  const { byActivity, unitProblems } = previewDraftProblems(unit);
+  const times = [
+    unit.updatedAt,
+    ...unit.stages.flatMap((stage) => [
+      stage.updatedAt,
+      ...stage.activities.map((activity) => activity.updatedAt ?? stage.updatedAt),
+    ]),
+  ].sort();
+  const updatedAt = times.at(-1) ?? unit.updatedAt;
+  const media = Object.fromEntries(
+    Object.entries(referencedMedia(unit)).flatMap(([key, entry]) =>
+      entry.source === 'remote' && entry.url ? [[key, { url: entry.url }]] : [],
+    ),
+  );
+  return {
+    versionId: null,
+    unitKey: unit.unitKey,
+    order: unit.order,
+    title: unit.title,
+    createdAt: updatedAt,
+    updatedAt,
+    published: false,
+    draftRevision: unit.revision,
+    media,
+    unitProblems,
+    usefulExpressions: structuredClone(
+      unit.usefulExpressions,
+    ) as components['schemas']['PreviewDraft']['usefulExpressions'],
+    stages: unit.stages.map((stage) => ({
+      stageKey: stage.stageKey,
+      title: stage.title,
+      ...(stage.completion ? { completion: stage.completion } : {}),
+      activities: stage.activities.map((activity) => ({
+        ...structuredClone(activity.json),
+        draftRevision: activity.revision,
+        problems: byActivity.get(activity.activityKey) ?? [],
+      })),
+    })),
+  };
+}
+
+async function mockPreviewDraftAttempt(request: Request): Promise<{ data: AttemptResult }> {
+  draftsStaff(request);
+  const unit = draftUnitOf(request);
+  const body = (await request.json().catch(() => null)) as PreviewAttemptBody | null;
+  if (!body || typeof body.draftRevision !== 'number' || typeof body.activityRevision !== 'number') {
+    throw new MockProblem(400, 'VALIDATION_FAILED');
+  }
+  if (body.draftRevision !== unit.revision) throw new MockProblem(409, 'DRAFT_CONFLICT');
+  const activity = unit.stages
+    .flatMap((stage) => stage.activities)
+    .find((entry) => entry.activityKey === body.activityKey);
+  if (!activity) throw new MockProblem(404, 'NOT_FOUND');
+  if (body.activityRevision !== activity.revision) throw new MockProblem(409, 'DRAFT_CONFLICT');
+  if (previewDraftProblems(unit).byActivity.has(activity.activityKey)) {
+    throw new MockProblem(422, 'PREVIEW_ACTIVITY_HAS_PROBLEMS');
+  }
+  return { data: gradePreview(activity.json as unknown as FullActivity, body) };
+}
+
+/** Põe uma entrada no catálogo do rascunho por fora (a imagem remota da prévia do rascunho, 8.8). */
+export function addMockDraftMedia(unitKey: string, mediaKey: string, entry: MockMediaEntry) {
+  const unit = mockDrafts.find((item) => item.unitKey === unitKey);
+  if (unit) unit.catalog[mediaKey] = structuredClone(entry);
+}
+
 function mockDraftList(request: Request) {
   draftsStaff(request);
   const units = [...mockDrafts].sort((a, b) => a.order - b.order || a.unitKey.localeCompare(b.unitKey));
@@ -5142,6 +5261,16 @@ export const mockRoutes: MockRoutes = {
   },
   '/api/v1/admin/preview/versions/{versionId}/attempts': {
     post: mockPreviewAttempt,
+  },
+  // A prévia do rascunho (8.8).
+  '/api/v1/admin/preview/drafts/{unitKey}': {
+    get: (request) => {
+      draftsStaff(request);
+      return { data: mockPreviewDraft(draftUnitOf(request)) };
+    },
+  },
+  '/api/v1/admin/preview/drafts/{unitKey}/attempts': {
+    post: mockPreviewDraftAttempt,
   },
   '/api/v1/team/accounts': {
     get: (request) => {

@@ -19,6 +19,7 @@ import ConteudoActivity from '../../app/(panel)/painel/conteudo/[unitKey]/[activ
 /* eslint-enable import/no-duplicates */
 import PanelSignIn from '../../app/(panel)/painel/entrar.web';
 import Previa from '../../app/(panel)/painel/previa.web';
+import PreviaRascunho from '../../app/(panel)/painel/previa/rascunho/[unitKey].web';
 import Root from '../../app/(public)/app';
 import editorWidgets from '../api/editor-widgets.json';
 import { mockResponse } from '../api/mocks/handlers';
@@ -182,6 +183,7 @@ async function openApp(initialUrl: string) {
       '(panel)/painel/conteudo/[unitKey]': ConteudoUnit,
       '(panel)/painel/conteudo/[unitKey]/[activityKey]': ConteudoActivity,
       '(panel)/painel/previa': Previa,
+      '(panel)/painel/previa/rascunho/[unitKey]': PreviaRascunho,
     },
     { initialUrl },
   );
@@ -516,6 +518,17 @@ describe('Formulário de Atividade (8.4)', () => {
       within(await screen.findByTestId('panel-unsaved-dialog')).getByRole('button', { name: UNSAVED_LEAVE_LABEL }),
     );
     await waitFor(() => expect(screen).toHavePathname('/painel/conteudo'));
+    expect(requests('PUT', SAVE_PATH('s1-greetings'))).toHaveLength(0);
+  });
+
+  it('PRÉVIA com alteração não salva pergunta; SAIR SEM SALVAR abre a prévia do rascunho na Atividade', async () => {
+    await openActivity('Escolha s1-greetings');
+    await fireEvent.changeText(field('editor-title'), 'Mine');
+    await fireEvent.press(screen.getByTestId('content-activity-preview'));
+    const dialog = await screen.findByTestId('panel-unsaved-dialog');
+    expect(screen).toHavePathname('/painel/conteudo/unit-1/s1-greetings');
+    await fireEvent.press(within(dialog).getByRole('button', { name: UNSAVED_LEAVE_LABEL }));
+    await waitFor(() => expect(screen).toHavePathname('/painel/previa/rascunho/unit-1'));
     expect(requests('PUT', SAVE_PATH('s1-greetings'))).toHaveLength(0);
   });
 

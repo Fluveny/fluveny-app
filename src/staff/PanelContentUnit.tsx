@@ -43,6 +43,7 @@ import {
   activityDraftPath,
   CANCEL_LABEL,
   CREATE_LABEL,
+  draftPreviewPath,
   SAVE_LABEL,
   styles as listStyles,
   TITLE_EMPTY,
@@ -60,6 +61,8 @@ import { PANEL_ROOT } from './paths';
 export const BACK_LABEL = 'VOLTAR ÀS UNIDADES';
 export const EDIT_UNIT_LABEL = 'EDITAR UNIDADE';
 export const EDIT_LABEL = 'EDITAR';
+/** Abre a prévia do rascunho no início da Unidade (8.8). [ASSUMPTION: copy] */
+export const PREVIEW_LABEL = 'PRÉVIA';
 /** Abre a página das Expressões Úteis e dos Badges (8.7). [ASSUMPTION: copy] */
 export const EDIT_UNIT_CONTENT_LABEL = 'EDITAR EXPRESSÕES E BADGES';
 /** O resumo das duas listas da Unidade, ao lado do botão. [ASSUMPTION: copy] */
@@ -583,6 +586,16 @@ function UnitBody({
             small
             onPress={() => setEditingUnit(draft.revision)}
             testID="content-edit-unit-open"
+          />
+          <Button
+            label={PREVIEW_LABEL}
+            variant="ghost"
+            small
+            // Com um formulário aberto na árvore ou uma escrita em curso, a prévia espera (o que se digita
+            // ainda não está no rascunho).
+            disabled={busy || creatingStage || editingStage !== null || creatingActivity !== null}
+            onPress={() => router.push(draftPreviewPath(unitKey))}
+            testID="content-unit-preview"
           />
           {unitContentReady ? (
             <Button

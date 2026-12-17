@@ -16,6 +16,7 @@ import EsqueciStub from '../../app/(panel)/painel/esqueci-a-senha';
 import ContentMetricsStub from '../../app/(panel)/painel/indicadores-de-conteudo';
 import UsageMetricsStub from '../../app/(panel)/painel/indicadores-de-uso';
 import PreviaStub from '../../app/(panel)/painel/previa';
+import PreviaRascunhoStub from '../../app/(panel)/painel/previa/rascunho/[unitKey]';
 import PanelSignIn from '../../app/(panel)/painel/entrar.web';
 import PanelForgotPassword from '../../app/(panel)/painel/esqueci-a-senha.web';
 import ContentMetrics from '../../app/(panel)/painel/indicadores-de-conteudo.web';
@@ -677,6 +678,7 @@ describe('Painel no Android (4.2)', () => {
     ['/painel/entrar', '(panel)/painel/entrar', EntrarStub],
     ['/painel/esqueci-a-senha', '(panel)/painel/esqueci-a-senha', EsqueciStub],
     ['/painel/previa', '(panel)/painel/previa', PreviaStub],
+    ['/painel/previa/rascunho/unit-1', '(panel)/painel/previa/rascunho/[unitKey]', PreviaRascunhoStub],
     ['/painel/indicadores-de-conteudo', '(panel)/painel/indicadores-de-conteudo', ContentMetricsStub],
     ['/painel/indicadores-de-uso', '(panel)/painel/indicadores-de-uso', UsageMetricsStub],
     ['/painel/contas', '(panel)/painel/contas', ContasStub],

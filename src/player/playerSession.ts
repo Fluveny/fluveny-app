@@ -19,6 +19,7 @@ import { STAGE_LOCKED } from '../api/errors';
 import type { NewBadge } from '../badges/badges';
 
 import type { StudyClock } from './studyClock';
+import type { Answer, AttemptResult } from './useEvaluation';
 
 export type PlayerMode = 'visitor' | 'student' | 'preview';
 
@@ -47,6 +48,17 @@ export type PlayerSession = {
   onBadges: (badges: NewBadge[]) => void;
   /** Só no modo `preview` (4.4): as escolhas de agora, lidas a cada envio. */
   previewChoices?: () => PreviewChoices;
+  /**
+   * Só no modo `preview`: a correção por outra rota (a do rascunho, 8.8), com a resposta e as
+   * escolhas da Tentativa. Sem ela, a rota da prévia da Versão (4.4).
+   */
+  previewAttempt?: (answer: Answer, choices: PreviewChoices) => Promise<AttemptResult>;
+  /**
+   * Só no modo `preview`: a recusa que a prévia trata fora da Atividade (o rascunho mudou ou a
+   * Atividade tem pendência, 8.8). `true` quando tratou: a Atividade volta ao estado de antes, sem
+   * a mensagem de erro.
+   */
+  onPreviewRejected?: (error: unknown) => boolean;
 };
 
 const noop = () => {};

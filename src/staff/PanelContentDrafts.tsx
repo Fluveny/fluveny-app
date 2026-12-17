@@ -56,6 +56,17 @@ export function unitContentPath(unitKey: string) {
   return { pathname: '/painel/conteudo/[unitKey]/unidade', params: { unitKey } } as const;
 }
 
+/**
+ * A prévia do rascunho da Unidade (`/painel/previa/rascunho/<unitKey>`, 8.8): no início, ou já numa
+ * Atividade (`?estagio=<stageKey>&atividade=<activityKey>`).
+ */
+export function draftPreviewPath(unitKey: string, at?: { stageKey: string; activityKey: string }) {
+  return {
+    pathname: '/painel/previa/rascunho/[unitKey]',
+    params: at ? { unitKey, estagio: at.stageKey, atividade: at.activityKey } : { unitKey },
+  } as const;
+}
+
 /** O texto da coluna Estágios: o número e, sem nenhum, "Em breve" (a Unidade aparece assim ao aluno). */
 export function stagesLabel(count: number): string {
   return count === 0 ? `0 · ${COMING_SOON_TAG}` : String(count);

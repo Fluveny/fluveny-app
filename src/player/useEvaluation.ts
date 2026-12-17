@@ -173,7 +173,8 @@ export function useEvaluation({
   const session = usePlayerSession();
   const [ownClock] = useState(() => createStudyClock());
   const clock = session.clock ?? ownClock;
-  const { mode, onSaved, onStageLocked, claimReplay, onBadges, previewChoices } = session;
+  const { mode, onSaved, onStageLocked, claimReplay, onBadges, previewChoices, previewAttempt, onPreviewRejected } =
+    session;
   const alive = useRef(true);
   const finished = useRef(false);
   useEffect(() => {
@@ -207,6 +208,10 @@ export function useEvaluation({
         const choices = (kind === 'reveal' ? previewSent.current : null) ??
           previewChoices?.() ?? { vars: {}, pronounSet: 'THEY' as const };
         if (kind === 'attempt') previewSent.current = choices;
+        // O rascunho (8.8) corrige pela rota dele, com as revisões lidas ao abrir.
+        if (previewAttempt) return previewAttempt(sent, choices);
+        // A prévia da Versão sem `versionId` montaria um caminho vazio: falha aqui, sem enviar.
+        if (!versionId) throw new Error('prévia sem versionId nem rota própria');
         return postAt(
           PREVIEW_ATTEMPT_PATH,
           { versionId },
@@ -223,7 +228,7 @@ export function useEvaluation({
       const deviceId = await deviceIdOf(store);
       return post(kind === 'attempt' ? ATTEMPT_PATH : REVEAL_PATH, { ...fields, ...(deviceId ? { deviceId } : {}) });
     },
-    [activity.activityKey, activity.type, versionId, clock, mode, store, claimReplay, previewChoices],
+    [activity.activityKey, activity.type, versionId, clock, mode, store, claimReplay, previewChoices, previewAttempt],
   );
 
   const check = useCallback(
@@ -264,12 +269,14 @@ export function useEvaluation({
           onStageLocked();
           return;
         }
+        // A prévia do rascunho (8.8) trata a recusa fora da Atividade (a faixa ou o aviso de pendência).
+        const handled = mode === 'preview' && onPreviewRejected?.(error) === true;
         if (!alive.current) return;
         // A resposta destrava e VERIFICAR volta.
-        setState((s) => ({ ...s, phase: 'answering', error: codeOf(error) }));
+        setState((s) => ({ ...s, phase: 'answering', error: handled ? null : codeOf(error) }));
       }
     },
-    [answer, send, store, activity.activityKey, mode, onSaved, onStageLocked, onBadges],
+    [answer, send, store, activity.activityKey, mode, onSaved, onStageLocked, onBadges, onPreviewRejected],
   );
 
   const reveal = useCallback(async () => {
@@ -288,11 +295,12 @@ export function useEvaluation({
         onStageLocked();
         return;
       }
+      const handled = mode === 'preview' && onPreviewRejected?.(error) === true;
       if (!alive.current) return;
       // A folha de Erro fica, com VER RESPOSTA de novo.
-      setState((s) => ({ ...s, phase: 'wrong', error: codeOf(error) }));
+      setState((s) => ({ ...s, phase: 'wrong', error: handled ? null : codeOf(error) }));
     }
-  }, [send, mode, onStageLocked]);
+  }, [send, mode, onStageLocked, onPreviewRejected]);
 
   const retry = useCallback(() => {
     const { phase, result } = current.current;

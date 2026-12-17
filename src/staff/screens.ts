@@ -7,7 +7,7 @@ export { PanelContentDrafts } from './PanelContentDrafts';
 export { PanelContentUnit } from './PanelContentUnit';
 export { PanelContentUnitContent } from './PanelContentUnitContent';
 export { PanelForgotPassword } from './PanelForgotPassword';
-export { PanelPreview } from './PanelPreview';
+export { PanelDraftPreview, PanelPreview } from './PanelPreview';
 export { PanelRoot } from './PanelRoot';
 export { PanelShell } from './PanelShell';
 export { PanelSignIn } from './PanelSignIn';
