@@ -57,13 +57,19 @@ export function apiBaseUrl(): string {
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
+  /**
+   * A lista `problems` do problem+json, quando a API manda uma (o `422 DRAFT_HAS_PROBLEMS` da geração
+   * de versão, 8.9): lida como veio, sem tipo; ausente nos outros erros.
+   */
+  readonly problems?: readonly unknown[];
 
-  constructor(status: number, code: string) {
+  constructor(status: number, code: string, problems?: readonly unknown[]) {
     // A mensagem é só para log e Sentry: status e código, nunca o corpo.
     super(`API ${status} ${code}`);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    if (problems !== undefined) this.problems = problems;
   }
 
   /** Texto pt-BR para mostrar ao aluno. */
@@ -221,26 +227,32 @@ function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
-/** O `code` do problem+json; `UNKNOWN_ERROR` se o corpo não tiver. Abort sobe. */
-async function problemCode(response: Response, signal: AbortSignal): Promise<string> {
+/**
+ * O `ApiError` do problem+json: o `code` (`UNKNOWN_ERROR` se o corpo não tiver) e a lista `problems`,
+ * se vier. Abort sobe.
+ */
+async function problemError(response: Response, signal: AbortSignal): Promise<ApiError> {
   let body: unknown;
   try {
     body = await untilAborted(response.json() as Promise<unknown>, signal);
   } catch (error) {
     if (signal.aborted) throw error;
     // Corpo vazio ou que não é JSON: cai no genérico.
-    return UNKNOWN_ERROR;
+    return new ApiError(response.status, UNKNOWN_ERROR);
   }
-  if (body && typeof body === 'object' && 'code' in body) {
-    const code = (body as { code: unknown }).code;
-    if (typeof code === 'string' && CODE.test(code)) return code;
+  let code = UNKNOWN_ERROR;
+  let problems: unknown[] | undefined;
+  if (body && typeof body === 'object') {
+    const fields = body as { code?: unknown; problems?: unknown };
+    if (typeof fields.code === 'string' && CODE.test(fields.code)) code = fields.code;
+    if (Array.isArray(fields.problems)) problems = fields.problems;
   }
-  return UNKNOWN_ERROR;
+  return new ApiError(response.status, code, problems);
 }
 
 async function readData<T>(response: Response, signal: AbortSignal): Promise<T> {
   if (!response.ok) {
-    throw new ApiError(response.status, await problemCode(response, signal));
+    throw await problemError(response, signal);
   }
   let body: unknown;
   try {
@@ -257,7 +269,7 @@ async function readData<T>(response: Response, signal: AbortSignal): Promise<T> 
 
 /** Resposta sem corpo (202 ou 204): só confere o status; erro vira `ApiError` como em `readData`. */
 async function readNothing(response: Response, signal: AbortSignal): Promise<void> {
-  if (!response.ok) throw new ApiError(response.status, await problemCode(response, signal));
+  if (!response.ok) throw await problemError(response, signal);
 }
 
 export async function request<T>(
@@ -360,7 +372,7 @@ export function getWithQuery<P extends GetPaths>(path: P, query: GetQuery<P>, in
 
 /** Corpo de arquivo (a planilha CSV, 5.1): o `Blob`; erro vira `ApiError` como em `readData`. */
 async function readBlob(response: Response, signal: AbortSignal): Promise<Blob> {
-  if (!response.ok) throw new ApiError(response.status, await problemCode(response, signal));
+  if (!response.ok) throw await problemError(response, signal);
   return untilAborted(response.blob(), signal);
 }
 
@@ -463,6 +475,18 @@ export function postNoContentAt<P extends NoContentPaths>(
   return request<void>(fillPath(path, params), { ...init, method: 'POST' }, readNothing);
 }
 
+/**
+ * `POST` sem corpo de uma rota com parâmetros que responde 200 com corpo (aprovar uma versão do
+ * rascunho, 8.9): `postEmptyAt('/api/v1/admin/content/drafts/{unitKey}/versions/{versionId}/approve', params)`.
+ */
+export function postEmptyAt<P extends PostPaths>(
+  path: P,
+  params: PathParams<P>,
+  init?: RequestInit,
+): Promise<PostData<P>> {
+  return request<PostData<P>>(fillPath(path, params), { ...init, method: 'POST' });
+}
+
 /** `PATCH` tipado pelo contrato: manda `body` como JSON e devolve o `data` da resposta 200. */
 export function patch<P extends PatchPaths>(path: P, body: PatchBody<P>, init?: RequestInit): Promise<PatchData<P>> {
   const headers = new Headers(init?.headers);
@@ -479,6 +503,25 @@ export function putNoContent<P extends PutNoContentPaths>(
   const headers = new Headers(init?.headers);
   headers.set('Content-Type', 'application/json');
   return request<void>(path, { ...init, method: 'PUT', headers, body: JSON.stringify(body) }, readNothing);
+}
+
+/**
+ * `PUT` de uma rota com parâmetros que responde `204` sem corpo (a marca de Aprovador de conteúdo,
+ * 8.9): `putNoContentAt('/api/v1/team/accounts/{id}/content-approver', { id }, body)`.
+ */
+export function putNoContentAt<P extends PutNoContentPaths>(
+  path: P,
+  params: PathParams<P>,
+  body: PutBody<P>,
+  init?: RequestInit,
+): Promise<void> {
+  const headers = new Headers(init?.headers);
+  headers.set('Content-Type', 'application/json');
+  return request<void>(
+    fillPath(path, params),
+    { ...init, method: 'PUT', headers, body: JSON.stringify(body) },
+    readNothing,
+  );
 }
 
 type PutPaths = {

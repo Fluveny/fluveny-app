@@ -261,6 +261,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/content/drafts/{unitKey}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description As versões da Unidade, da mais recente para a mais antiga, com autor, data, aprovação e se é a publicada neste ambiente. Versões do job de publicação do repositório vêm com createdBy null. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED. Chave ou id fora do formato: 400 INVALID_ID. */
+        get: operations["listDraftVersions"];
+        put?: never;
+        /** @description Gera a versão do rascunho: monta o pacote (o mesmo da prévia e da publicação), roda a validação da publicação (schema, FR-29, sinceAppVersion ≤ minAppVersion, imagem remote) e grava a UnitVersion como candidata, sem publicar, com o autor da sessão. Versão nova: 201 com created true; o mesmo conteúdo de uma versão existente: 200 com created false, sem mudar o autor. Com pendência: 422 DRAFT_HAS_PROBLEMS com a lista em problems, e nada é gravado. draftRevision diferente da revisão da Unidade ou draftToken diferente do atual (qualquer Estágio ou Atividade mudou depois da leitura): 409 DRAFT_CONFLICT. Unidade sem rascunho: 404 DRAFT_NOT_FOUND. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED. Chave ou id fora do formato: 400 INVALID_ID. */
+        post: operations["generateDraftVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/content/drafts/{unitKey}/versions/{versionId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Aprova a versão: grava {approvedBy, approvedAt} uma vez, sem mudar o JSON canônico nem o hash. Já aprovada: 200 com a aprovação existente. Só conta com a marca de Aprovador de conteúdo (contentApprover em GET /api/v1/staff/me): sem ela, 403 CONTENT_APPROVER_REQUIRED. Versão inexistente ou de outra Unidade: 404 UNIT_VERSION_NOT_FOUND. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED. Chave ou id fora do formato: 400 INVALID_ID. */
+        post: operations["approveDraftVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/content/drafts/{unitKey}/versions/{versionId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Publica a versão aprovada neste ambiente (homologação): o aluno passa a ver esta versão. Responde 204. Versão sem aprovação: 409 VERSION_NOT_APPROVED. Tipo ou imagem que o App mínimo não renderiza mais: 422 UNSUPPORTED_ACTIVITY_TYPE. Nos dois casos o ponteiro não se move. Repete a validação inteira da publicação (422 INVALID_CONTENT ou UNIT_KEY_MISMATCH também). Só conta com a marca de Aprovador de conteúdo (contentApprover em GET /api/v1/staff/me): sem ela, 403 CONTENT_APPROVER_REQUIRED. Versão inexistente ou de outra Unidade: 404 UNIT_VERSION_NOT_FOUND. Com a sessão do navegador (cookie), exige X-Fluveny-Client. Só CONTENT_CREATOR e ADMIN: sem sessão, 401; Aluno, 403. Com o editor desligado (produção), 404 DRAFTS_DISABLED. Chave ou id fora do formato: 400 INVALID_ID. */
+        post: operations["publishDraftVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/content/schema": {
         parameters: {
             query?: never;
@@ -311,6 +363,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/content/units/{unitKey}/versions/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Recebe a versão aprovada da homologação (escrita na produção pelo job promote-content.yml) e responde 204: confere que o sha256 do canonicalJson é o versionId (senão 422 VERSION_HASH_MISMATCH), exige approval com approvedBy.id, approvedBy.name e approvedAt até 5 minutos no futuro (senão 422 VERSION_NOT_APPROVED), valida como a publicação (422 INVALID_CONTENT, UNIT_KEY_MISMATCH ou UNSUPPORTED_ACTIVITY_TYPE), grava a versão com a cópia da aprovação (ou reaproveita a do mesmo hash) e move o ponteiro. Em qualquer recusa, nada é gravado. Não é atômico: uma falha depois da gravação pode deixar a versão aprovada gravada sem o ponteiro movido; rodar de novo converge. O mesmo hash noutra Unidade: 404 UNIT_VERSION_NOT_FOUND; versão já gravada com aprovação ilegível: 409 VERSION_NOT_APPROVED. Campo desconhecido: 400 VALIDATION_FAILED. */
+        post: operations["importUnitVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/content/units/{unitKey}/versions/{versionId}": {
         parameters: {
             query?: never;
@@ -319,6 +388,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getUnitVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/content/units/{unitKey}/versions/{versionId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A versão aprovada para a promoção (lida na homologação pelo job promote-content.yml): o JSON canônico, o id (sha256) e o registro de aprovação. Sem aprovação: 409 VERSION_NOT_APPROVED. Versão inexistente ou de outra Unidade: 404 UNIT_VERSION_NOT_FOUND. */
+        get: operations["exportUnitVersion"];
         put?: never;
         post?: never;
         delete?: never;
@@ -941,6 +1027,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/team/accounts/{id}/content-approver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Marca (true) ou desmarca (false) a conta como Aprovadora de conteúdo e responde 204. Vale na próxima requisição da pessoa, sem novo login: só quem tem a marca aprova e publica versões em homologação. Repetir o mesmo valor também dá 204. Só conta ADMIN ou CONTENT_CREATOR ativa ou convidada: desativada, de Aluno, inexistente ou id inválido, 404. Corpo sem contentApprover ou com campo desconhecido: 400 VALIDATION_FAILED. */
+        put: operations["setTeamAccountContentApprover"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/team/accounts/{id}/deactivate": {
         parameters: {
             query?: never;
@@ -1195,6 +1298,10 @@ export interface components {
             data: components["schemas"]["DraftNewKey"];
             message?: string;
         };
+        ApiResponseDraftVersionGenerated: {
+            data: components["schemas"]["DraftVersionGenerated"];
+            message?: string;
+        };
         ApiResponseListPreviewUnit: {
             data: components["schemas"]["PreviewUnit"][];
             message?: string;
@@ -1209,6 +1316,10 @@ export interface components {
         };
         ApiResponseListUnitListItemStudentView: {
             data: components["schemas"]["UnitListItemStudentView"][];
+            message?: string;
+        };
+        ApiResponseListUnitVersionEntry: {
+            data: components["schemas"]["UnitVersionEntry"][];
             message?: string;
         };
         ApiResponseMeta: {
@@ -1295,6 +1406,10 @@ export interface components {
             data: components["schemas"]["UnitStudentView"];
             message?: string;
         };
+        ApiResponseUnitVersionExport: {
+            data: components["schemas"]["UnitVersionExport"];
+            message?: string;
+        };
         ApiResponseUnitVersionInfo: {
             data: components["schemas"]["UnitVersionInfo"];
             message?: string;
@@ -1305,6 +1420,10 @@ export interface components {
         };
         ApiResponseUsageIndicators: {
             data: components["schemas"]["UsageIndicators"];
+            message?: string;
+        };
+        ApiResponseVersionApproval: {
+            data: components["schemas"]["VersionApproval"];
             message?: string;
         };
         ApiResponseVoid: {
@@ -1597,6 +1716,9 @@ export interface components {
             /** Format: int64 */
             started: number;
         };
+        ContentApproverRequest: {
+            contentApprover: boolean;
+        };
         ContentEditorSchema: {
             /** @description Os Tipos de Atividade que já têm formulário no Painel. */
             editorTypes: string[];
@@ -1714,6 +1836,15 @@ export interface components {
             key: string;
             /** @description As chaves novas, <prefix>-<sufixo>, distintas entre si e fora de avoid, de toda chave do rascunho e das versões da Unidade. */
             keys: string[];
+        };
+        DraftVersionGenerate: {
+            /** Format: int64 */
+            draftRevision: number;
+            draftToken: string;
+        };
+        DraftVersionGenerated: {
+            created: boolean;
+            versionId: string;
         };
         ExpressionActivity: {
             activityKey: string;
@@ -2315,6 +2446,7 @@ export interface components {
             staff: components["schemas"]["StaffProfile"];
         };
         StaffProfile: {
+            contentApprover: boolean;
             email: string;
             name?: string | null;
             /** @enum {string} */
@@ -2642,6 +2774,7 @@ export interface components {
             likeSentence: components["schemas"]["ContentText"];
         };
         TeamAccount: {
+            contentApprover: boolean;
             email: string;
             id: string;
             name?: string | null;
@@ -2684,6 +2817,8 @@ export interface components {
         UnitDraft: {
             /** @description O catálogo de mídia inteiro do rascunho (história 8.6): mediaKey → {kind, source, url?, alt?}, inclusive as imagens enviadas que nenhuma Atividade usa ainda. */
             catalog: unknown;
+            /** @description Token opaco do rascunho inteiro (história 8.9): muda quando qualquer parte (Unidade, Estágio ou Atividade) é gravada, criada ou removida. A geração de versão exige o token lido. */
+            draftToken: string;
             /** @description As entradas do catálogo de mídia que o rascunho referencia, como no pacote de publicação. */
             media: unknown;
             /** @description As pendências de validação do rascunho remontado; vazia quando ele pode virar versão. */
@@ -2740,6 +2875,24 @@ export interface components {
             title: components["schemas"]["ContentText"];
             unitKey: string;
             usefulExpressions: components["schemas"]["UsefulExpressionStudentView"][];
+            versionId: string;
+        };
+        UnitVersionEntry: {
+            approval?: components["schemas"]["VersionApproval"];
+            /** Format: date-time */
+            createdAt?: string | null;
+            createdBy?: components["schemas"]["VersionActor"];
+            published: boolean;
+            versionId: string;
+        };
+        UnitVersionExport: {
+            approval: components["schemas"]["VersionApproval"];
+            canonicalJson: string;
+            versionId: string;
+        };
+        UnitVersionImport: {
+            approval: components["schemas"]["VersionApproval"];
+            canonicalJson: string;
             versionId: string;
         };
         UnitVersionInfo: {
@@ -2923,6 +3076,15 @@ export interface components {
             neither: components["schemas"]["ContentText"];
             /** @description Só o aluno gosta. */
             student: components["schemas"]["ContentText"];
+        };
+        VersionActor: {
+            id: string;
+            name?: string | null;
+        };
+        VersionApproval: {
+            /** Format: date-time */
+            approvedAt: string;
+            approvedBy: components["schemas"]["VersionActor"];
         };
         /** @description VISITOR_SESSION_STARTED leva só type e deviceId. ACTIVITY_STARTED exige versionId e activityKey. */
         VisitorEvent: {
@@ -3369,6 +3531,107 @@ export interface operations {
             };
         };
     };
+    listDraftVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseListUnitVersionEntry"];
+                };
+            };
+        };
+    };
+    generateDraftVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftVersionGenerate"];
+            };
+        };
+        responses: {
+            /** @description O mesmo conteúdo já era uma versão */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseDraftVersionGenerated"];
+                };
+            };
+            /** @description Versão nova gravada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseDraftVersionGenerated"];
+                };
+            };
+        };
+    };
+    approveDraftVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitKey: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVersionApproval"];
+                };
+            };
+        };
+    };
+    publishDraftVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitKey: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getContentSchema: {
         parameters: {
             query?: never;
@@ -3461,6 +3724,30 @@ export interface operations {
             };
         };
     };
+    importUnitVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnitVersionImport"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getUnitVersion: {
         parameters: {
             query?: never;
@@ -3480,6 +3767,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseUnitVersionInfo"];
+                };
+            };
+        };
+    };
+    exportUnitVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitKey: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseUnitVersionExport"];
                 };
             };
         };
@@ -4355,6 +4665,30 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApiResponseTeamAccount"];
                 };
+            };
+        };
+    };
+    setTeamAccountContentApprover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContentApproverRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

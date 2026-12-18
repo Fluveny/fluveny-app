@@ -189,6 +189,10 @@ describe('mocks da API', () => {
         // Desativar e reativar da equipe (4.3) respondem sem corpo e pedem um `id`: os testes deles são os do App.
         if (path === '/api/v1/team/accounts/{id}/deactivate' || path === '/api/v1/team/accounts/{id}/reactivate')
           continue;
+        // A marca de Aprovador de conteúdo (8.9) responde sem corpo e pede um `id`: os testes dela são os do App.
+        if (path === '/api/v1/team/accounts/{id}/content-approver') continue;
+        // A exportação da promoção (8.9) é do job `promote-content.yml`: o App não a chama, e o mock responde 409.
+        if (path === '/api/v1/admin/content/units/{unitKey}/versions/{versionId}/export') continue;
         // As rotas da Conta (2.9, 2.10), o avatar (3.2) e o swipe (3.4) respondem sem corpo e pedem senha, token ou escolhas: os testes delas são os do App.
         if (
           [

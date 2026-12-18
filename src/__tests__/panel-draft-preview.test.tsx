@@ -245,11 +245,13 @@ describe('Prévia do rascunho no Painel (8.8)', () => {
     expect(screen.getByTestId('preview-activity-s1-greetings')).toHaveTextContent('2. Greetings');
   });
 
-  it('PRÉVIA na Unidade fica desabilitada com um formulário aberto na árvore', async () => {
+  it('PRÉVIA e VERSÕES na Unidade ficam desabilitadas com um formulário aberto na árvore', async () => {
     await openUnit();
     expect(screen.getByTestId('content-unit-preview')).not.toBeDisabled();
+    expect(screen.getByTestId('content-unit-versions')).not.toBeDisabled();
     await fireEvent.press(button(NEW_STAGE_LABEL));
     expect(screen.getByTestId('content-unit-preview')).toBeDisabled();
+    expect(screen.getByTestId('content-unit-versions')).toBeDisabled();
   });
 
   it('abrir na Atividade: PRÉVIA na página da Atividade abre o player nela', async () => {

@@ -5,19 +5,22 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '../api/client';
 import { UNKNOWN_ERROR } from '../api/errors';
 import { captureError } from '../observability/sentry';
-import { Button, Card, StatusBanner, TextField } from '../ui';
+import { Button, Card, Pressable3D, StatusBanner, TextField } from '../ui';
 import { color, layout, rounded, size, spacing, typography } from '../ui/tokens';
 import { ROLE_LABELS } from './areas';
 import { ConfirmDialog, panelFocus, type Focusable } from './ConfirmDialog';
 import { panelErrorFor } from './errors';
 import { LOADING_LABEL, PanelShell, RETRY_LABEL } from './PanelShell';
+import { STAFF_QUERY_KEY } from './paths';
 import { useStaff } from './staff';
 import {
   canDeactivate,
+  canMarkApprover,
   createTeamAccount,
   deactivateTeamAccount,
   displayName,
   reactivateTeamAccount,
+  setContentApprover,
   STATUS_LABELS,
   TEAM_ACCOUNTS_QUERY_KEY,
   useTeamAccounts,
@@ -34,7 +37,7 @@ export const CREATE_LABEL = 'CRIAR';
 export const CANCEL_LABEL = 'CANCELAR';
 export const DEACTIVATE_LABEL = 'DESATIVAR';
 export const REACTIVATE_LABEL = 'REATIVAR';
-export const COLUMNS = ['Nome', 'E-mail', 'Papel', 'Status', 'Ações'] as const;
+export const COLUMNS = ['Nome', 'E-mail', 'Papel', 'Status', 'Aprovador de conteúdo', 'Ações'] as const;
 export const TABLE_LABEL = 'Contas da equipe';
 export const inviteSent = (email: string) => `Convite enviado para ${email}.`;
 export const deactivateTitle = (name: string) => `Desativar a conta de ${name}?`;
@@ -45,6 +48,14 @@ export const EMAIL_EMPTY = 'Digite o e-mail.';
 export const EMAIL_INVALID = 'Digite um e-mail válido.';
 export const reactivated = (name: string) => `A conta de ${name} foi reativada.`;
 export const deactivated = (name: string) => `A conta de ${name} foi desativada.`;
+// Aprovador de conteúdo (8.9, AD-12). [ASSUMPTION: copy]
+export const APPROVER_LABEL = 'Aprovador de conteúdo';
+export const APPROVER_YES = 'Sim';
+export const APPROVER_NO = 'Não';
+/** O rótulo do switch no leitor de tela: a marca e a conta. */
+export const approverSwitchLabel = (name: string) => `${APPROVER_LABEL}: ${name}`;
+export const approverOn = (name: string) => `${name} agora é Aprovador de conteúdo.`;
+export const approverOff = (name: string) => `${name} não é mais Aprovador de conteúdo.`;
 
 /** Os limites do contrato (`CreateTeamAccountRequest`). */
 const NAME_MAX = 60;
@@ -71,7 +82,13 @@ export function TeamAccounts() {
   const [origin, setOrigin] = useState<Focusable | null>(null);
   const [deactivating, setDeactivating] = useState(false);
   const [reactivating, setReactivating] = useState<string | null>(null);
+  // A marca de Aprovador sendo gravada, por conta: o switch mostra o valor novo até a resposta.
+  const [marking, setMarking] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   const inFlight = useRef(false);
+  // Trava do toque duplo por conta (o estado `marking` só chega no próximo render) e as contas
+  // desativadas nesta tela, que não ganham a marca de volta no cache por uma resposta atrasada.
+  const markingIds = useRef(new Set<string>());
+  const deactivatedIds = useRef(new Set<string>());
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -106,6 +123,7 @@ export function TeamAccounts() {
     setDeactivating(true);
     try {
       await deactivateTeamAccount(target.id);
+      deactivatedIds.current.add(target.id);
       await refresh();
       if (mounted.current) setNotice(deactivated(displayName(target)));
     } catch (error) {
@@ -127,6 +145,7 @@ export function TeamAccounts() {
     setFailure(null);
     try {
       await reactivateTeamAccount(account.id);
+      deactivatedIds.current.delete(account.id);
       await refresh();
       if (mounted.current) setNotice(reactivated(displayName(account)));
     } catch (error) {
@@ -134,6 +153,47 @@ export function TeamAccounts() {
     } finally {
       inFlight.current = false;
       if (mounted.current) setReactivating(null);
+    }
+  };
+
+  /**
+   * Liga ou desliga a marca de Aprovador de conteúdo (8.9): o switch muda na hora; com erro, volta ao
+   * valor anterior e mostra a mensagem. A própria conta relê `staff/me` (APROVAR e PUBLICAR seguem a marca).
+   */
+  const toggleApprover = async (account: TeamAccount) => {
+    if (markingIds.current.has(account.id)) return;
+    markingIds.current.add(account.id);
+    const next = !account.contentApprover;
+    setMarking((current) => new Map(current).set(account.id, next));
+    setNotice(null);
+    setFailure(null);
+    try {
+      await setContentApprover(account.id, next);
+      // Desativada no meio do caminho, a conta perdeu a marca no servidor: o cache não a liga de novo.
+      const dropped = next && deactivatedIds.current.has(account.id);
+      client.setQueryData<TeamAccount[]>(TEAM_ACCOUNTS_QUERY_KEY, (current) =>
+        current?.map((other) =>
+          other.id === account.id && !dropped && other.status !== 'DEACTIVATED'
+            ? { ...other, contentApprover: next }
+            : other,
+        ),
+      );
+      void refresh();
+      if (staff.data && account.email.toLowerCase() === staff.data.email.toLowerCase()) {
+        void client.invalidateQueries({ queryKey: STAFF_QUERY_KEY });
+      }
+      if (mounted.current) setNotice(next ? approverOn(displayName(account)) : approverOff(displayName(account)));
+    } catch (error) {
+      fail(error);
+    } finally {
+      markingIds.current.delete(account.id);
+      if (mounted.current) {
+        setMarking((current) => {
+          const without = new Map(current);
+          without.delete(account.id);
+          return without;
+        });
+      }
     }
   };
 
@@ -221,6 +281,22 @@ export function TeamAccounts() {
               </Text>
             </View>
             <View role="cell" style={[styles.cell, CELL_WIDTHS[4]]}>
+              {canMarkApprover(account) ? (
+                <ApproverSwitch
+                  value={marking.get(account.id) ?? account.contentApprover}
+                  busy={marking.has(account.id)}
+                  disabled={(deactivating && target?.id === account.id) || reactivating === account.id}
+                  label={approverSwitchLabel(displayName(account))}
+                  onToggle={() => void toggleApprover(account)}
+                  testID={`team-account-approver-${account.id}`}
+                />
+              ) : (
+                <Text style={styles.muted} testID={`team-account-approver-${account.id}`}>
+                  {account.contentApprover ? APPROVER_YES : APPROVER_NO}
+                </Text>
+              )}
+            </View>
+            <View role="cell" style={[styles.cell, CELL_WIDTHS[5]]}>
               {ownEmail === undefined ? null : account.status === 'DEACTIVATED' ? (
                 <Button
                   label={REACTIVATE_LABEL}
@@ -394,8 +470,49 @@ function CreateForm({ onCancel, onCreated }: { onCancel: () => void; onCreated: 
   );
 }
 
-/** A largura relativa de cada coluna: Nome, E-mail, Papel, Status, Ações. */
-const CELL_WIDTHS = [{ flex: 3 }, { flex: 4 }, { flex: 3 }, { flex: 3 }, { flex: 3 }] as const;
+/**
+ * O switch "Aprovador de conteúdo" de uma conta (8.9): papel `switch` com o rótulo da marca e da conta,
+ * o estado `checked` e o texto Sim/Não ao lado do trilho. Enquanto grava, fica ocupado.
+ */
+function ApproverSwitch({
+  value,
+  busy,
+  disabled,
+  label,
+  onToggle,
+  testID,
+}: {
+  value: boolean;
+  busy: boolean;
+  disabled: boolean;
+  label: string;
+  onToggle: () => void;
+  testID: string;
+}) {
+  return (
+    <Pressable3D
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: value, busy, disabled: busy || disabled }}
+      disabled={busy || disabled}
+      onPress={onToggle}
+      edge={{ color: color.surface, height: 0 }}
+      minHeight={size.touchMin}
+      style={styles.switchRow}
+      testID={testID}
+    >
+      <View style={[styles.track, value ? styles.trackOn : null]}>
+        <View style={[styles.thumb, value ? styles.thumbOn : null]} />
+      </View>
+      <Text style={styles.text} importantForAccessibility="no" aria-hidden>
+        {value ? APPROVER_YES : APPROVER_NO}
+      </Text>
+    </Pressable3D>
+  );
+}
+
+/** A largura relativa de cada coluna: Nome, E-mail, Papel, Status, Aprovador de conteúdo, Ações. */
+const CELL_WIDTHS = [{ flex: 3 }, { flex: 4 }, { flex: 3 }, { flex: 3 }, { flex: 3 }, { flex: 3 }] as const;
 
 const styles = StyleSheet.create({
   page: { gap: spacing[4] },
@@ -436,4 +553,23 @@ const styles = StyleSheet.create({
   roleOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[3] },
   roleOption: { flex: 1 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[3] },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], alignSelf: 'flex-start' },
+  track: {
+    width: size.checkbox * 2,
+    height: size.checkbox,
+    borderRadius: rounded.full,
+    borderWidth: size.border,
+    borderColor: color.lineDk,
+    backgroundColor: color.canvas,
+    padding: spacing[1] / 2,
+    justifyContent: 'center',
+  },
+  trackOn: { backgroundColor: color.blue, borderColor: color.blue },
+  thumb: {
+    width: size.checkbox - size.border * 2 - spacing[1],
+    height: size.checkbox - size.border * 2 - spacing[1],
+    borderRadius: rounded.full,
+    backgroundColor: color.lineDk,
+  },
+  thumbOn: { alignSelf: 'flex-end', backgroundColor: color.surface },
 });

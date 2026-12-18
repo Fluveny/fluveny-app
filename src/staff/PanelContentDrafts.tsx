@@ -56,6 +56,16 @@ export function unitContentPath(unitKey: string) {
   return { pathname: '/painel/conteudo/[unitKey]/unidade', params: { unitKey } } as const;
 }
 
+/** A página das Versões da Unidade (`/painel/conteudo/<unitKey>/versoes`, 8.9). */
+export function unitVersionsPath(unitKey: string) {
+  return { pathname: '/painel/conteudo/[unitKey]/versoes', params: { unitKey } } as const;
+}
+
+/** A Prévia de uma Versão gravada (`/painel/previa?unidade=<unitKey>&versao=<versionId>`, a rota da 4.4). */
+export function versionPreviewPath(unitKey: string, versionId: string) {
+  return { pathname: '/painel/previa', params: { unidade: unitKey, versao: versionId } } as const;
+}
+
 /**
  * A prévia do rascunho da Unidade (`/painel/previa/rascunho/<unitKey>`, 8.8): no início, ou já numa
  * Atividade (`?estagio=<stageKey>&atividade=<activityKey>`).

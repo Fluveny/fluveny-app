@@ -51,6 +51,7 @@ import {
   DEFAULT_PRONOUN,
   previewChoicesOf,
   previewMediaOf,
+  shortHash,
   usePreviewUnits,
   usePreviewVersion,
   versionLabel,
@@ -80,6 +81,9 @@ export const JUSTIFICATION_LABEL = 'Justificativa:';
 export const COPIED = 'Hash copiado.';
 export const COPY_FAILED = 'Não foi possível copiar. Selecione o hash e copie.';
 export const NO_VERSIONS = 'Nenhuma Versão para mostrar neste ambiente.';
+/** A Unidade ou a Versão do link (`?unidade=&versao=`, 8.9) fora da lista. [ASSUMPTION: copy] */
+export const versionNotFound = (requested: string) =>
+  `A versão ${requested} não foi encontrada; mostrando a versão padrão.`;
 export const UNIT_END = 'Fim da Unidade. Nada foi salvo.';
 export const RESTART_LABEL = 'RECOMEÇAR';
 // Prévia do rascunho (8.8). [ASSUMPTION: copy] Todos os textos daqui até `problemField`: a faixa
@@ -156,11 +160,20 @@ export function PanelPreview() {
  */
 export function Preview() {
   const units = usePreviewUnits();
-  const [unitKey, setUnitKey] = useState<string | null>(null);
-  const [versionId, setVersionId] = useState<string | null>(null);
+  // Aberta pelo link PRÉVIA de uma versão (8.9): `?unidade=<unitKey>&versao=<versionId>` escolhe as
+  // duas na abertura; fora da lista, valem a primeira Unidade e a Versão padrão.
+  const params = useLocalSearchParams<{ unidade?: string; versao?: string }>();
+  const [unitKey, setUnitKey] = useState<string | null>(() =>
+    typeof params.unidade === 'string' && params.unidade ? params.unidade : null,
+  );
+  const [versionId, setVersionId] = useState<string | null>(() =>
+    typeof params.versao === 'string' && params.versao ? params.versao : null,
+  );
   const [store] = useState<VisitorStore>(() =>
     createMemoryStore({ name: DEFAULT_NAME, country: DEFAULT_COUNTRY, pronoun: DEFAULT_PRONOUN }),
   );
+  // O pedido do link vale até a primeira troca no seletor: fora da lista, a faixa avisa a troca.
+  const [fromLink, setFromLink] = useState(() => unitKey !== null || versionId !== null);
 
   const list = useMemo(() => units.data ?? [], [units.data]);
   const unit = list.find((entry) => entry.unitKey === unitKey) ?? list[0];
@@ -168,6 +181,13 @@ export function Preview() {
     versionId !== null && unit?.versions.some((entry) => entry.versionId === versionId)
       ? versionId
       : defaultVersion(unit);
+  const unitMissing = unitKey !== null && unit?.unitKey !== unitKey;
+  const missing =
+    fromLink && (unitMissing || (versionId !== null && chosenVersion !== versionId))
+      ? versionId !== null
+        ? shortHash(versionId)
+        : (unitKey ?? '')
+      : null;
 
   if (units.isPending) {
     return <ActivityIndicator color={color.blue} accessibilityLabel={LOADING_LABEL} testID="preview-loading" />;
@@ -188,6 +208,9 @@ export function Preview() {
       <View style={styles.band} testID="preview-band">
         <Text style={styles.bandText}>{PREVIEW_BAND}</Text>
       </View>
+      {missing !== null && list.length > 0 ? (
+        <StatusBanner tone="notice" text={versionNotFound(missing)} testID="preview-not-found" />
+      ) : null}
       {!unit || chosenVersion === null ? (
         <Text style={styles.body}>{NO_VERSIONS}</Text>
       ) : (
@@ -197,10 +220,14 @@ export function Preview() {
             unit={unit}
             versionId={chosenVersion}
             onUnit={(key) => {
+              setFromLink(false);
               setUnitKey(key);
               setVersionId(null);
             }}
-            onVersion={setVersionId}
+            onVersion={(key) => {
+              setFromLink(false);
+              setVersionId(key);
+            }}
           />
           <VersionPreview key={chosenVersion} versionId={chosenVersion} store={store} />
         </>

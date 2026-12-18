@@ -18,6 +18,7 @@ import Root from '../../app/(public)/app';
 import { mockResponse } from '../api/mocks/handlers';
 import {
   deactivateMockStaff,
+  forceMockContentApprover,
   MOCK_CREATED,
   MOCK_NO_CONTENT,
   MOCK_STAFF_PASSWORD,
@@ -27,12 +28,17 @@ import {
   seedMockAccount,
   seedMockStaff,
   forceMockDraftsDisabled,
+  resetMockDrafts,
 } from '../api/mocks/routes';
 import { AppProviders, createQueryClient } from '../AppProviders';
 import { forgetCachedSession } from '../auth/session';
 import { panelFocus } from '../staff/ConfirmDialog';
 import { forgetLoadedScreens, screensImport } from '../staff/lazy';
 import {
+  APPROVER_NO,
+  APPROVER_YES,
+  approverOn,
+  approverSwitchLabel,
   CANCEL_LABEL,
   COLUMNS,
   CREATE_ACCOUNT_LABEL,
@@ -195,6 +201,7 @@ beforeEach(() => {
   forgetCachedSession();
   clearVisitorCache();
   resetMockStudents();
+  resetMockDrafts();
   // Como em produção: sem a área Conteúdo (8.2), a raiz abre a Prévia. A área tem os testes dela (content-drafts).
   forceMockDraftsDisabled(true);
   screensImport.load = loadScreens;
@@ -252,6 +259,7 @@ describe('Contas da equipe (4.3)', () => {
       email: `${id}@x.com`,
       role,
       status,
+      contentApprover: false,
     });
     const admin = account('a', 'ADMIN', 'ACTIVE');
     const invitedAdmin = account('b', 'ADMIN', 'INVITED');
@@ -468,8 +476,15 @@ describe('Contas da equipe (4.3)', () => {
     const queries = createQueryClient();
     queries.setDefaultOptions({ queries: { retry: false } });
     queries.setQueryData<TeamAccount[]>(TEAM_ACCOUNTS_QUERY_KEY, [
-      { id: 'a', name: 'Ana', email: 'ana@x.com', role: 'CONTENT_CREATOR', status: 'ACTIVE' },
-      { id: 'b', name: 'Beto', email: 'beto@x.com', role: 'CONTENT_CREATOR', status: 'DEACTIVATED' },
+      { id: 'a', name: 'Ana', email: 'ana@x.com', role: 'CONTENT_CREATOR', status: 'ACTIVE', contentApprover: false },
+      {
+        id: 'b',
+        name: 'Beto',
+        email: 'beto@x.com',
+        role: 'CONTENT_CREATOR',
+        status: 'DEACTIVATED',
+        contentApprover: false,
+      },
     ]);
     let answer: (response: Response) => void = () => {};
     override['GET /api/v1/staff/me'] = () => new Promise<Response>((resolve) => (answer = resolve));
@@ -555,5 +570,71 @@ describe('Conta desativada no meio do uso (4.3, UX-DR157)', () => {
     await screen.findByRole('header', { name: PANEL_SIGN_IN_TITLE });
     expect(screen.queryByText(ACCOUNT_DEACTIVATED_NOTICE)).toBeNull();
     expect(screen.queryByText(SESSION_ENDED)).toBeNull();
+  });
+});
+
+describe('Aprovador de conteúdo em Contas da equipe (8.9)', () => {
+  const approverSwitch = (id: string) => screen.getByTestId(`team-account-approver-${id}`);
+  const checked = (id: string) => approverSwitch(id).props.accessibilityState?.checked;
+  const puts = (id: string) =>
+    sent.filter((request) => request.method === 'PUT' && request.path === `${ACCOUNTS}/${id}/content-approver`);
+
+  it('cada conta ativa ou convidada tem o switch com rótulo; o Administrador do mock é Aprovador, o Criador não', async () => {
+    await openAccounts();
+    expect(screen.getByText('Aprovador de conteúdo')).toBeTruthy();
+    expect(approverSwitch(ADMIN_ID).props.accessibilityRole).toBe('switch');
+    expect(approverSwitch(ADMIN_ID).props.accessibilityLabel).toBe(approverSwitchLabel('Coordenação'));
+    expect(checked(ADMIN_ID)).toBe(true);
+    expect(checked(CREATOR_ID)).toBe(false);
+    // O Sim/Não ao lado do trilho é só visual: o leitor ouve o estado do switch.
+    expect(row(ADMIN_ID).getByText(APPROVER_YES, { includeHiddenElements: true })).toBeTruthy();
+    expect(row(CREATOR_ID).getByText(APPROVER_NO, { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it('marca: o Administrador liga a marca do Criador, o switch fica ligado e a conta passa a aprovar', async () => {
+    await openAccounts();
+    await fireEvent.press(screen.getByRole('switch', { name: approverSwitchLabel('Letras') }));
+    await waitFor(() => expect(puts(CREATOR_ID)).toHaveLength(1));
+    expect(puts(CREATOR_ID)[0]!.body).toEqual({ contentApprover: true });
+    expect(await screen.findByText(approverOn('Letras'))).toBeTruthy();
+    expect(checked(CREATOR_ID)).toBe(true);
+    // A próxima requisição da conta já vê a marca (a API lê a cada requisição).
+    const team = (await (await fetch(`https://api.exemplo.test${ACCOUNTS}`)).json()) as { data: TeamAccount[] };
+    expect(team.data.find((account) => account.id === CREATOR_ID)?.contentApprover).toBe(true);
+    // Desligar de novo manda `false`.
+    await fireEvent.press(screen.getByRole('switch', { name: approverSwitchLabel('Letras') }));
+    await waitFor(() => expect(puts(CREATOR_ID)).toHaveLength(2));
+    expect(puts(CREATOR_ID)[1]!.body).toEqual({ contentApprover: false });
+    await waitFor(() => expect(checked(CREATOR_ID)).toBe(false));
+  });
+
+  it('a própria conta: o Administrador desliga a sua marca e `staff/me` é relido', async () => {
+    await openAccounts();
+    const staffReads = () => sent.filter((request) => request.method === 'GET' && request.path === '/api/v1/staff/me');
+    const before = staffReads().length;
+    await fireEvent.press(screen.getByRole('switch', { name: approverSwitchLabel('Coordenação') }));
+    await waitFor(() => expect(puts(ADMIN_ID)).toHaveLength(1));
+    expect(puts(ADMIN_ID)[0]!.body).toEqual({ contentApprover: false });
+    await waitFor(() => expect(staffReads().length).toBeGreaterThan(before));
+    await waitFor(() => expect(checked(ADMIN_ID)).toBe(false));
+  });
+
+  it('erro: o switch volta ao valor anterior e mostra a mensagem', async () => {
+    forceMockContentApprover({ status: 400, code: 'VALIDATION_FAILED' });
+    await openAccounts();
+    await fireEvent.press(screen.getByRole('switch', { name: approverSwitchLabel('Letras') }));
+    expect(await screen.findByTestId('team-accounts-failure')).toHaveTextContent(
+      'Confira o que você digitou e tente de novo.',
+    );
+    expect(checked(CREATOR_ID)).toBe(false);
+  });
+
+  it('conta desativada: mostra Sim ou Não sem controle', async () => {
+    const other = seedMockStaff('bia@fluveny.local', 'Bia', 'CONTENT_CREATOR', true);
+    deactivateMockStaff('bia@fluveny.local');
+    await openAccounts();
+    expect(row(other).queryByRole('switch')).toBeNull();
+    // A desativação tira a marca (como a API).
+    expect(row(other).getByText(APPROVER_NO)).toBeTruthy();
   });
 });

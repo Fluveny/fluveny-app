@@ -12,7 +12,9 @@ import {
   getAt,
   post,
   postAt,
+  postEmptyAt,
   postMultipart,
+  postNoContentAt,
   putAt,
   type GetData,
   type PostBody,
@@ -40,12 +42,26 @@ export const DRAFT_UNIT_CONTENT_PATH = '/api/v1/admin/content/drafts/{unitKey}/u
 /** O envio de imagem do rascunho (8.6), em `multipart`. */
 export const DRAFT_MEDIA_PATH = '/api/v1/admin/content/drafts/{unitKey}/media';
 
+/** As versões da Unidade (8.9): gerar, listar, aprovar e publicar em homologação. */
+export const DRAFT_VERSIONS_PATH = '/api/v1/admin/content/drafts/{unitKey}/versions';
+export const DRAFT_VERSION_APPROVE_PATH = '/api/v1/admin/content/drafts/{unitKey}/versions/{versionId}/approve';
+export const DRAFT_VERSION_PUBLISH_PATH = '/api/v1/admin/content/drafts/{unitKey}/versions/{versionId}/publish';
+
 /** As Unidades com rascunho; o prefixo também cobre o rascunho de cada Unidade. */
 export const DRAFTS_QUERY_KEY = ['staff', 'content', 'drafts'] as const;
 /** O rascunho remontado de uma Unidade. */
 export const draftQueryKey = (unitKey: string) => [...DRAFTS_QUERY_KEY, unitKey] as const;
+/** As versões de uma Unidade (8.9), fora do prefixo dos rascunhos: só a página Versões as relê. */
+export const draftVersionsQueryKey = (unitKey: string) => ['staff', 'content', 'versions', unitKey] as const;
 /** O schema do editor (8.4): lido uma vez por sessão do Painel. Fora do prefixo dos rascunhos, que as escritas relêem. */
 export const EDITOR_SCHEMA_QUERY_KEY = ['staff', 'content', 'schema'] as const;
+
+/** A geração da versão achou pendência: a lista vem em `problems` do erro (8.9). */
+export const DRAFT_HAS_PROBLEMS = 'DRAFT_HAS_PROBLEMS';
+/** Aprovar ou publicar sem a marca de Aprovador de conteúdo (8.9). */
+export const CONTENT_APPROVER_REQUIRED = 'CONTENT_APPROVER_REQUIRED';
+/** Publicar versão sem aprovação (8.9). */
+export const VERSION_NOT_APPROVED = 'VERSION_NOT_APPROVED';
 
 /** Com o editor desligado (produção), a API responde `404` com este `code`. */
 export const DRAFTS_DISABLED = 'DRAFTS_DISABLED';
@@ -63,6 +79,9 @@ export type EditorSchema = GetData<typeof CONTENT_SCHEMA_PATH>;
 export type SavedActivity = Awaited<ReturnType<typeof saveActivity>>;
 export type UploadedImage = PostData<typeof DRAFT_MEDIA_PATH>;
 export type SavedUnitContent = Awaited<ReturnType<typeof saveUnitContent>>;
+export type UnitVersionEntry = GetData<typeof DRAFT_VERSIONS_PATH>[number];
+export type VersionApproval = NonNullable<UnitVersionEntry['approval']>;
+export type GeneratedVersion = PostData<typeof DRAFT_VERSIONS_PATH>;
 
 /** Quanto tempo a lista de rascunhos vale sem ser relida (30 min). */
 export const DRAFTS_STALE_MS = 30 * 60 * 1000;
@@ -219,6 +238,58 @@ export function storeSavedUnitContent(client: QueryClient, unitKey: string, save
         }
       : draft,
   );
+}
+
+// Versões do rascunho (8.9).
+
+/** As versões da Unidade, da mais recente para a mais antiga, com autor, aprovação e a publicada. */
+export function useDraftVersions(unitKey: string) {
+  return useQuery({
+    queryKey: draftVersionsQueryKey(unitKey),
+    queryFn: ({ signal }) => getAt(DRAFT_VERSIONS_PATH, { unitKey }, { signal }),
+    retry: false,
+  });
+}
+
+/**
+ * Gera a versão do rascunho lido (a revisão da Unidade e o `draftToken`). `created: false` é o mesmo
+ * conteúdo de uma versão que já existe. Rejeita com `409 DRAFT_CONFLICT` (o rascunho mudou), `422
+ * DRAFT_HAS_PROBLEMS` (a lista em `ApiError.problems`), 404, rede.
+ */
+export function generateVersion(unitKey: string, draft: Pick<UnitDraft, 'revision' | 'draftToken'>) {
+  return postAt(DRAFT_VERSIONS_PATH, { unitKey }, { draftRevision: draft.revision, draftToken: draft.draftToken });
+}
+
+/** Aprova a versão; já aprovada, a aprovação existente. Rejeita com `403 CONTENT_APPROVER_REQUIRED`, 404, rede. */
+export function approveVersion(unitKey: string, versionId: string): Promise<VersionApproval> {
+  return postEmptyAt(DRAFT_VERSION_APPROVE_PATH, { unitKey, versionId });
+}
+
+/**
+ * Publica a versão aprovada em homologação. Rejeita com `403 CONTENT_APPROVER_REQUIRED`, `409
+ * VERSION_NOT_APPROVED`, `422 UNSUPPORTED_ACTIVITY_TYPE`/`INVALID_CONTENT`/`UNIT_KEY_MISMATCH`, 404, rede.
+ */
+export function publishVersion(unitKey: string, versionId: string): Promise<void> {
+  return postNoContentAt(DRAFT_VERSION_PUBLISH_PATH, { unitKey, versionId });
+}
+
+/** Uma pendência da lista `problems` do erro (`422 DRAFT_HAS_PROBLEMS`); a malformada fica de fora. */
+export function problemsOf(error: unknown): DraftProblem[] {
+  if (!(error instanceof ApiError) || !error.problems) return [];
+  return error.problems.flatMap((entry) => {
+    if (!entry || typeof entry !== 'object') return [];
+    const problem = entry as Record<string, unknown>;
+    if (typeof problem.message !== 'string') return [];
+    return [
+      {
+        file: typeof problem.file === 'string' ? problem.file : '',
+        pointer: typeof problem.pointer === 'string' ? problem.pointer : '',
+        rule: typeof problem.rule === 'string' ? problem.rule : '',
+        message: problem.message,
+        ...(typeof problem.key === 'string' ? { key: problem.key } : {}),
+      },
+    ];
+  });
 }
 
 /** `count` chaves novas `<prefix>-<sufixo>` para itens novos, fora de `avoid` (as chaves ainda não gravadas). */

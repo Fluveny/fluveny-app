@@ -3,11 +3,13 @@
 // `['staff', 'team-accounts']`: sai do cache com a equipe (`forgetStaff`).
 import { useQuery } from '@tanstack/react-query';
 
-import { get, post, postNoContentAt, type GetData, type PostBody } from '../api/client';
+import { get, post, postNoContentAt, putNoContentAt, type GetData, type PostBody } from '../api/client';
 
 export const TEAM_ACCOUNTS_PATH = '/api/v1/team/accounts';
 export const DEACTIVATE_PATH = '/api/v1/team/accounts/{id}/deactivate';
 export const REACTIVATE_PATH = '/api/v1/team/accounts/{id}/reactivate';
+/** A marca de Aprovador de conteúdo (8.9, AD-12). */
+export const CONTENT_APPROVER_PATH = '/api/v1/team/accounts/{id}/content-approver';
 
 export const TEAM_ACCOUNTS_QUERY_KEY = ['staff', 'team-accounts'] as const;
 
@@ -45,6 +47,19 @@ export function deactivateTeamAccount(id: string): Promise<void> {
 /** Reativa a conta desativada; rejeita com o `ApiError` (404). */
 export function reactivateTeamAccount(id: string): Promise<void> {
   return postNoContentAt(REACTIVATE_PATH, { id });
+}
+
+/**
+ * Marca (`true`) ou desmarca (`false`) a conta como Aprovadora de conteúdo; vale na próxima requisição
+ * da pessoa. Rejeita com o `ApiError` (404: conta desativada ou inexistente; 400, rede).
+ */
+export function setContentApprover(id: string, contentApprover: boolean): Promise<void> {
+  return putNoContentAt(CONTENT_APPROVER_PATH, { id }, { contentApprover });
+}
+
+/** Se a linha mostra o controle do Aprovador de conteúdo: só a conta ativa ou convidada (a API recusa a desativada). */
+export function canMarkApprover(account: TeamAccount): boolean {
+  return account.status !== 'DEACTIVATED';
 }
 
 /**

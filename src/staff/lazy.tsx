@@ -120,6 +120,8 @@ export const panelContentUnitRoute = () => suspended((screens) => screens.PanelC
 export const panelContentActivityRoute = () => suspended((screens) => screens.PanelContentActivity, {});
 /** As Expressões Úteis e os Badges da Unidade do rascunho (8.7), num formulário só. */
 export const panelContentUnitContentRoute = () => suspended((screens) => screens.PanelContentUnitContent, {});
+/** As Versões da Unidade do rascunho (8.9): gerar, aprovar e publicar em homologação. */
+export const panelContentVersionsRoute = () => suspended((screens) => screens.PanelContentVersions, {});
 /** A Prévia de uma Versão de Unidade (4.4), de toda a equipe. */
 export const panelPreviewRoute = () => suspended((screens) => screens.PanelPreview, {});
 /** A prévia do rascunho de uma Unidade (8.8), só com o editor ligado na API. */

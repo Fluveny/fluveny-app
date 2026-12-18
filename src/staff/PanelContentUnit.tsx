@@ -49,6 +49,7 @@ import {
   TITLE_EMPTY,
   TITLE_MAX,
   unitContentPath,
+  unitVersionsPath,
   UnitForm,
   useMounted,
   writeFailure,
@@ -63,6 +64,8 @@ export const EDIT_UNIT_LABEL = 'EDITAR UNIDADE';
 export const EDIT_LABEL = 'EDITAR';
 /** Abre a prévia do rascunho no início da Unidade (8.8). [ASSUMPTION: copy] */
 export const PREVIEW_LABEL = 'PRÉVIA';
+/** A página das Versões da Unidade (8.9). [ASSUMPTION: copy] */
+export const VERSIONS_LABEL = 'VERSÕES';
 /** Abre a página das Expressões Úteis e dos Badges (8.7). [ASSUMPTION: copy] */
 export const EDIT_UNIT_CONTENT_LABEL = 'EDITAR EXPRESSÕES E BADGES';
 /** O resumo das duas listas da Unidade, ao lado do botão. [ASSUMPTION: copy] */
@@ -596,6 +599,15 @@ function UnitBody({
             disabled={busy || creatingStage || editingStage !== null || creatingActivity !== null}
             onPress={() => router.push(draftPreviewPath(unitKey))}
             testID="content-unit-preview"
+          />
+          <Button
+            label={VERSIONS_LABEL}
+            variant="ghost"
+            small
+            // Como a PRÉVIA: com um formulário aberto na árvore, o que se digita ainda não está no rascunho.
+            disabled={busy || creatingStage || editingStage !== null || creatingActivity !== null}
+            onPress={() => router.push(unitVersionsPath(unitKey))}
+            testID="content-unit-versions"
           />
           {unitContentReady ? (
             <Button

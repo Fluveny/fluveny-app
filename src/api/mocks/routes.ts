@@ -242,10 +242,27 @@ export class MockText {
 /** O corpo de texto de uma resposta `text/csv`. */
 type Text<R> = R extends { content: { 'text/csv': unknown } } ? MockText : never;
 
+/**
+ * O corpo JSON de uma rota que responde 200 ou 201 conforme o caso (gerar versão, 8.9: 201 com
+ * versão nova, 200 com a que já existia): o `mockResponse` usa o `status` daqui.
+ */
+export class MockStatus<B = unknown> {
+  readonly body: B;
+  readonly status: 200 | 201;
+
+  constructor(body: B, status: 200 | 201) {
+    this.body = body;
+    this.status = status;
+  }
+}
+
+/** O `MockStatus` de uma operação que tem as duas respostas, 200 e 201. */
+type Either<R> = R extends { 200: infer S; 201: unknown } ? MockStatus<Json<S>> : never;
+
 /** Corpo da resposta de sucesso (200 ou 201) da operação; `202` e `204` sem corpo são `undefined`. */
 type SuccessBody<O> = O extends { responses: infer R }
   ? R extends { 200: infer S }
-    ? Json<S> | Text<S>
+    ? Json<S> | Text<S> | Either<R>
     : R extends { 201: infer S }
       ? Json<S>
       : R extends { 202: unknown }
@@ -271,12 +288,15 @@ export type MockRoutes = {
 export class MockProblem extends Error {
   readonly status: number;
   readonly code: string;
+  /** A lista `problems` do corpo, quando a API manda uma (`422 DRAFT_HAS_PROBLEMS`, 8.9). */
+  readonly problems?: readonly unknown[];
 
-  constructor(status: number, code: string) {
+  constructor(status: number, code: string, problems?: readonly unknown[]) {
     super(`mock ${status} ${code}`);
     this.name = 'MockProblem';
     this.status = status;
     this.code = code;
+    if (problems !== undefined) this.problems = problems;
   }
 }
 
@@ -287,6 +307,7 @@ export function problemBody(problem: MockProblem) {
     title: problem.code,
     status: problem.status,
     code: problem.code,
+    ...(problem.problems === undefined ? {} : { problems: problem.problems }),
   };
 }
 
@@ -2467,6 +2488,9 @@ export const MOCK_NO_CONTENT: ReadonlySet<string> = new Set([
   'POST /api/v1/students/me/deletion',
   'POST /api/v1/team/accounts/{id}/deactivate',
   'POST /api/v1/team/accounts/{id}/reactivate',
+  'PUT /api/v1/team/accounts/{id}/content-approver',
+  'POST /api/v1/admin/content/drafts/{unitKey}/versions/{versionId}/publish',
+  'POST /api/v1/admin/content/units/{unitKey}/versions/import',
 ]);
 
 type MockStudent = components['schemas']['StudentProfile'];
@@ -2486,7 +2510,8 @@ function initialStaffAccounts(): [string, MockStaffAccount][] {
       {
         id: '656e000000000000000000a1',
         password: MOCK_STAFF_PASSWORD,
-        staff: { name: 'Coordenação', email: 'admin@fluveny.local', role: 'ADMIN' },
+        // Como o perfil `local` da API: o Administrador nasce Aprovador de conteúdo (8.9), o Criador não.
+        staff: { name: 'Coordenação', email: 'admin@fluveny.local', role: 'ADMIN', contentApprover: true },
         deactivated: false,
       },
     ],
@@ -2495,7 +2520,7 @@ function initialStaffAccounts(): [string, MockStaffAccount][] {
       {
         id: '656e000000000000000000b1',
         password: MOCK_STAFF_PASSWORD,
-        staff: { name: 'Letras', email: 'criador@fluveny.local', role: 'CONTENT_CREATOR' },
+        staff: { name: 'Letras', email: 'criador@fluveny.local', role: 'CONTENT_CREATOR', contentApprover: false },
         deactivated: false,
       },
     ],
@@ -2653,6 +2678,7 @@ export function deactivateMockStaff(email: string) {
   const account = mockStaffAccounts.get(email.toLowerCase());
   if (!account) return;
   account.deactivated = true;
+  account.staff = { ...account.staff, contentApprover: false };
   revokeMockStaffSession(account);
 }
 
@@ -2668,17 +2694,23 @@ function revokeMockStaffSession(account: MockStaffAccount) {
 }
 
 /** Cria uma conta da equipe ativa no mock, com a `MOCK_STAFF_PASSWORD` (testes da 4.3). */
-export function seedMockStaff(email: string, name: string, role: MockStaff['role']): string {
+export function seedMockStaff(email: string, name: string, role: MockStaff['role'], contentApprover = false): string {
   staffAccountSeq += 1;
   const id = `656e0000000000000000${staffAccountSeq.toString(16).padStart(4, '0')}`;
   const key = email.toLowerCase();
   mockStaffAccounts.set(key, {
     id,
     password: MOCK_STAFF_PASSWORD,
-    staff: { name, email: key, role },
+    staff: { name, email: key, role, contentApprover },
     deactivated: false,
   });
   return id;
+}
+
+/** Liga ou desliga a marca de Aprovador de conteúdo por fora (8.9): vale na próxima requisição da conta. */
+export function setMockContentApprover(email: string, contentApprover: boolean) {
+  const account = mockStaffAccounts.get(email.toLowerCase());
+  if (account) account.staff = { ...account.staff, contentApprover };
 }
 
 /** Encerra a sessão da equipe do mock por fora do App (as 12 horas que venceram no servidor). */
@@ -2939,6 +2971,7 @@ function mockTeamAccount(account: MockStaffAccount): MockTeamAccount {
     email: account.staff.email,
     role: account.staff.role,
     status,
+    contentApprover: account.staff.contentApprover,
   };
 }
 
@@ -3181,7 +3214,7 @@ async function mockCreateTeamAccount(request: Request) {
   const account: MockStaffAccount = {
     id: `656e0000000000000000${staffAccountSeq.toString(16).padStart(4, '0')}`,
     password: null,
-    staff: { name: body.name.trim(), email, role: body.role },
+    staff: { name: body.name.trim(), email, role: body.role, contentApprover: false },
     deactivated: false,
   };
   mockStaffAccounts.set(email, account);
@@ -3201,7 +3234,39 @@ function mockDeactivateTeamAccount(request: Request): undefined {
     throw new MockProblem(409, 'LAST_ACTIVE_ADMIN');
   }
   account.deactivated = true;
+  // Como a API (8.9): a desativação tira a marca de Aprovador, e reativar não a devolve.
+  account.staff = { ...account.staff, contentApprover: false };
   revokeMockStaffSession(account);
+  return undefined;
+}
+
+/** Resposta forçada da marca de Aprovador (testes da 8.9): o `code` do erro. */
+let forcedApprover: { status: number; code: string } | null = null;
+
+/** Faz `PUT /team/accounts/{id}/content-approver` responder o erro (testes); `null` volta ao normal. */
+export function forceMockContentApprover(problem: { status: number; code: string } | null) {
+  forcedApprover = problem;
+}
+
+/**
+ * `PUT /team/accounts/{id}/content-approver` (8.9): só o Administrador; conta ativa ou convidada
+ * (desativada ou inexistente, 404); corpo fechado `{contentApprover: boolean}` (senão 400); 204.
+ */
+async function mockSetContentApprover(request: Request): Promise<undefined> {
+  mockAdminOf(request);
+  if (forcedApprover) throw new MockProblem(forcedApprover.status, forcedApprover.code);
+  const account = mockStaffById(request);
+  if (!account || account.deactivated) throw new MockProblem(404, 'NOT_FOUND');
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  if (
+    !body ||
+    typeof body !== 'object' ||
+    typeof body.contentApprover !== 'boolean' ||
+    Object.keys(body).some((key) => key !== 'contentApprover')
+  ) {
+    throw new MockProblem(400, 'VALIDATION_FAILED');
+  }
+  account.staff = { ...account.staff, contentApprover: body.contentApprover };
   return undefined;
 }
 
@@ -3599,7 +3664,8 @@ type FullGaps = components['schemas']['GapsActivity'];
 type PreviewVersionMock = components['schemas']['PreviewVersion'];
 
 export const MOCK_PREVIEW_PUBLISHED = VERSION_ID;
-export const MOCK_PREVIEW_CANDIDATE = 'sha256:00000000000000000000000000000000000000000000000000000000000000c4';
+// Prefixo diferente da publicada: o hash curto (12) das duas não se repete na página Versões.
+export const MOCK_PREVIEW_CANDIDATE = 'sha256:c400000000000000000000000000000000000000000000000000000000000000';
 
 function previewChoice(
   activityKey: string,
@@ -3733,10 +3799,39 @@ function previewVersion(
   };
 }
 
-const previewVersions: PreviewVersionMock[] = [
-  previewVersion(MOCK_PREVIEW_CANDIDATE, '2026-12-04T13:00:00Z', false, 'Say thanks (new)'),
-  previewVersion(MOCK_PREVIEW_PUBLISHED, '2026-12-01T12:00:00Z', true, 'Say thanks'),
-];
+// As versões gravadas da unit-1 (4.4 e 8.9), da mais recente para a mais antiga: as duas do job do
+// repositório (sem autor nem aprovação) e as geradas do rascunho no Painel. A Prévia (4.4) e a página
+// Versões (8.9) leem as mesmas, e a publicada é a do ponteiro. A versão gerada no mock é um hash do
+// rascunho, mas a Prévia dela mostra o conteúdo de exemplo da Prévia, não o rascunho.
+type MockUnitVersion = {
+  versionId: string;
+  unitKey: string;
+  createdAt: string;
+  createdBy: { id: string; name: string | null } | null;
+  approval: { approvedBy: { id: string; name: string | null }; approvedAt: string } | null;
+  preview: PreviewVersionMock;
+};
+
+function initialUnitVersions(): MockUnitVersion[] {
+  return [
+    previewVersion(MOCK_PREVIEW_CANDIDATE, '2026-12-04T13:00:00Z', false, 'Say thanks (new)'),
+    previewVersion(MOCK_PREVIEW_PUBLISHED, '2026-12-01T12:00:00Z', true, 'Say thanks'),
+  ].map((preview) => ({
+    versionId: preview.versionId,
+    unitKey: preview.unitKey,
+    createdAt: preview.createdAt,
+    createdBy: null,
+    approval: null,
+    preview,
+  }));
+}
+
+let mockUnitVersions: MockUnitVersion[] = initialUnitVersions();
+/** O ponteiro de cada Unidade: a versão publicada neste ambiente. */
+let mockPublishedVersions = new Map<string, string>([['unit-1', MOCK_PREVIEW_PUBLISHED]]);
+
+const isPublishedVersion = (version: MockUnitVersion) =>
+  mockPublishedVersions.get(version.unitKey) === version.versionId;
 
 function mockPreviewUnits(request: Request) {
   mockStaffOf(request);
@@ -3746,7 +3841,13 @@ function mockPreviewUnits(request: Request) {
         unitKey: 'unit-1',
         order: 1,
         title: 'Unit 1',
-        versions: previewVersions.map(({ versionId, createdAt, published }) => ({ versionId, createdAt, published })),
+        versions: mockUnitVersions
+          .filter((version) => version.unitKey === 'unit-1')
+          .map((version) => ({
+            versionId: version.versionId,
+            createdAt: version.createdAt,
+            published: isPublishedVersion(version),
+          })),
       },
     ],
   };
@@ -3755,9 +3856,9 @@ function mockPreviewUnits(request: Request) {
 function mockPreviewVersionOf(request: Request): PreviewVersionMock {
   mockStaffOf(request);
   const id = decodeURIComponent(new URL(request.url).pathname.split('/')[6] ?? '');
-  const version = previewVersions.find((entry) => entry.versionId === id);
+  const version = mockUnitVersions.find((entry) => entry.versionId === id);
   if (!version) throw new MockProblem(404, 'UNIT_VERSION_NOT_FOUND');
-  return version;
+  return { ...version.preview, published: isPublishedVersion(version) };
 }
 
 /** O texto aceito da variante do pronome, com os tokens (como o App manda a lacuna digitada). */
@@ -4144,9 +4245,13 @@ export function seedMockDraftActivities(
 /** Volta o rascunho do mock à Unidade de exemplo, com o editor ligado (testes). */
 export function resetMockDrafts() {
   mockDrafts = initialDrafts();
+  mockUnitVersions = initialUnitVersions();
+  mockPublishedVersions = new Map([['unit-1', MOCK_PREVIEW_PUBLISHED]]);
   queuedDraftKeys = new Map();
   draftsDisabled = false;
   mediaStorageFailure = null;
+  forcedPublish = null;
+  forcedApprover = null;
   draftKeySeq = 0;
   usedDraftKeys.clear();
 }
@@ -4560,7 +4665,172 @@ function draftView(unit: MockDraftUnit): components['schemas']['UnitDraft'] {
     media: referencedMedia(unit),
     catalog: structuredClone(unit.catalog),
     problems: draftProblems(unit),
+    draftToken: mockDraftToken(unit),
   };
+}
+
+// Versões do rascunho (8.9), como a API da 8.9a: gerar (a revisão da Unidade e o `draftToken`,
+// `409 DRAFT_CONFLICT`; pendência, `422 DRAFT_HAS_PROBLEMS` com a lista; o mesmo conteúdo, `200` com
+// `created: false`), listar, aprovar (só a conta com `contentApprover`, senão `403
+// CONTENT_APPROVER_REQUIRED`) e publicar em homologação (só aprovada, `409 VERSION_NOT_APPROVED`).
+
+/** Um hash de 64 dígitos hexadecimais do texto (não é sha256: só estável e espalhado, para o mock). */
+function mockHash(text: string): string {
+  let out = '';
+  for (let seed = 0; seed < 8; seed += 1) {
+    let hash = (0x811c9dc5 ^ (seed * 0x9e3779b1)) >>> 0;
+    for (let i = 0; i < text.length; i += 1) {
+      hash ^= text.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    out += hash.toString(16).padStart(8, '0');
+  }
+  return out;
+}
+
+/** O pacote do rascunho como a publicação o monta (Unidade, Estágios com as Atividades, mídia). */
+function mockDraftBundle(unit: MockDraftUnit) {
+  return {
+    unit: unitJson(unit),
+    stages: unit.stages.map((stage) => ({
+      stageKey: stage.stageKey,
+      title: stage.title,
+      ...(stage.completion ? { completion: stage.completion } : {}),
+      activities: stage.activities.map((activity) => activity.json),
+    })),
+    media: referencedMedia(unit),
+  };
+}
+
+/** O token do rascunho inteiro: muda quando qualquer parte é gravada, criada ou removida. */
+function mockDraftToken(unit: MockDraftUnit): string {
+  const parts = {
+    unit: unit.revision,
+    stages: unit.stages.map((stage) => [
+      stage.stageKey,
+      stage.revision,
+      stage.activities.map((activity) => [activity.activityKey, activity.revision]),
+    ]),
+    bundle: mockDraftBundle(unit),
+  };
+  return `draft-${mockHash(JSON.stringify(parts)).slice(0, 24)}`;
+}
+
+/** As versões da Unidade do caminho, da mais recente para a mais antiga. */
+function mockVersionsOf(unitKey: string): MockUnitVersion[] {
+  return mockUnitVersions.filter((version) => version.unitKey === unitKey);
+}
+
+function mockVersionEntry(version: MockUnitVersion): components['schemas']['UnitVersionEntry'] {
+  return {
+    versionId: version.versionId,
+    createdAt: version.createdAt,
+    // Sem autor (job do repositório) ou sem aprovação, o campo fica de fora.
+    ...(version.createdBy ? { createdBy: { ...version.createdBy } } : {}),
+    ...(version.approval ? { approval: structuredClone(version.approval) } : {}),
+    published: isPublishedVersion(version),
+  };
+}
+
+/** A versão do caminho (`.../versions/{versionId}/...`) na Unidade; de outra Unidade ou inexistente, 404. */
+function mockVersionOf(request: Request, unit: MockDraftUnit): MockUnitVersion {
+  const versionId = draftSegment(request, 'versions');
+  const version = mockVersionsOf(unit.unitKey).find((entry) => entry.versionId === versionId);
+  if (!version) throw new MockProblem(404, 'UNIT_VERSION_NOT_FOUND');
+  return version;
+}
+
+/** O Aprovador de conteúdo da sessão (8.9): a equipe do rascunho, e 403 sem a marca. */
+function draftsApprover(request: Request): MockStaffAccount {
+  const account = mockStaffOf(request);
+  if (draftsDisabled) throw new MockProblem(404, 'DRAFTS_DISABLED');
+  if (!account.staff.contentApprover) throw new MockProblem(403, 'CONTENT_APPROVER_REQUIRED');
+  return account;
+}
+
+function mockListDraftVersions(request: Request) {
+  draftsStaff(request);
+  const unit = draftUnitOf(request);
+  return { data: mockVersionsOf(unit.unitKey).map(mockVersionEntry) };
+}
+
+async function mockGenerateDraftVersion(request: Request) {
+  const account = mockStaffOf(request);
+  if (draftsDisabled) throw new MockProblem(404, 'DRAFTS_DISABLED');
+  const unit = draftUnitOf(request);
+  const body = await draftBody(request);
+  if (
+    Object.keys(body).some((key) => key !== 'draftRevision' && key !== 'draftToken') ||
+    typeof body.draftToken !== 'string'
+  ) {
+    throw new MockProblem(400, 'VALIDATION_FAILED');
+  }
+  const revision = draftRevision(body.draftRevision);
+  if (revision !== unit.revision || body.draftToken !== mockDraftToken(unit)) {
+    throw new MockProblem(409, 'DRAFT_CONFLICT');
+  }
+  const problems = draftProblems(unit);
+  if (problems.length > 0) throw new MockProblem(422, 'DRAFT_HAS_PROBLEMS', problems);
+  const versionId = `sha256:${mockHash(JSON.stringify(mockDraftBundle(unit)))}`;
+  if (mockVersionsOf(unit.unitKey).some((version) => version.versionId === versionId)) {
+    return new MockStatus({ data: { versionId, created: false } }, 200);
+  }
+  const createdAt = new Date().toISOString();
+  mockUnitVersions = [
+    {
+      versionId,
+      unitKey: unit.unitKey,
+      createdAt,
+      createdBy: { id: account.id, name: account.staff.name ?? null },
+      approval: null,
+      preview: { ...previewVersion(versionId, createdAt, false, 'Say thanks'), unitKey: unit.unitKey },
+    },
+    ...mockUnitVersions,
+  ];
+  return new MockStatus({ data: { versionId, created: true } }, 201);
+}
+
+function mockApproveDraftVersion(request: Request) {
+  const account = draftsApprover(request);
+  const unit = draftUnitOf(request);
+  const version = mockVersionOf(request, unit);
+  // Append-only: já aprovada, a aprovação existente.
+  version.approval ??= {
+    approvedBy: { id: account.id, name: account.staff.name ?? null },
+    approvedAt: new Date().toISOString(),
+  };
+  return { data: structuredClone(version.approval) };
+}
+
+/** Resposta forçada de publicar (testes da 8.9): o `code` do erro (o 422 do App mínimo, por exemplo). */
+let forcedPublish: { status: number; code: string } | null = null;
+
+/** Faz `POST .../versions/{versionId}/publish` responder o erro (testes); `null` volta ao normal. */
+export function forceMockPublish(problem: { status: number; code: string } | null) {
+  forcedPublish = problem;
+}
+
+function mockPublishDraftVersion(request: Request): undefined {
+  draftsApprover(request);
+  const unit = draftUnitOf(request);
+  const version = mockVersionOf(request, unit);
+  if (!version.approval) throw new MockProblem(409, 'VERSION_NOT_APPROVED');
+  if (forcedPublish) throw new MockProblem(forcedPublish.status, forcedPublish.code);
+  mockPublishedVersions = new Map(mockPublishedVersions).set(unit.unitKey, version.versionId);
+  return undefined;
+}
+
+/** O id da versão publicada da Unidade no mock (testes da 8.9). */
+export function mockPublishedVersion(unitKey: string): string | undefined {
+  return mockPublishedVersions.get(unitKey);
+}
+
+/** Aprova a versão por fora, com outra conta (testes da 8.9). */
+export function approveMockVersion(versionId: string, name = 'Outra pessoa') {
+  const version = mockUnitVersions.find((entry) => entry.versionId === versionId);
+  if (version) {
+    version.approval ??= { approvedBy: { id: '656e0000000000000000ffff', name }, approvedAt: MOCK_DRAFT_AT };
+  }
 }
 
 // Prévia do rascunho (8.8): o rascunho do mock na forma da prévia, como a API da 8.8a. As pendências
@@ -5285,6 +5555,9 @@ export const mockRoutes: MockRoutes = {
   '/api/v1/team/accounts/{id}/reactivate': {
     post: (request) => mockReactivateTeamAccount(request),
   },
+  '/api/v1/team/accounts/{id}/content-approver': {
+    put: mockSetContentApprover,
+  },
   '/api/v1/metrics/usage': {
     get: (request) => ({ data: mockUsage(mockUsagePeriod(request)) }),
   },
@@ -5355,6 +5628,17 @@ export const mockRoutes: MockRoutes = {
   '/api/v1/admin/content/drafts/{unitKey}/unit-content': {
     put: mockSaveDraftUnitContent,
   },
+  // As versões do rascunho (8.9).
+  '/api/v1/admin/content/drafts/{unitKey}/versions': {
+    get: mockListDraftVersions,
+    post: mockGenerateDraftVersion,
+  },
+  '/api/v1/admin/content/drafts/{unitKey}/versions/{versionId}/approve': {
+    post: mockApproveDraftVersion,
+  },
+  '/api/v1/admin/content/drafts/{unitKey}/versions/{versionId}/publish': {
+    post: mockPublishDraftVersion,
+  },
   '/api/v1/admin/content/schema': {
     get: (request) => {
       draftsStaff(request);
@@ -5371,6 +5655,15 @@ export const mockRoutes: MockRoutes = {
   // Rotas do job de publicação: o App não as chama, mas o tipo exige um mock por rota.
   '/api/v1/admin/content/units/{unitKey}/versions': {
     post: () => ({ data: { versionId: VERSION_ID, created: false, published: true } }),
+  },
+  // A promoção (8.9) é do job `promote-content.yml`: o App não chama a exportação nem a importação.
+  '/api/v1/admin/content/units/{unitKey}/versions/{versionId}/export': {
+    get: () => {
+      throw new MockProblem(409, 'VERSION_NOT_APPROVED');
+    },
+  },
+  '/api/v1/admin/content/units/{unitKey}/versions/import': {
+    post: () => undefined,
   },
   '/api/v1/admin/content/units/{unitKey}/versions/{versionId}': {
     get: () => ({

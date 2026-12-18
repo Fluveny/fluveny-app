@@ -6,6 +6,7 @@ export { PanelContentActivity } from './PanelContentActivity';
 export { PanelContentDrafts } from './PanelContentDrafts';
 export { PanelContentUnit } from './PanelContentUnit';
 export { PanelContentUnitContent } from './PanelContentUnitContent';
+export { PanelContentVersions } from './PanelContentVersions';
 export { PanelForgotPassword } from './PanelForgotPassword';
 export { PanelDraftPreview, PanelPreview } from './PanelPreview';
 export { PanelRoot } from './PanelRoot';

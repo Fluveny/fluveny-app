@@ -41,7 +41,28 @@ export const PANEL_ERRORS: Readonly<Record<string, string>> = {
   MEDIA_DIMENSIONS: 'Lados entre 64 e 2048 pixels.',
   MEDIA_STORAGE_DISABLED: 'O envio de imagens ainda não está ligado neste ambiente.',
   MEDIA_STORAGE_UNAVAILABLE: 'O armazenamento de imagens não respondeu. Tente de novo.',
+  // Versões (8.9): gerar, aprovar e publicar. [ASSUMPTION: copy]
+  DRAFT_HAS_PROBLEMS: 'O rascunho tem pendências. Corrija antes de gerar a versão.',
+  CONTENT_APPROVER_REQUIRED: 'Só um Aprovador de conteúdo aprova e publica. Sua conta não tem essa marca agora.',
+  VERSION_NOT_APPROVED: 'Esta versão ainda não foi aprovada. Aprove antes de publicar.',
+  INVALID_CONTENT: 'O conteúdo desta versão não passa na validação da publicação. Gere uma versão nova do rascunho.',
+  UNIT_KEY_MISMATCH: 'Esta versão não é desta Unidade. Gere uma versão nova do rascunho.',
 };
+
+/**
+ * O `422 UNSUPPORTED_ACTIVITY_TYPE` ao publicar uma versão (8.9): a versão usa um Tipo ou uma imagem
+ * que a versão mínima do App ainda não mostra. O texto do catálogo é o da criação de Atividade (8.3).
+ * [ASSUMPTION: copy]
+ */
+export const PUBLISH_UNSUPPORTED_TYPE =
+  'Esta versão usa um Tipo de Atividade ou uma imagem que a versão mínima do App ainda não mostra. Publique depois que o App mínimo subir, ou gere uma versão sem eles.';
+
+/**
+ * O `422 INVALID_CONTENT` ao publicar (8.9): a versão passou na geração, mas não passa mais na
+ * validação da publicação (a versão mínima do App ou o schema subiram). [ASSUMPTION: copy]
+ */
+export const PUBLISH_INVALID_CONTENT =
+  'O conteúdo desta versão não passa mais na validação: a versão mínima do App ou o schema subiram desde que ela foi gerada. Gere uma versão nova do rascunho.';
 
 export const PANEL_GENERIC_ERROR = 'Algo deu errado do nosso lado. Tente de novo em instantes.';
 
