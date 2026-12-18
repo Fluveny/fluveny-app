@@ -10,7 +10,7 @@
 // arquivos de content/schema, o fixture do mock), com o src/api/editor.lock (sha e
 // sha256 das duas, que o api:check confere sem rede) e, para o mock do Painel (8.7), o
 // src/api/mocks/unit-1-unit-content.json (as Expressões Úteis e os Badges do
-// content/units/unit-1/unit.json), com o lock dele. É o único jeito de mudar esses
+// src/test/resources/content-fixtures/units/unit-1/unit.json, a fixture congelada na 8.10), com o lock dele. É o único jeito de mudar esses
 // arquivos (AD-11).
 // Atômico: baixa e gera os tipos numa pasta temporária; só então grava os doze
 // arquivos como temporários na pasta de destino e os renomeia no fim (o rename

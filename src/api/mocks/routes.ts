@@ -3954,7 +3954,7 @@ function gradePreview(activity: FullActivity, body: PreviewAttemptBody): Attempt
 // (`422 ACTIVITY_ORDER_MISMATCH`) e remover (`404 ACTIVITY_NOT_FOUND`) Atividade;
 // a Atividade nova nasce sem título, com a pendência dele. Desde a 8.4, a
 // Atividade guarda o JSON inteiro (a Escolha e as Lacunas da unit-1 vêm com o
-// conteúdo de `content/units/unit-1`), o PUT grava de verdade (revisão, `409`,
+// conteúdo de `src/test/resources/content-fixtures/units/unit-1` da API, a fixture congelada na 8.10), o PUT grava de verdade (revisão, `409`,
 // `422 ACTIVITY_KEY_MISMATCH`/`ACTIVITY_TYPE_CHANGED`), `POST .../keys` gera
 // chaves novas (`count`, `avoid`) e `GET /admin/content/schema` devolve o
 // fixture `editor-schema.json` que o `api:sync` grava do sha do contrato. As
@@ -3962,8 +3962,8 @@ function gradePreview(activity: FullActivity, body: PreviewAttemptBody): Attempt
 // ponteiro `/activities/<posição>`. Desde a 8.5, o Estágio `stage-3` traz o
 // Swipe real da unit-1 e um Venn real (a fixture da API), para o `swipeItemRef`.
 // Desde a 8.7, a unit-1 traz as Expressões Úteis e os Badges reais
-// (`unit-1-unit-content.json`, copiado de `content/units/unit-1/unit.json` da API
-// no sha da 8.7a), `PUT .../unit-content` grava as duas listas com a revisão da
+// (`unit-1-unit-content.json`, copiado de `src/test/resources/content-fixtures/units/unit-1/unit.json` da API
+// no sha do contrato), `PUT .../unit-content` grava as duas listas com a revisão da
 // Unidade (`409`) e as pendências `BADGE_STAGE_NOT_FOUND` e `DUPLICATE_BADGE_RULE`.
 type MockDraftActivity = {
   activityKey: string;
@@ -4001,7 +4001,7 @@ type MockMediaEntry = { kind: string; source: string; url?: string; alt?: string
 const MOCK_DRAFT_AT = '2026-12-17T12:00:00Z';
 
 /**
- * A Escolha `s1-vocab-mode` da unit-1 (`content/units/unit-1/stages/stage-1.json`), com a chave e
+ * A Escolha `s1-vocab-mode` da unit-1 (a fixture da API, `units/unit-1/stages/stage-1.json`), com a chave e
  * o título da Atividade de exemplo do mock (`s1-greetings`, "Greetings").
  */
 export function mockDraftChoice(): Record<string, unknown> {
@@ -4028,7 +4028,7 @@ export function mockDraftChoice(): Record<string, unknown> {
   };
 }
 
-/** As Lacunas `s1-complete-gaps` da unit-1 (`content/units/unit-1/stages/stage-1.json`), como estão lá. */
+/** As Lacunas `s1-complete-gaps` da unit-1 (a fixture da API, `units/unit-1/stages/stage-1.json`), como estão lá. */
 export function mockDraftGaps(): Record<string, unknown> {
   return {
     activityKey: 's1-complete-gaps',
@@ -4059,7 +4059,7 @@ export function mockDraftGaps(): Record<string, unknown> {
   };
 }
 
-/** O Swipe `s3-swipe` da unit-1 (`content/units/unit-1/stages/stage-3.json`), como está lá (8.5). */
+/** O Swipe `s3-swipe` da unit-1 (a fixture da API, `units/unit-1/stages/stage-3.json`), como está lá (8.5). */
 export function mockDraftSwipe(): Record<string, unknown> {
   return {
     activityKey: 's3-swipe',

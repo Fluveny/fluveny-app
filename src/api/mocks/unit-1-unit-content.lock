@@ -1,6 +1,6 @@
 {
   "repo": "Fluveny/fluveny-api",
-  "path": "content/units/unit-1/unit.json",
-  "sha": "4ceea57ddc9241b32e829cabce79686aa736c7de",
+  "path": "src/test/resources/content-fixtures/units/unit-1/unit.json",
+  "sha": "b4b36324c3e8da23adfb51f109a1845037f4a9a7",
   "sha256": "91bb1b18684781e57c904ee27e754949516f30bb35bfff54de27e59e2f87d675"
 }

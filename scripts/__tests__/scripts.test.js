@@ -208,7 +208,12 @@ describe('api: Expressões e Badges da unit-1 (8.7)', () => {
     usefulExpressions: [{ expressionKey: 'e', term: 'E' }],
   });
   const copy = api.unitContentFrom(unitJson);
-  const lock = { repo: 'Fluveny/fluveny-api', path: 'content/units/unit-1/unit.json', sha, sha256: api.sha256(copy) };
+  const lock = {
+    repo: 'Fluveny/fluveny-api',
+    path: 'src/test/resources/content-fixtures/units/unit-1/unit.json',
+    sha,
+    sha256: api.sha256(copy),
+  };
   const upstream = (body) => jest.fn().mockResolvedValue({ ok: true, text: async () => body });
 
   const originalFetch = global.fetch;
@@ -231,7 +236,7 @@ describe('api: Expressões e Badges da unit-1 (8.7)', () => {
     global.fetch = upstream(unitJson);
     await expect(api.checkUnitContent({ sha }, { lock, copy })).resolves.toEqual([]);
     expect(global.fetch.mock.calls[0][0]).toBe(
-      `https://raw.githubusercontent.com/Fluveny/fluveny-api/${sha}/content/units/unit-1/unit.json`,
+      `https://raw.githubusercontent.com/Fluveny/fluveny-api/${sha}/src/test/resources/content-fixtures/units/unit-1/unit.json`,
     );
   });
 

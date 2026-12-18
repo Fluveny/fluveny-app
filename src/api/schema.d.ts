@@ -356,6 +356,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Publicação do pacote do repositório (história 1.7). Desde a virada (história 8.10), só nos perfis local ou test, sem prod: em homologação e produção, 404 BUNDLE_PUBLISH_DISABLED depois da autenticação e do papel e antes de ler o corpo e os parâmetros. O conteúdo chega pelo rascunho (gerar, aprovar, publicar) e pela promoção (export e import). */
         post: operations["publishUnitVersion"];
         delete?: never;
         options?: never;
@@ -3720,6 +3721,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseUnitVersionPublication"];
+                };
+            };
+            /** @description BUNDLE_PUBLISH_DISABLED (problem+json): fora dos perfis local e test, isto é, em homologação e produção */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
                 };
             };
         };

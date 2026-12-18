@@ -29,7 +29,7 @@ const EDITOR_SCHEMA_COPY = join(ROOT, 'src/api/mocks/editor-schema.json');
 const EDITOR_LOCK = join(ROOT, 'src/api/editor.lock');
 // Expressões Úteis e Badges reais da unit-1 (8.7): o fixture do mock do Painel, tirado do
 // `unit.json` da API no sha do contrato (só as duas listas), com lock do sha256 do fixture.
-const UNIT_CONTENT_PATH = 'content/units/unit-1/unit.json';
+const UNIT_CONTENT_PATH = 'src/test/resources/content-fixtures/units/unit-1/unit.json';
 const UNIT_CONTENT_COPY = join(ROOT, 'src/api/mocks/unit-1-unit-content.json');
 const UNIT_CONTENT_LOCK = join(ROOT, 'src/api/mocks/unit-1-unit-content.lock');
 
